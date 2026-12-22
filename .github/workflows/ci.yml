@@ -31,11 +31,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y binutils gcc-14
           gcc-14 --version | head -n 1
-          # The coverage gate needs gcovr with --txt-metrics (gcovr
-          # 7.1 or later); the distribution package is older, so the
-          # pinned current release comes from pipx (version printed
-          # for provenance).
-          pipx install gcovr || pip install --break-system-packages gcovr
+          # The coverage gate uses the Makefile's --txt-metrics
+          # interface, which the gcovr 7.x line provides (the
+          # distribution package is 6.x and the 8.x line changed the
+          # interface). The version is pinned and printed for
+          # provenance.
+          pipx install "gcovr==7.2.1" || pip install --break-system-packages "gcovr==7.2.1"
           gcovr --version | head -n 1
 
       # All strict flags (std, opt, full -W set) live in the Makefile's
