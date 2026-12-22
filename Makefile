@@ -136,7 +136,7 @@ coverage:
 	$(MAKE) clean-build
 	$(MAKE) CFLAGS='$(CSTD) -O0 --coverage $(WARN) $(INCLUDE)' SANTEST='--coverage' $(BIN) test || { $(MAKE) clean-build; exit 1; }
 	if command -v gcovr >/dev/null 2>&1; then \
-	    mkdir -p $(COVERAGE_DIR) && gcovr -r . --exclude 'tests/.*' --txt-metrics --txt-metrics-threshold 0 > $(COVERAGE_DIR)/coverage.txt 2>&1 || { cat $(COVERAGE_DIR)/coverage.txt; $(MAKE) clean-build; exit 1; }; \
+	    mkdir -p $(COVERAGE_DIR) && gcovr -r . --exclude 'tests/.*' --txt $(COVERAGE_DIR)/coverage.txt --fail-under-line 0 || { cat $(COVERAGE_DIR)/coverage.txt; $(MAKE) clean-build; exit 1; }; \
 	    cat $(COVERAGE_DIR)/coverage.txt; \
 	else \
 	    mkdir -p $(COVERAGE_DIR)/raw && find $(BUILD) -name '*.gcda' -o -name '*.gcno' | xargs -r -I{} cp {} $(COVERAGE_DIR)/raw/ 2>/dev/null; \
