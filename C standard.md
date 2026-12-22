@@ -1,8 +1,8 @@
 # ACS: Extreme Memory and Execution Efficiency Standard
 
-**Controlling Amendment:** Sections 51–67 of this revision impose the mandatory whole-program storage-reuse model. Where an earlier section uses weaker wording such as SHOULD, MAY, or “consider”, the later mandatory requirements control. A project-specific exception must identify the exact correctness, concurrency, ABI, hardware, or timing constraint that prevents reuse. Convenience, readability alone, or local ownership preference is not an acceptable exception.
+**Controlling Amendment:** Sections 51–67 impose the mandatory whole-program storage-reuse model. Sections 68–77 impose the mandatory formal-verification regime and control verification requirements throughout this standard. Where wording conflicts, the later controlling amendment governs its subject. A project-specific exception must identify the exact correctness, concurrency, ABI, hardware, timing, proof-theoretic, or external-environment constraint that prevents compliance. Convenience, readability alone, development cost, or local ownership preference is not an acceptable exception.
 
-**Version:** 1.0 Draft  
+**Version:** 1.1 Draft  
 **Classification:** Mandatory Engineering Standard  
 **Language:** ISO C23  
 **Normative Standard:** ISO/IEC 9899:2024  
@@ -3109,6 +3109,429 @@ The program SHALL minimize the maximum number of simultaneously live bytes over 
 
 ---
 
+# 68. Formal Verification Supremacy
+
+## 68.1 Universal Verification Requirement
+
+Formal verification SHALL be the default and controlling correctness method for every ACS system.
+
+Every requirement, design invariant, algorithm, data representation, interface, state transition, error path, resource constraint, security property, concurrency behavior, generated artifact, build input, and production executable SHALL have an explicit verification obligation.
+
+The obligation applies to all source files, headers, macros, templates, generated source, assembly, libraries, linker inputs, configuration, startup code, test harnesses, build scripts, and deployment artifacts that can affect the delivered behavior. No component is exempt because it is small, old, third-party, generated, difficult to analyze, or expensive to prove.
+
+Verification SHALL cover every permitted input, every reachable state, every permitted control-flow path, every permitted thread and interrupt schedule, and every externally observable behavior. Tests over selected examples SHALL NOT satisfy this requirement.
+
+## 68.2 Unbounded Proof Is the Required Target
+
+The required target SHALL be an unbounded mathematical proof wherever the property is mathematically expressible and the implementation model is sufficiently defined.
+
+Unbounded SHALL mean that the property is established for the complete declared input domain and every permitted execution, not merely for a selected maximum input, a finite test corpus, a fixed loop-unrolling depth, or a sampled set of schedules.
+
+Loops SHALL be reasoned about with inductive invariants and, where termination is required, well-founded ranking functions. Recursive definitions and state machines SHALL receive corresponding induction or well-foundedness arguments. Concurrent systems SHALL account for every permitted interleaving or prove a sound abstraction that covers them all.
+
+A finite machine type SHALL be modeled with its actual width and semantics. A mathematical integer model SHALL NOT silently replace C machine arithmetic. Any abstraction from the implementation to a mathematical model SHALL have a proved refinement relation.
+
+No arbitrary input limit, iteration cap, execution-depth bound, or concurrency cap SHALL be introduced merely to make verification terminate. A bound is permitted only when it is part of the real external contract or is proved from the implementation and environment.
+
+## 68.3 Required Property Classes
+
+Each component SHALL be verified for every applicable property class:
+
+1. **Functional correctness:** outputs, state changes, ordering, and externally visible effects satisfy the specification.
+2. **Safety:** forbidden states and operations are unreachable, including invalid memory access, undefined behavior, invariant violation, and unauthorized action.
+3. **Liveness and progress:** required operations eventually complete, with fairness and environmental assumptions stated explicitly.
+4. **Termination:** routines required to terminate do so for every permitted input; total correctness SHALL be proved rather than inferred from testing.
+5. **Resource correctness:** memory, stack, allocation, queue, handle, instruction, and other resource use obey proved bounds.
+6. **Concurrency correctness:** synchronization, ownership, atomic ordering, and device interactions preserve their contracts for all permitted schedules.
+7. **Security and confidentiality:** access-control, integrity, isolation, information-flow, and cryptographic-interface claims are formally stated and verified to the extent supported by their threat models.
+8. **Numerical correctness:** arithmetic, rounding, overflow, underflow, exceptional values, and numerical error remain within specified semantics and tolerances.
+9. **Interface correctness:** ABI, calling conventions, data formats, protocols, serialization, and compatibility requirements are preserved.
+10. **Timing and performance:** any hard deadline, worst-case execution-time, throughput, or latency claim is proved against a model that includes the relevant processor, compiler, memory, scheduler, and environment behavior. A benchmark alone SHALL NOT establish a worst-case guarantee.
+
+An inapplicable property class SHALL be marked not applicable with a reason. It SHALL NOT be silently omitted.
+
+## 68.4 Specifications Must Also Be Verified
+
+A proof that an implementation satisfies an incorrect or incomplete specification is not proof of system correctness.
+
+Requirements SHALL be translated into precise mathematical properties with traceable identifiers. Preconditions, postconditions, invariants, state-transition rules, error semantics, environmental assumptions, and permitted nondeterminism SHALL be explicit.
+
+The specification SHALL be checked for consistency, satisfiability, non-vacuity, and coverage of the stated requirements. The project SHALL prove that the implementation refines the specification. The correspondence between the specification and human-approved intent SHALL additionally be established through traceability, independent requirements review, acceptance scenarios, and recorded approval; a theorem about a specification cannot, by itself, prove that the specification captures what a person intended. Conflicting assumptions, impossible postconditions, unreachable preconditions, and vacuous implications SHALL be treated as specification defects.
+
+A proof obligation SHALL NOT be discharged by assuming the property being proved, by assuming away a reachable failure, or by omitting an execution path from the model.
+
+## 68.5 Complete Traceability
+
+Every requirement SHALL map to one or more formal properties. Every formal property SHALL map to its assumptions, source and binary artifacts, proof obligations, proof results, and residual limitations.
+
+Every executable behavior SHALL be covered by a property or explicitly proved unreachable. Dead or unreachable code SHALL be removed or have its unreachability proved. Unspecified behavior SHALL not be treated as harmless behavior.
+
+---
+
+# 69. Semantic Model and System Boundary
+
+## 69.1 Model the Implemented System
+
+The formal model SHALL represent the actual program, not an idealized algorithm that omits implementation details.
+
+The model SHALL include, where applicable:
+
+- ISO C23 integer widths, promotions, conversions, signedness, and overflow rules.
+- Pointer validity, object lifetime, provenance, alignment, effective type, aliasing, and permitted object access.
+- Initialization state, padding, representation, and volatile accesses.
+- Floating-point format, rounding mode, NaN, infinities, signed zero, subnormals, and target-specific behavior.
+- Atomic operations, memory orders, data races, thread creation, interrupts, signals, and callbacks.
+- Allocation, allocator metadata, exhaustion, stack limits, and object reuse.
+- ABI, calling convention, linker layout, startup and shutdown behavior.
+- Runtime libraries, operating-system services, device registers, DMA, firmware, and external protocols.
+- Compiler options, target features, generated code, and link-time transformations.
+
+Where the C standard leaves behavior implementation-defined, unspecified, or undefined, the model SHALL identify the relevant case. The implementation SHALL prove that prohibited undefined behavior cannot occur under the stated preconditions. Implementation-defined behavior SHALL be tied to the exact target implementation. Unspecified behavior SHALL be modeled as all permitted choices when correctness depends on it.
+
+## 69.2 Machine Arithmetic and Numerical Models
+
+Bit-vector solvers SHALL be used for fixed-width machine arithmetic when wraparound, shifts, sign extension, truncation, or bitwise behavior matters. Mathematical integers MAY be used only with a proof that the abstraction preserves the implementation's behavior.
+
+Floating-point proofs SHALL use the actual required floating-point semantics. Real arithmetic SHALL NOT be substituted for floating-point arithmetic without a proved error abstraction sufficient for the property being established.
+
+## 69.3 Environment and Assumption Closure
+
+Every assumption about hardware, operating systems, schedulers, devices, external inputs, networks, clocks, firmware, third-party libraries, and user behavior SHALL be recorded as an explicit contract.
+
+Assumptions under project control SHALL themselves be proved. Assumptions outside project control SHALL be supported by a verified platform contract, certification evidence, a runtime-enforced boundary, or an explicitly recorded residual risk.
+
+A component proof under assumptions SHALL not be reported as an unconditional whole-system proof until every assumption has been discharged or justified at the system boundary.
+
+## 69.4 Source-to-Binary Refinement
+
+The project SHALL verify the correspondence between source-level properties and the executable artifact.
+
+The proof chain SHALL account for preprocessing, parsing, type checking, code generation, optimization, assembly, linking, relocation, startup, and execution wherever those stages can alter behavior.
+
+A formally verified compiler MAY discharge the relevant compiler-correctness obligation only for the exact language subset, compiler version, options, target, and output stages covered by its theorem. Unsupported C23 constructs or unverified compiler stages SHALL remain explicit obligations. For example, CompCert's documented language coverage is not a blanket proof for every ISO C23 construct; its theorem SHALL be applied only to the supported subset and pipeline actually covered.
+
+Where a fully verified compiler is unavailable, the project SHALL apply the strongest available combination of translation validation, generated-code inspection, independent compiler builds, binary-level analysis, and runtime evidence. These methods SHALL be labeled according to their actual assurance level; they SHALL NOT be described as a complete compiler-correctness proof.
+
+## 69.5 Model Fidelity Gate
+
+A proof about a model SHALL count only when the project demonstrates that the implementation is represented by that model. Unsupported language constructs, omitted libraries, abstraction gaps, missing hardware behavior, and unmodeled concurrency SHALL be recorded as unresolved obligations rather than treated as verified.
+
+---
+
+# 70. Mandatory Multi-Prover Architecture
+
+## 70.1 Required Roles
+
+ACS SHALL use the following four systems as one verification architecture. They SHALL not be treated as interchangeable tools or as a vote in which a majority result establishes correctness.
+
+### Lean
+
+Lean SHALL serve as a primary proof-assistant environment for formal specifications, mathematical models, inductive invariants, refinement theorems, termination arguments, and independently checked proof terms.
+
+Every accepted Lean theorem SHALL be checked by Lean's trusted kernel. Tactics and automation SHALL be treated as untrusted proof-term producers unless separately trusted; their output must pass kernel checking.
+
+The proof build SHALL reject `sorry`, `admit`, placeholder theorems, unapproved axioms, unreviewed unsafe declarations, and warnings that indicate incomplete proof work. The axiom dependency set of each top-level theorem SHALL be recorded and reviewed. Any axiom beyond the explicitly approved foundational basis SHALL block acceptance until justified and approved.
+
+### HOL
+
+For ACS, the default HOL implementation SHALL be Isabelle/HOL. A project selecting HOL4 or another HOL implementation SHALL pin the exact prover, logic, kernel, and version and provide an equivalent trust-boundary declaration.
+
+HOL SHALL provide an independent formalization or independent checking path for the system's principal contracts, invariants, and refinement results. Isabelle/HOL SHALL also be used to reconstruct and check supported external SMT proof certificates where applicable.
+
+Unproved assumptions, admitted theorems, oracles, axiomatizations, and trusted code-generation steps SHALL be enumerated in the theorem's dependency and trust report. An oracle result SHALL NOT be counted as a kernel-checked proof unless its soundness is independently established within the approved trusted base.
+
+### cvc5
+
+cvc5 SHALL act as an automated SMT engine for supported theories, including Boolean reasoning, equality with uninterpreted functions, arithmetic, bit-vectors, arrays, strings, and quantified obligations where supported by the pinned version.
+
+Every cvc5 result used to prove a property SHALL be accompanied by the exact SMT-LIB input, solver version, options, resource limits, result, and proof artifact. An `unsat` result without an independently checked proof certificate SHALL be treated as solver evidence, not as a completed proof.
+
+The project SHOULD export Alethe proofs and reconstruct them in Isabelle/HOL or another approved kernel-checked proof assistant. A standalone checker such as Carcara MAY be used as an additional independent check, but it SHALL NOT be treated as a formally verified checker unless its own soundness has been established to the project's approved standard. LFSC MAY be used where the selected proof rules are fully covered by the checker. Every trust step, unsupported inference, omitted theory rule, or incomplete certificate SHALL leave the obligation unproved. cvc5's internal proof checking alone SHALL NOT be treated as independent validation.
+
+### Z3
+
+Z3 SHALL act as a second automated SMT engine and independent counterexample/model generator for obligations supported by its pinned version.
+
+Proof generation SHALL be enabled when supported. Every Z3 `unsat` result used for acceptance SHALL have a saved proof object or certificate and SHALL be checked by an independent proof checker or reconstructed in Lean/HOL for the exact supported fragment.
+
+A Z3 `sat` model SHALL be checked against the original, unmodified obligation by an independent model validator before it is accepted as a counterexample. A `unknown` result, timeout, unsupported theory, missing certificate, or unchecked proof step SHALL remain unresolved.
+
+Z3's own proof output or internal checker SHALL NOT automatically be treated as a complete independently verified proof. The project SHALL maintain a theory-and-inference coverage matrix for the exact checker used. Any verified Z3 certificate checker SHALL be used only for the exact inference rules and theories that its soundness development covers. Unsupported inference rules SHALL remain explicit obligations.
+
+## 70.2 Mandatory Solver Cross-Checking
+
+Every SMT obligation SHALL be submitted to both cvc5 and Z3 when both pinned versions support the same exact logic and encoding. The obligation, declarations, assumptions, bit widths, and semantics SHALL be identical.
+
+If either solver returns `sat`, the candidate counterexample SHALL be validated and investigated. If the solvers disagree, return `unknown`, produce incompatible models, or fail to produce independently checkable certificates, the obligation SHALL fail closed and enter review.
+
+Two matching `unsat` answers SHALL NOT substitute for proof checking. Solver agreement reduces implementation-diversity risk but does not prove that the source-to-SMT translation or specification is correct.
+
+## 70.3 Kernel-Checked Proof Requirement
+
+A theorem SHALL be accepted only when its final proof is checked by an approved small proof kernel or an independently validated proof checker whose soundness and supported logic are documented.
+
+For principal safety, memory-lifetime, arithmetic, concurrency, security, and refinement theorems, ACS SHALL require independent Lean and Isabelle/HOL developments or an independently checked translation between them. Shared definitions and shared proof dependencies SHALL be identified; duplicated proof scripts over one unverified encoding do not constitute independent verification.
+
+## 70.4 Version and Feature Pinning
+
+Lean, Isabelle/HOL, cvc5, Z3, their libraries, proof checkers, SMT-LIB dialects, theory support, and command-line options SHALL be pinned in the repository. Any version change SHALL trigger proof regeneration, certificate rechecking, regression checks, and a trust-boundary review.
+
+The project SHALL maintain a table of supported theories, proof formats, inference rules, and checker coverage. A tool's general capability SHALL not be assumed to imply support for every feature in a particular build.
+
+---
+
+# 71. Whole-Program Proof Obligations
+
+## 71.1 Functional and State-Machine Proofs
+
+Every public and internal function SHALL have a formal contract. Every state machine SHALL define its states, legal transitions, invariants, and terminal conditions. Every branch and exceptional return SHALL preserve the contract.
+
+## 71.2 Memory and Object-Lifetime Proofs
+
+The existing storage-reuse requirements in Sections 15–67 SHALL be proved, not merely inspected. Proof obligations SHALL cover bounds, alignment, object lifetime, effective type, aliasing, ownership, borrow validity, initialization, allocation arithmetic, exhaustion, release, stale handles, and every storage-overlay transition.
+
+A storage-reuse proof SHALL establish that no old object is accessed after its lifetime ends, no live objects overlap illegally, and every assigned region satisfies the actual size and alignment requirements.
+
+## 71.3 Arithmetic and Data-Representation Proofs
+
+Every arithmetic operation that can affect control flow, memory extent, indexing, allocation, protocol parsing, or externally visible results SHALL be proved safe and semantically correct over its complete permitted domain.
+
+Conversions, shifts, divisions, remainders, bounds calculations, serialization widths, and sentinel representations SHALL have explicit proof obligations. Numeric assumptions SHALL not be inferred from typical values.
+
+## 71.4 Loop, Termination, and Progress Proofs
+
+Every loop SHALL have an invariant sufficient to prove its safety and postcondition. Every routine required to terminate SHALL have a well-founded termination argument. Every liveness property SHALL state its fairness and scheduling assumptions.
+
+A loop that is intended to run forever SHALL have a formal reactive contract defining its allowed transitions, resource behavior, and progress obligations; intentional nontermination SHALL not excuse unbounded memory growth or deadlock.
+
+## 71.5 Concurrency and Asynchronous Proofs
+
+Every shared object SHALL have a formal ownership and synchronization contract. Atomic orders, happens-before relationships, lock protocols, queue state, cancellation, callback completion, interrupt preemption, DMA ownership, and buffer retirement SHALL be proved.
+
+Race freedom alone SHALL not be accepted as proof against deadlock, starvation, lost wakeups, stale reads, ABA errors, priority inversion, or protocol-level races. Each applicable property SHALL be a separate obligation.
+
+## 71.6 Resource and Optimization Proofs
+
+Memory bounds SHALL include payload, padding, alignment, allocator metadata, stack, thread-local state, temporary storage, runtime and dependency storage, and maximum simultaneous concurrency.
+
+Execution bounds SHALL include worst-case algorithmic work and, where claimed, machine-level cost. The ACS optimization objective SHALL be treated as a constrained optimization problem. A claim of global optimality SHALL require a lower-bound or optimality proof; a benchmark showing that one candidate is faster or smaller is not an optimality proof.
+
+## 71.7 Security and Fault-Handling Proofs
+
+Authentication, authorization, privilege transitions, information-flow boundaries, secret handling, parsing of untrusted input, error propagation, failure atomicity, rollback, recovery, and fail-safe behavior SHALL be formally specified and verified where applicable.
+
+---
+
+# 72. Verification Ceiling and Maximum-Available Assurance
+
+## 72.1 Impossibility Versus Difficulty
+
+A proof timeout, memory exhaustion, solver `unknown`, unsupported theory, difficult invariant, unavailable engineer, or excessive development cost SHALL NOT be described as mathematical impossibility.
+
+The project SHALL distinguish at least:
+
+- **Mathematical impossibility or undecidability:** a rigorous argument shows that the requested property is false in the stated model, or a theorem establishes that no general decision procedure can decide the relevant property class. A false property SHALL be reported as `REFUTED`; undecidability of a general class SHALL NOT be misrepresented as proof that a particular instance is unprovable.
+- **Instance-level proof limitation:** a documented limitation of the chosen logic, axioms, model, or proof method prevents the specific proof; this does not establish that the property is false or unprovable in a stronger system.
+- **Tool limitation:** the selected prover or checker does not support the required language feature, theory, certificate rule, or proof format.
+- **Resource limitation:** the proof attempt exceeds time, memory, storage, or compute budgets.
+- **Specification limitation:** requirements or environment behavior are too ambiguous or incomplete to define the theorem.
+- **Model limitation:** the implementation, hardware, library, compiler, or environment cannot be represented faithfully enough for the desired theorem.
+
+The reason SHALL be stated precisely. “Too hard” and “not practical” are not sufficient explanations.
+
+## 72.2 Mandatory Escalation Ladder
+
+When a complete unbounded proof cannot immediately be produced, the project SHALL attempt the strongest available method in this order, documenting why each stronger method cannot settle the obligation:
+
+1. **Direct unbounded proof:** prove the full theorem in Lean or HOL, using cvc5 and Z3 to discharge suitable subgoals.
+2. **Compositional unbounded proof:** decompose the system into contracts and lemmas, prove each component, and discharge every assume-guarantee condition at its boundary.
+3. **Inductive or invariant-based proof:** establish inductive invariants, ranking functions, simulation relations, refinement relations, and unbounded temporal properties.
+4. **Sound exhaustive or abstract verification:** use exhaustive finite-state exploration where the state space is truly finite, or a sound over-approximation/abstract interpretation that proves the property for all concrete behaviors represented by the abstraction.
+5. **Proof-producing model checking:** use unbounded model checking, PDR/IC3, k-induction with a proved inductive strengthening, or another method that produces a checkable invariant or certificate. A finite search depth alone is not unbounded verification.
+6. **Bounded formal verification:** prove the property for an explicit finite input, state, time, or concurrency bound. State the exact bound and do not generalize beyond it.
+7. **Systematic empirical evidence:** use static analyzers, compiler diagnostics, sanitizers, exhaustive tests for finite domains, property-based testing, fuzzing, fault injection, differential testing, stress tests, and runtime assertions as supplementary evidence.
+
+The project SHALL continue down the ladder only as far as required to determine the maximum available assurance. Lower-level evidence SHALL never be relabeled as a higher-level proof.
+
+## 72.3 Fallback Is Not an Automatic Waiver
+
+The strongest available fallback SHALL be applied to every unresolved property. The proof dossier SHALL identify the exact unverified subset, its impact, the reason stronger proof failed, and the evidence obtained at each lower level.
+
+A bounded proof SHALL state its bound. A test result SHALL state its test domain and corpus. A static-analysis result SHALL state whether it is sound, complete, over-approximating, or under-approximating for the target property. An unsupported solver rule SHALL remain an open obligation.
+
+An unresolved obligation SHALL block normal conformance. Any exceptional release decision SHALL require an explicit, recorded risk acceptance by the designated authority, identify the affected requirement and defect classes, and state the remaining exposure. Such an exception SHALL NOT be described as formally verified.
+
+---
+
+# 73. Failure, Fault, and Bug Taxonomy
+
+## 73.1 Core Definitions
+
+A **fault** is a defect or incorrect condition in a requirement, design, source file, generated artifact, configuration, dependency, tool, or environment.
+
+An **error** is an incorrect internal state produced when a fault is activated.
+
+A **failure** is an observable deviation from the specified behavior or a violation of a required safety, security, resource, timing, or availability property.
+
+A **bug** is a fault in any project-controlled artifact or model that can cause an error, failure, invalid proof, or false verification claim.
+
+One fault may cause multiple errors or failures. One failure may have multiple contributing faults. Reports SHALL record both the violated property and the root cause; they SHALL not collapse every incident into a generic “logic bug.”
+
+## 73.2 Mandatory Defect Categories
+
+Every bug SHALL receive one or more of the following categories. The examples are minimum coverage, not permission to ignore a new failure pattern.
+
+| ID | Category | Definition and examples |
+|---|---|---|
+| SPEC | Specification and requirements defect | Missing, ambiguous, contradictory, incomplete, inconsistent, non-satisfiable, vacuous, or incorrectly formalized requirement; missing exception semantics; wrong acceptance criteria. |
+| REFINEMENT | Model or refinement defect | Source-to-model mismatch, unsound abstraction, omitted behavior, incorrect invariant, incorrect assumptions, invalid correspondence between source, intermediate representation, and executable. |
+| FUNC | Functional or algorithmic defect | Incorrect result, state transition, ordering, branch condition, algorithm, aggregation, comparison, or error return. |
+| ARITH | Arithmetic or numerical defect | Overflow, underflow, truncation, sign error, invalid shift, divide-by-zero, precision loss, unstable calculation, rounding error, invalid conversion, NaN or infinity mishandling. |
+| TYPE | Type and language-semantics defect | Invalid type conversion, incompatible access, effective-type or aliasing violation, unspecified/implementation-defined behavior mishandling, undefined behavior, invalid object representation. |
+| MEM | Memory-safety and lifetime defect | Out-of-bounds access, use-after-free, use-after-scope, dangling reference, double free, invalid free, uninitialized read, buffer overflow, invalid alignment, stale handle, illegal storage overlay, memory leak. |
+| OWN | Ownership and resource-lifecycle defect | Double ownership, lost ownership, premature reuse, unreleased resource, retained borrow, invalid transfer, incomplete cleanup, incorrect cancellation or reclamation. |
+| CONC | Concurrency and synchronization defect | Data race, race condition, deadlock, livelock, starvation, lost wakeup, ABA, TOCTOU, stale read, atomic-order error, priority inversion, unsafe reentrancy, interrupt or DMA race. |
+| PROG | Termination and progress defect | Infinite loop where termination is required, non-well-founded recursion, failure to make progress, starvation, protocol stall, deadlock, livelock, or violation of a liveness contract. |
+| RES | Resource and capacity defect | Unbounded memory or stack growth, allocation failure, exhaustion, overflow in size calculations, fragmentation beyond contract, queue overflow, handle exhaustion, excessive concurrency, resource leak. |
+| PERF | Performance and timing defect | Proven or measured violation of a specified worst-case time, deadline, throughput, latency, memory-traffic, instruction, or optimization constraint. A mere preference for faster code is not by itself a defect unless specified. |
+| IO | Input/output and protocol defect | Invalid parsing, malformed-input acceptance, serialization error, protocol-state violation, partial I/O mishandling, endian mismatch, truncation, framing error, or incorrect device interaction. |
+| API | Interface and compatibility defect | Precondition/postcondition mismatch, ABI break, calling-convention mismatch, invalid ownership contract, incompatible schema, version negotiation failure, or undocumented externally visible behavior. |
+| SEC | Security and confidentiality defect | Authentication or authorization bypass, privilege escalation, injection, information disclosure, secret exposure, integrity failure, insecure randomness, cryptographic misuse, side-channel leakage, or failure of a security invariant. |
+| FAULT | Fault-tolerance and recovery defect | Failure to detect, contain, report, recover from, or safely degrade after an error; non-atomic update; corrupted rollback; unsafe fallback; inconsistent persistent state. |
+| PORT | Platform and environment defect | Target-specific assumption failure, compiler/ABI/OS/CPU incompatibility, endianness or alignment assumption, clock or scheduling assumption failure, unsupported hardware behavior. |
+| BUILD | Build, dependency, and supply-chain defect | Wrong source revision, stale generated file, incorrect compiler/linker flags, dependency substitution, compromised or unpinned dependency, nondeterministic build, missing symbol, incorrect link order, packaging or deployment mismatch. |
+| CONFIG | Configuration and deployment defect | Incorrect feature flag, runtime parameter, security setting, resource limit, environment variable, linker script, hardware configuration, or deployed artifact differing from the verified artifact. |
+| OBS | Observability and diagnostics defect | Missing or misleading diagnostics that violate an explicit detection, audit, traceability, or incident-response requirement; disabled logging that still causes side effects. |
+| PROOF | Verification and proof-system defect | Unsound proof rule, invalid certificate, trust step, unapproved axiom/oracle, `sorry`/`admit`, unsound translation, vacuous theorem, stale proof, incorrect solver query, false counterexample, omitted obligation, incomplete checker, or misreported assurance level. |
+| TOOL | Toolchain and analysis defect | Compiler, parser, analyzer, solver, proof assistant, proof checker, test harness, generator, or CI defect; wrong tool mode; unsupported feature treated as supported; result not reproducible. |
+
+## 73.3 Exhaustive Classification Rule
+
+No finite list can anticipate every future root cause or every novel interaction between faults. ACS therefore defines the taxonomy as exhaustive by violated-property class and causal layer, not as a claim that every imaginable exploit or implementation mistake has already been named.
+
+A defect that does not fit an existing category SHALL be assigned `OTHER` immediately, linked to the exact failed property, and escalated for taxonomy expansion. `OTHER` SHALL NOT be used to close or dismiss a defect. Before closure, the defect SHALL be assigned a permanent category or a documented new category. An unclassified defect SHALL block conformance.
+
+Every defect SHALL be classified by all applicable dimensions: affected requirement/property, category, root cause, activation condition, observable consequence, severity, affected versions, and verification status. Multiple category tags are required when a fault crosses layers.
+
+## 73.4 Required Failure Record
+
+Every detected failure, counterexample, analyzer alarm, failed test, proof rejection, solver disagreement, crash, resource exhaustion, or production incident SHALL produce a record containing:
+
+- Unique defect identifier and category tags.
+- Violated requirement and formal property identifiers.
+- Expected behavior and actual or counterexample behavior.
+- Minimal reproducible input or execution trace where available.
+- Triggering conditions, affected states, and affected configurations.
+- Root cause, contributing faults, and impact analysis.
+- Proof, model, certificate, log, and artifact hashes.
+- Corrective change and regression obligations.
+- Reverification results for the fix and every affected dependent property.
+
+A defect SHALL not be closed solely because a test no longer reproduces it. Closure requires a verified correction or an explicitly accepted residual-risk disposition.
+
+---
+
+# 74. Verification Result and Tool-Failure States
+
+## 74.1 Mandatory Result Labels
+
+Every property SHALL have exactly one current top-level assurance label:
+
+- **PROVEN-UNBOUNDED:** an unbounded theorem has been checked by the approved proof kernel/checker, the implementation-to-model relation is established, and all assumptions are discharged or validly enforced.
+- **PROVEN-CONDITIONAL:** the theorem is proved only under listed assumptions; those assumptions remain open at the system boundary.
+- **PROVEN-BOUNDED:** the theorem is proved only for explicitly stated finite bounds.
+- **PARTIAL:** some obligations are proved, but others remain open, unsupported, abstracted, or unchecked.
+- **TESTED-ONLY:** empirical tests or measurements exist, but no formal proof establishes the property.
+- **UNKNOWN:** the tool or method could not decide the obligation, including timeout, resource exhaustion, unsupported theory, or solver `unknown`.
+- **REFUTED:** a validated counterexample or proof of negation demonstrates that the property is false.
+- **INVALID:** the proof, model, query, certificate, assumptions, or artifact failed validation or is internally inconsistent.
+- **STALE:** the evidence was produced for different source, specification, toolchain, configuration, or binary hashes.
+
+Only `PROVEN-UNBOUNDED` satisfies the unbounded requirement. The other labels SHALL never be represented as a pass. `PROVEN-CONDITIONAL` MAY be promoted only after every condition is discharged or enforced and included in the system theorem.
+
+## 74.2 Solver and Proof-Pipeline Failure Types
+
+The verification pipeline SHALL separately report:
+
+- `SAT-COUNTEREXAMPLE`: a satisfiable negation of the property; validate and record the model.
+- `UNSAT-UNCHECKED`: solver reports unsatisfiable but no independent proof check has succeeded.
+- `PROOF-REJECTED`: checker rejects the certificate or proof term.
+- `PROOF-INCOMPLETE`: missing, unsupported, or trust-based inference remains.
+- `SOLVER-DISAGREEMENT`: cvc5 and Z3 produce incompatible decisions or models for the same exact obligation.
+- `SOLVER-UNKNOWN`: the solver explicitly returns unknown.
+- `TIMEOUT`: a resource or time budget expires before a result.
+- `OOM`: proof generation or checking exhausts memory.
+- `UNSUPPORTED-FEATURE`: language, theory, inference, certificate, or target construct is outside tool support.
+- `TRANSLATION-MISMATCH`: source, intermediate representation, SMT input, or theorem statement do not correspond.
+- `ASSUMPTION-LEAK`: an unapproved premise, axiom, oracle, hypothesis, or environmental assumption is used.
+- `Vacuous-PROOF`: the theorem follows only because its preconditions or assumptions are inconsistent or unreachable.
+- `REPRODUCIBILITY-FAILURE`: an artifact cannot be regenerated or checked from the recorded inputs.
+- `STALE-CERTIFICATE`: the proof or certificate does not correspond to the current exact inputs.
+
+Every such state SHALL remain open until resolved or processed through Section 72. A tool failure SHALL not be converted into a correctness claim.
+
+---
+
+# 75. Mandatory Proof Artifacts and Reproducibility
+
+## 75.1 Proof Dossier
+
+Every release SHALL contain a machine-readable and human-auditable proof dossier with:
+
+- Requirement-to-property traceability matrix.
+- Formal specification and semantic model.
+- Preconditions, postconditions, invariants, ranking functions, and environmental assumptions.
+- Source-to-model and source-to-binary refinement evidence.
+- Lean and HOL theorem sources and kernel-check results.
+- cvc5 and Z3 input files, outputs, models, proof certificates, and independent-check reports.
+- Solver theory/inference coverage and every unresolved rule.
+- Compiler, linker, library, OS, ABI, hardware, and build configuration manifests.
+- Resource and timing bounds with their mathematical derivations.
+- Defect and counterexample register.
+- Fallback verification report for every property not labeled `PROVEN-UNBOUNDED`.
+
+## 75.2 Artifact Identity
+
+Every proof SHALL be cryptographically bound to the exact hashes of the source files, headers, generated files, specification, model, dependencies, tool versions, options, build scripts, compiler inputs, linker inputs, and resulting binary to which it applies.
+
+A change to any relevant artifact SHALL invalidate all dependent proof results until dependency analysis and rechecking establish which proofs remain valid. Unchanged-looking source text SHALL not preserve a proof when preprocessing, configuration, target, or dependencies change.
+
+## 75.3 Reproducible Checking
+
+A clean environment SHALL be able to rebuild and recheck the proof dossier using pinned tool versions and documented commands. CI SHALL check proof artifacts on every relevant change and SHALL fail closed on missing, stale, incomplete, or rejected evidence.
+
+Proof generation may use complex automation. Proof acceptance SHALL depend on the checker, not on trusting the proof generator.
+
+---
+
+# 76. Release and Conformance Gates
+
+A production release SHALL satisfy all of the following:
+
+1. Every requirement and executable behavior is mapped to a formal property or proved unreachable.
+2. Every safety-critical, memory-safety, arithmetic, concurrency, security, and functional property is `PROVEN-UNBOUNDED`, or has a formally documented impossibility/tool/model limitation and the maximum available fallback assurance.
+3. No unapproved axiom, oracle, trust step, placeholder, unsupported inference, omitted module, or unresolved assumption is hidden in the proof chain.
+4. Every SMT obligation supported by both solvers has been cross-checked by cvc5 and Z3, with proof certificates independently checked where used.
+5. The source-to-model and model-to-binary relationships are justified for the exact release artifact.
+6. Every unresolved defect and every non-unbounded result is present in the residual-risk register.
+7. The verification dossier corresponds to the exact build being released.
+
+A release with unresolved obligations SHALL be marked `NONCONFORMING` unless an authorized exception explicitly accepts the listed residual risk. An exception SHALL name each affected property, why unbounded proof is unavailable, the highest method completed, the remaining failure classes, the compensating controls, and the approving authority. It SHALL NOT be called full formal verification.
+
+---
+
+# 77. Governing Principle
+
+ACS SHALL pursue unbounded formal proof as the default for every correctness claim, regardless of proof cost or engineering inconvenience.
+
+When an unbounded proof cannot be obtained, ACS SHALL establish the precise reason, exhaust the strongest applicable proof methods, and retain the greatest sound assurance available. The boundary between proved and unproved behavior SHALL remain explicit.
+
+No test suite, benchmark, solver verdict, code review, or agreement between tools SHALL be presented as a substitute for a kernel-checked proof. No proof SHALL be accepted without a faithful model, audited assumptions, and traceability to the exact implementation.
+
+**The required standard is not “the program appears correct.” It is “every claimed property is proved over its stated domain, and every unproved part is named, bounded, and exposed.”**
+
+---
+
 # References and Conformance Notes
 
 The controlling language rules are those of ISO/IEC 9899:2024 (C23), particularly the provisions governing object storage duration and lifetime, object representation, alignment, unions, allocated storage, effective type, and permitted object access.
@@ -3118,5 +3541,16 @@ The official WG14 project page identifies ISO/IEC 9899:2024 as C23 and lists the
 - [WG14 C standard revision status](https://www.open-std.org/jtc1/sc22/wg14/www/projects.html)
 - [WG14 C23 issue log](https://open-std.org/jtc1/sc22/wg14/issues/c23/log.html)
 - [WG14 document archive](https://www.open-std.org/jtc1/sc22/wg14/www/docs/)
+
+## Formal Verification References
+
+The following primary documentation informs the tool roles and limitations in Sections 68–77. Tool capabilities change; the project SHALL pin and review the exact versions used rather than relying on these links as a substitute for a version-specific coverage audit.
+
+- [Lean Language Reference](https://lean-lang.org/doc/reference/latest/) and [Lean External Kernels](https://lean-lang.org/doc/reference/latest/External-Kernels/) describe Lean's core kernel and independent kernel-checking approaches.
+- [cvc5 Alethe proof format](https://cvc5.github.io/docs/latest/proofs/output_alethe.html) describes certificate export and current supported theory fragments; [cvc5 LFSC proof format](https://cvc5.github.io/docs/latest/proofs/output_lfsc.html) documents the possibility of trust steps where proof rules are not covered.
+- [cvc5 proof interfaces](https://cvc5.github.io/blog/2024/04/15/interfaces-for-understanding-cvc5.html) describe proof production, proof granularity, and internal proof checking.
+- [Z3 proof-checking development](https://github.com/Z3Prover/z3/blob/master/fstar/PROOF_CHECKING.md) and the [Z3 Lean proof workspace](https://github.com/Z3Prover/z3/tree/master/lean) describe fragment-specific certificate checking; they do not establish that all Z3 proof rules and theories are covered.
+- [Frama-C ACSL](https://www.frama-c.com/html/acsl.html) documents C function contracts and low-level specifications; [Frama-C WP](https://frama-c.com/fc-plugins/wp.html) documents generation and discharge of proof obligations. These tools SHALL be used only for language constructs and semantics supported by the pinned version.
+- [CompCert C manual](https://compcert.org/man/manual001.html) documents its compiler-correctness theorem and supported C language scope.
 
 These references do not replace the published ISO standard. Where a draft, compiler, or secondary reference differs from ISO/IEC 9899:2024, the published standard controls.
