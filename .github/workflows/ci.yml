@@ -16,14 +16,21 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
+    # The implementation language is ISO C23: the runner's default
+    # gcc-13 lacks the C23 <stdckdint.h> header that scstd/arena.c
+    # uses, so the pinned toolchain is gcc-14. The version is printed
+    # for provenance (testing architecture document, section 14).
+    env:
+      CC: gcc-14
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils gcc gcovr
+          sudo apt-get install -y binutils gcc-14 gcovr
+          gcc-14 --version | head -n 1
 
       # All strict flags (std, opt, full -W set) live in the Makefile's
       # CSTD/OPT/WARN variables; `make` applies them by default. Setting
