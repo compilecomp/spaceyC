@@ -126,7 +126,8 @@ static void punctuator_single(void)
 {
     SC_Token t = one_token("[");
     SC_TEST_ASSERT(t.kind == SC_TOKEN_LBRACKET);
-    SC_TEST_ASSERT(t.flags == SC_TOKEN_FLAG_NONE);
+    /* First token of the file carries the beginning-of-line flag. */
+    SC_TEST_ASSERT(t.flags == SC_TOKEN_FLAG_BOL);
     SC_TEST_ASSERT_EQ_U64(t.offset, 0u);
     SC_TEST_ASSERT_EQ_U64(t.length, 1u);
 }
@@ -640,6 +641,32 @@ static void splice_inside_identifier_keyword(void)
     SC_TEST_ASSERT_EQ_U64(tokens[0].length, 6u);
 }
 
+/* Beginning-of-logical-line flag: set on the first token of the
+ * file and on the first token after a newline; a backslash-newline
+ * splice joins two physical lines into one logical line, so it must
+ * NOT confer the flag (the preprocessor depends on this to detect
+ * directives per C23 6.10: "#" is a directive only as the first
+ * token of a logical line). */
+static void beginning_of_line_flag(void)
+{
+    SC_Token tokens[8];
+    size_t count = drain_clean("a b\nc\nd\\\ne", tokens, 8u);
+    /* d\<NL>e is ONE identifier (spliced), so 4 logical tokens. */
+    SC_TEST_ASSERT_EQ_U64(count, 4u);
+    SC_TEST_ASSERT((tokens[0].flags & SC_TOKEN_FLAG_BOL) != 0u);
+    SC_TEST_ASSERT((tokens[1].flags & SC_TOKEN_FLAG_BOL) == 0u);
+    SC_TEST_ASSERT((tokens[2].flags & SC_TOKEN_FLAG_BOL) != 0u);
+    SC_TEST_ASSERT((tokens[3].flags & SC_TOKEN_FLAG_BOL) != 0u);
+
+    /* "#": at start of a line it is a directive introducer; after a
+     * splice it is NOT a new logical line. */
+    count = drain_clean("# \\\n # x", tokens, 8u);
+    SC_TEST_ASSERT_EQ_U64(count, 3u);
+    SC_TEST_ASSERT((tokens[0].flags & SC_TOKEN_FLAG_BOL) != 0u);
+    SC_TEST_ASSERT((tokens[1].flags & SC_TOKEN_FLAG_BOL) == 0u);
+    SC_TEST_ASSERT((tokens[2].flags & SC_TOKEN_FLAG_BOL) == 0u);
+}
+
 static void eof_once_then_repeat(void)
 {
     const char *text = "x";
@@ -764,6 +791,7 @@ const SC_Test sc_lexer_test_table[] = {
     { "lexer/splice_inside_punctuator", splice_inside_punctuator },
     { "lexer/splice_inside_identifier_keyword",
       splice_inside_identifier_keyword },
+    { "lexer/beginning_of_line_flag", beginning_of_line_flag },
     { "lexer/eof_once_then_repeat", eof_once_then_repeat },
     { "lexer/eof_empty_input", eof_empty_input },
     { "lexer/error_bad_char", error_bad_char },

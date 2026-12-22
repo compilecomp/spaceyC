@@ -153,6 +153,15 @@ typedef struct {
 #define SC_TOKEN_FLAG_NONE       ((uint16_t)0u)
 #define SC_TOKEN_FLAG_DIGRAPH    ((uint16_t)1u << 0) /* spelled with a digraph */
 #define SC_TOKEN_FLAG_PREFIXED   ((uint16_t)1u << 1) /* u8/u/U/L literal prefix seen */
+/*
+ * Beginning of a logical line: at least one newline was crossed
+ * since the previous token (or it is the first token of the file).
+ * Backslash-newline splices do NOT confer this flag: phase 2 joins
+ * the lines before directive recognition, so "# \ splice define"
+ * is a directive on one logical line. The preprocessor uses BOL to
+ * detect directives and the end of a directive's logical line.
+ */
+#define SC_TOKEN_FLAG_BOL        ((uint16_t)1u << 2)
 
 /* Range predicates used by the parser and tests. */
 bool sc_token_is_keyword(uint16_t kind);

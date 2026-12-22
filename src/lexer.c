@@ -50,7 +50,8 @@ typedef struct {
     uint32_t token_count;
     uint32_t error_count;
     bool eof_emitted;
-    bool line_pending; /* a newline was normalized and not yet counted */
+    bool line_pending; /* a newline was crossed before the current token:
+                          becomes SC_TOKEN_FLAG_BOL on the next token */
 } SC_LexerState;
 
 static SC_LexerState sc_lexer_instance;
@@ -247,7 +248,7 @@ static bool sc_lexer_keyword_match(const unsigned char *text, size_t length,
 
 /* ---- token record helpers -------------------------------------------- */
 
-static void sc_lexer_make_token(const SC_LexerState *lx, SC_Token *out,
+static void sc_lexer_make_token(SC_LexerState *lx, SC_Token *out,
                                 uint16_t kind, uint64_t start, size_t end,
                                 uint16_t flags)
 {
@@ -257,6 +258,13 @@ static void sc_lexer_make_token(const SC_LexerState *lx, SC_Token *out,
     out->file_id = lx->file_id;
     out->value = 0u; /* unused in wave 1 (per plan) */
     out->flags = flags;
+    /* BOL is set on the FIRST token after any newline crossing and on
+     * the very first token of the file; splices alone do not confer
+     * it (phase 2 joins lines before directive recognition). */
+    if (lx->token_count == 0u || lx->line_pending) {
+        out->flags |= SC_TOKEN_FLAG_BOL;
+        lx->line_pending = false;
+    }
 }
 
 /* ---- comments (phase 3, after splicing) ------------------------------- */
@@ -595,7 +603,7 @@ static const SC_Punctuator sc_punctuator_table[] = {
  * pairs) and matched against the table; the token's byte span runs
  * from pos to the end of the matched spelling INCLUDING the spliced
  * pairs it spans (the honest zero-copy span of the logical token). */
-static size_t sc_lexer_scan_punctuator(const SC_LexerState *lx, size_t pos,
+static size_t sc_lexer_scan_punctuator(SC_LexerState *lx, size_t pos,
                                        SC_Token *out)
 {
     unsigned char logical[4];
@@ -669,6 +677,7 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
         unsigned char c = lx->data[pos];
         if (sc_lexer_is_newline_at(lx, pos)) {
             pos = sc_lexer_skip_newline(lx, pos);
+            lx->line_pending = true; /* next token begins a logical line */
             continue;
         }
         if (sc_lexer_is_space(c)) {
