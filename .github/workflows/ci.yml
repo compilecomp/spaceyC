@@ -36,7 +36,7 @@ jobs:
           # distribution package is 6.x and the 8.x line changed the
           # interface). The version is pinned and printed for
           # provenance.
-          pipx install "gcovr==7.2.1" || pip install --break-system-packages "gcovr==7.2.1"
+          pipx install "gcovr==7.2" || pip install --break-system-packages "gcovr==7.2"
           gcovr --version | head -n 1
 
       # All strict flags (std, opt, full -W set) live in the Makefile's
