@@ -1,0 +1,15 @@
+#include "test_harness.h"
+#include "test_registry.h"
+
+#include <stddef.h>
+
+int main(void)
+{
+    int failed = 0;
+
+    failed += sc_test_run(sc_std_tests, sc_std_tests_count);
+    failed += sc_test_run(sc_lexer_tests, sc_lexer_tests_count);
+    failed += sc_test_run(sc_source_tests, sc_source_tests_count);
+
+    return failed != 0;
+}
