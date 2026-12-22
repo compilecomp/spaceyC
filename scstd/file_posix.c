@@ -83,7 +83,10 @@ static size_t sc_file_u64_to_dec(uint64_t value, char *dst)
 
 static bool sc_file_path_append(char *dst, size_t *used, const char *part, size_t part_len)
 {
-    if (*used > SC_FILE_PATH_MAX - 1u - part_len) {
+    /* part_len is attacker-controlled (a caller slice); compare it
+     * against the capacity BEFORE subtracting so the subtraction
+     * cannot wrap. */
+    if (part_len > SC_FILE_PATH_MAX - 1u - *used) {
         return false;
     }
     (void)sc_memcpy(dst + *used, part, part_len);
@@ -325,8 +328,9 @@ SC_Status sc_file_pread(SC_File *file, void *dst, size_t size, uint64_t offset,
     if (file == NULL || !file->valid || (size > 0u && dst == NULL)) {
         return SC_INVALID_ARGUMENT;
     }
-    if (!sc_file_offset_fits(offset)) {
-        return SC_INVALID_ARGUMENT;
+    if (!sc_file_offset_fits(offset) ||
+        (uint64_t)size > (uint64_t)INT64_MAX - offset) {
+        return SC_INVALID_ARGUMENT; /* offset+size must fit in off_t */
     }
 
     size_t total = 0u;
@@ -360,8 +364,9 @@ SC_Status sc_file_pwrite(SC_File *file, const void *src, size_t size, uint64_t o
     if (file == NULL || !file->valid || (size > 0u && src == NULL)) {
         return SC_INVALID_ARGUMENT;
     }
-    if (!sc_file_offset_fits(offset)) {
-        return SC_INVALID_ARGUMENT;
+    if (!sc_file_offset_fits(offset) ||
+        (uint64_t)size > (uint64_t)INT64_MAX - offset) {
+        return SC_INVALID_ARGUMENT; /* offset+size must fit in off_t */
     }
 
     size_t total = 0u;

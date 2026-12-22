@@ -289,6 +289,40 @@ static void sc_test_map_update_after_growth(void)
     }
 }
 
+/* Regression: after growth the fresh-entry path must PROBE for a free
+ * slot on the new table. Writing the initial slot clobbered an
+ * existing binding when the re-inserted key hashed to the same slot
+ * (keys 1..11, remove 1..3, insert 100: growth 16->32, slot(100)
+ * collided with key 4's slot and silently dropped key 4). */
+static void sc_test_map_insert_after_growth_probes(void)
+{
+    uint32_t k;
+
+    sc_hash_setup();
+
+    SC_TEST_ASSERT(sc_map_init(&sc_hash_map, &sc_hash_arena_a,
+                               &sc_hash_arena_b, &sc_hash_arena_e,
+                               16u, 16u) == SC_OK);
+    for (k = 1u; k <= 11u; ++k) {
+        SC_TEST_ASSERT(sc_map_insert(&sc_hash_map, k, k * 10u) == SC_OK);
+    }
+    for (k = 1u; k <= 3u; ++k) {
+        SC_TEST_ASSERT(sc_map_remove(&sc_hash_map, k) == SC_OK);
+    }
+    SC_TEST_ASSERT(sc_map_insert(&sc_hash_map, 100u, 1u) == SC_OK);
+
+    /* Every surviving key must still be found after the growth. */
+    for (k = 4u; k <= 11u; ++k) {
+        SC_TEST_ASSERT(sc_map_find(&sc_hash_map, k) != SIZE_MAX);
+    }
+    SC_TEST_ASSERT(sc_map_find(&sc_hash_map, 100u) != SIZE_MAX);
+    SC_TEST_ASSERT(sc_map_find(&sc_hash_map, 1u) == SIZE_MAX);
+
+    /* Occupancy counts only OCCUPIED entries: 11 inserted - 3 removed
+     * + 1 new = 9. Tombstoned array slots must not be counted. */
+    SC_TEST_ASSERT(sc_map_count(&sc_hash_map) == 9u);
+}
+
 /* --- table ------------------------------------------------------------ */
 
 const SC_Test sc_hash_test_table[] = {
@@ -304,6 +338,7 @@ const SC_Test sc_hash_test_table[] = {
     {"map_growth_stress", sc_test_map_growth_stress},
     {"map_colliding_probe_chain", sc_test_map_colliding_probe_chain},
     {"map_update_after_growth", sc_test_map_update_after_growth},
+    {"map_insert_after_growth_probes", sc_test_map_insert_after_growth_probes},
 };
 
 const size_t sc_hash_test_table_count =

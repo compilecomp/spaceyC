@@ -45,6 +45,17 @@ static SC_String file_test_str(const char *path)
     return s;
 }
 
+/* Length-explicit slice: for buffers that are not NUL-terminated
+ * (e.g. the oversized-prefix regression input). */
+static SC_String file_test_str_of(const char *data, size_t length)
+{
+    SC_String s;
+
+    s.data = data;
+    s.length = length;
+    return s;
+}
+
 static void file_test_unlink_quiet(const char *path)
 {
     (void)sc_file_unlink(file_test_str(path));
@@ -472,6 +483,27 @@ static void file_invalid_arguments(void)
     SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
     status = sc_file_pread(&file, NULL, 0u, 0xFFFFFFFFFFFFFFFFu, NULL);
     SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+    /* offset itself fits but offset+size would exceed INT64_MAX: the
+     * window arithmetic must be prechecked, not wrapped. */
+    status = sc_file_pread(&file, NULL, 16u, 0x7FFFFFFFFFFFFFF0u, NULL);
+    SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+    status = sc_file_pwrite(&file, "x", 16u, 0x7FFFFFFFFFFFFFF0u, NULL);
+    SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+
+    /* Regression: a path part longer than the bounded scratch buffer
+     * (SC_FILE_PATH_MAX) must be REJECTED, never appended with wrapped
+     * length arithmetic (the old guard subtracted the part length
+     * first and wrapped past the check). */
+    {
+        static char huge[5000];
+        size_t i;
+        for (i = 0u; i < sizeof(huge); ++i) {
+            huge[i] = 'p';
+        }
+        status = sc_file_open_temp(&file, file_test_str("/tmp"),
+                                   file_test_str_of(huge, sizeof(huge)));
+        SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+    }
     sc_file_close(&file);
     file_test_unlink_quiet("/tmp/spaceyc_test_inv.bin");
 }

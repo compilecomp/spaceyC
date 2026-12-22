@@ -270,8 +270,12 @@ static void sc_lexer_make_token(const SC_LexerState *lx, SC_Token *out,
 static size_t sc_lexer_scan_comment(SC_LexerState *lx, size_t start,
                                     bool *unterminated)
 {
-    size_t pos = start + 2u; /* past the comment opener */
-    if (lx->data[start + 1u] == (unsigned char)'/') {
+    /* Past the comment opener: the second opener byte is the next
+     * LOGICAL byte after the slash (a splice may sit between them). */
+    size_t pos = sc_lexer_skip_splices(lx, start + 1u);
+    unsigned char opener = sc_lexer_peek_at(lx, pos);
+    ++pos;
+    if (opener == (unsigned char)'/') {
         /* Line comment: runs to the next newline; a splice inside it
          * continues the comment onto the next physical line. */
         for (;;) {
@@ -584,20 +588,50 @@ static const SC_Punctuator sc_punctuator_table[] = {
 #define SC_PUNCTUATOR_TABLE_COUNT \
     (sizeof(sc_punctuator_table) / sizeof(sc_punctuator_table[0]))
 
-/* Maximal munch: longest spellings first in the table above. */
+/* Maximal munch: longest spellings first in the table above.
+ * Splice-aware: phase 2 joins bytes before phase 4 tokenization, so
+ * "=\<NL>=" is one == token and "<\<NL>%" is the digraph <%.
+ * The next up-to-4 LOGICAL bytes are gathered (skipping splice
+ * pairs) and matched against the table; the token's byte span runs
+ * from pos to the end of the matched spelling INCLUDING the spliced
+ * pairs it spans (the honest zero-copy span of the logical token). */
 static size_t sc_lexer_scan_punctuator(const SC_LexerState *lx, size_t pos,
                                        SC_Token *out)
 {
+    unsigned char logical[4];
+    size_t ends[4]; /* original-buffer position after each logical byte */
+    size_t count = 0u;
+    size_t cursor = pos;
+
+    while (count < 4u) {
+        cursor = sc_lexer_skip_splices(lx, cursor);
+        if (sc_lexer_at_end(lx, cursor)) {
+            break;
+        }
+        logical[count] = lx->data[cursor];
+        ++cursor;
+        ends[count] = cursor;
+        ++count;
+    }
+
     for (size_t i = 0u; i < SC_PUNCTUATOR_TABLE_COUNT; ++i) {
         const SC_Punctuator *p = &sc_punctuator_table[i];
         size_t len = (size_t)p->length;
-        if (pos + len > lx->length) {
+
+        if (len == 0u || len > count) {
             continue;
         }
-        if (sc_memcmp(&lx->data[pos], p->spelling, len) == 0) {
-            sc_lexer_make_token(lx, out, p->kind, (uint64_t)pos, pos + len,
-                                p->flags);
-            return pos + len;
+        bool match = true;
+        for (size_t j = 0u; j < len; ++j) {
+            if (logical[j] != (unsigned char)p->spelling[j]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) {
+            sc_lexer_make_token(lx, out, p->kind, (uint64_t)pos,
+                                ends[len - 1u], p->flags);
+            return ends[len - 1u];
         }
     }
     return pos; /* no punctuator matched */
@@ -641,22 +675,27 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
             ++pos;
             continue;
         }
-        if (c == (unsigned char)'/' &&
-            (sc_lexer_peek_at(lx, pos + 1u) == (unsigned char)'/' ||
-             sc_lexer_peek_at(lx, pos + 1u) == (unsigned char)'*')) {
-            bool unterminated = false;
-            size_t after = sc_lexer_scan_comment(lx, pos, &unterminated);
-            if (unterminated) {
-                lx->position = after;
-                sc_lexer_error_token(lx, out,
-                                     "unterminated block comment");
-                lx->token_count++;
-                return SC_OK;
+        if (c == (unsigned char)'/') {
+            /* Phase 2 before phase 3: the byte after the slash is the
+             * next LOGICAL byte, i.e. after any splice. "/\<NL>/" is a
+             * line comment opener, "/\<NL>*" a block comment opener. */
+            size_t logical_next = sc_lexer_skip_splices(lx, pos + 1u);
+            if (sc_lexer_peek_at(lx, logical_next) == (unsigned char)'/' ||
+                sc_lexer_peek_at(lx, logical_next) == (unsigned char)'*') {
+                bool unterminated = false;
+                size_t after = sc_lexer_scan_comment(lx, pos, &unterminated);
+                if (unterminated) {
+                    lx->position = after;
+                    sc_lexer_error_token(lx, out,
+                                         "unterminated block comment");
+                    lx->token_count++;
+                    return SC_OK;
+                }
+                /* Comment replaced by one whitespace char: continue the
+                 * skip loop so the comment separates adjacent tokens. */
+                pos = after;
+                continue;
             }
-            /* Comment replaced by one whitespace char: continue the
-             * skip loop so the comment separates adjacent tokens. */
-            pos = after;
-            continue;
         }
         break; /* real token start */
     }
@@ -849,34 +888,52 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
     }
 
     /* Identifier or keyword. Splices inside an identifier join the
-     * pieces into ONE token whose length spans both pieces minus the
-     * spliced pair. Runs AFTER the literal-prefix branch above so
-     * L"a" is one preprocessing token, not identifier L. */
+     * pieces into ONE token. Runs AFTER the literal-prefix branch
+     * above so L"a" is one preprocessing token, not identifier L.
+     *
+     * Keyword matching runs on the JOINED spelling (phase 2 before
+     * phase 4): "in\<NL>t" is the keyword int. The joined bytes are
+     * gathered into a bounded stack buffer; only keyword matching
+     * uses it, and the longest keyword spelling is 13 bytes, so
+     * identifiers longer than the buffer simply skip the keyword
+     * check (they are identifiers by length alone). The token's
+     * byte span is [start, end) INCLUDING the splice pairs: that is
+     * the honest zero-copy span of the logical token; consumers
+     * that need the joined spelling re-read it skipping splices. */
     if (sc_lexer_is_ident_start(c)) {
+#define SC_LEXER_IDENT_JOIN_MAX 16u
+        unsigned char joined[SC_LEXER_IDENT_JOIN_MAX];
+        size_t joined_len = 0u;
         size_t end = pos;
-        size_t splice_bytes = 0u;
         for (;;) {
-            size_t joined = sc_lexer_skip_splices(lx, end);
-            if (joined != end) {
-                splice_bytes += joined - end;
-                end = joined;
+            size_t spliced = sc_lexer_skip_splices(lx, end);
+            if (spliced != end) {
+                end = spliced;
+                continue;
             }
             if (sc_lexer_at_end(lx, end)) {
                 break;
             }
             if (sc_lexer_is_ident_continue(lx->data[end])) {
+                if (joined_len < SC_LEXER_IDENT_JOIN_MAX) {
+                    joined[joined_len] = lx->data[end];
+                }
+                ++joined_len;
                 ++end;
             } else {
                 break;
             }
         }
         uint16_t kind = SC_TOKEN_IDENTIFIER;
-        (void)sc_lexer_keyword_match(lx->data + start, end - start - splice_bytes, &kind);
-        sc_lexer_make_token(lx, out, kind, (uint64_t)start,
-                            end - splice_bytes, SC_TOKEN_FLAG_NONE);
+        if (joined_len <= SC_LEXER_IDENT_JOIN_MAX) {
+            (void)sc_lexer_keyword_match(joined, joined_len, &kind);
+        }
+        sc_lexer_make_token(lx, out, kind, (uint64_t)start, end,
+                            SC_TOKEN_FLAG_NONE);
         lx->position = end;
         lx->token_count++;
         return SC_OK;
+#undef SC_LEXER_IDENT_JOIN_MAX
     }
 
     /* pp-number: digit start, or '.' followed by a digit. */

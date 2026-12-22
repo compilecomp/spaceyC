@@ -103,11 +103,13 @@ static size_t sc_diag_u32_to_dec(uint32_t value, char *dst)
     return count;
 }
 
-/* Appends a literal onto scratch; returns false when it would overflow. */
+/* Appends a literal onto scratch; returns false when it would overflow.
+ * The length is compared BEFORE subtracting so the subtraction cannot
+ * wrap for lengths larger than the scratch size. */
 static bool sc_diag_scratch_copy(char *scratch, size_t *used,
                                  const char *text, size_t text_len)
 {
-    if (*used > SC_DIAG_SCRATCH_SIZE - text_len) {
+    if (text_len > SC_DIAG_SCRATCH_SIZE - *used) {
         return false;
     }
     for (size_t i = 0u; i < text_len; ++i) {
@@ -173,8 +175,11 @@ void sc_diag_default_sink(SC_DiagnosticKind kind, SC_SourceLocation location,
      * Fast path: the whole line fits into scratch. The scratch
      * buffer is the design's reusable bounded buffer; message is
      * never copied out of caller storage when it fits plus newline.
+     * The comparison is ordered so the subtraction cannot wrap even
+     * if a prefix append ended exactly at the buffer size.
      */
-    if (fits && message.length <= SC_DIAG_SCRATCH_SIZE - used - 1u) {
+    if (fits && used + 1u <= SC_DIAG_SCRATCH_SIZE &&
+        message.length <= SC_DIAG_SCRATCH_SIZE - used - 1u) {
         for (size_t i = 0u; i < message.length; ++i) {
             scratch[used + i] = message.data[i];
         }

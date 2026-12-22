@@ -305,14 +305,17 @@ static void identifiers_adjacent_via_comment(void)
 
 static void identifiers_spliced(void)
 {
-    /* 'ab\\\ncd' splices into ONE identifier 'abcd'; its length spans
-     * both pieces minus the backslash-newline pair. */
+    /* 'ab\\\ncd' splices into ONE identifier 'abcd'. Its byte span
+     * covers the WHOLE original-buffer region INCLUDING the
+     * backslash-newline pair (offsets are original-buffer offsets;
+     * consumers that need the joined spelling re-read the span
+     * skipping splices). */
     SC_Token tokens[4];
     size_t count = drain_clean("ab\\\ncd", tokens, 4u);
     SC_TEST_ASSERT_EQ_U64(count, 1u);
     SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_IDENTIFIER);
-    /* original buffer: a b \ \n c d => 6 bytes, splice removes 2 */
-    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 4u);
+    /* original buffer: a b \ \n c d => 6 bytes, one logical token */
+    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 6u);
     SC_TEST_ASSERT_EQ_U64(tokens[0].offset, 0u);
     /* and the identifier continues to EOF */
 }
@@ -571,6 +574,72 @@ static void splice_between_tokens(void)
     SC_TEST_ASSERT_EQ_U64(tokens[1].offset, 4u);
 }
 
+/* Regression (review finding): phase 2 joins bytes BEFORE comment
+ * recognition, so the second opener byte is the next LOGICAL byte.
+ * "/\<NL>/" is a line comment; "/\<NL>* ... *" "/" is a block
+ * comment. The old code looked at the immediate next byte and
+ * missed both openers. */
+static void splice_inside_comment_opener(void)
+{
+    /* "/\<NL>/ x" is logically "// x": the whole rest is comment. */
+    SC_Token tokens[4];
+    size_t count = drain_clean("/\\\n/ x", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 0u);
+
+    /* "/\<NL>* c *" followed by "/" is logically a complete block
+     * comment: just y follows. (Spelled apart so the C source of
+     * this test itself stays a valid block comment.) */
+    count = drain_clean("/\\\n* c *" "/y", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 1u);
+}
+
+/* Regression (review finding): maximal munch runs on LOGICAL bytes
+ * after splicing: "=\<NL>=" is one == token, "+\<NL>+" is ++, and
+ * "<\<NL>%" is the digraph <%. The byte span includes the splice
+ * pair it covers (the honest original-buffer span). */
+static void splice_inside_punctuator(void)
+{
+    SC_Token tokens[4];
+    size_t count = drain_clean("=\\\n=", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_EQ);
+    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 4u);
+
+    count = drain_clean("+\\\n+", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_PLUSPLUS);
+
+    count = drain_clean("<\\\n% x", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 2u);
+    SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_LBRACE);
+    SC_TEST_ASSERT((tokens[0].flags & SC_TOKEN_FLAG_DIGRAPH) != 0u);
+}
+
+/* Regression (review finding): keyword recognition uses the JOINED
+ * spelling: "in\<NL>t" is the keyword int (kind must match a plain
+ * "int" scan), while "ab\<NL>cd" stays an identifier whose byte
+ * span includes the splice pair. */
+static void splice_inside_identifier_keyword(void)
+{
+    SC_Token tokens[4];
+    size_t count = drain_clean("in\\\nt", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+
+    SC_Token plain[4];
+    size_t plain_count = drain_clean("int", plain, 4u);
+    SC_TEST_ASSERT_EQ_U64(plain_count, 1u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)tokens[0].kind,
+                          (uint64_t)plain[0].kind);
+    SC_TEST_ASSERT(tokens[0].kind != SC_TOKEN_IDENTIFIER);
+
+    count = drain_clean("ab\\\ncd", tokens, 4u);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 6u);
+}
+
 static void eof_once_then_repeat(void)
 {
     const char *text = "x";
@@ -691,6 +760,10 @@ const SC_Test sc_lexer_test_table[] = {
     { "lexer/comment_unterminated_block", comment_unterminated_block },
     { "lexer/newline_crlf_offsets_original", newline_crlf_offsets_original },
     { "lexer/splice_between_tokens", splice_between_tokens },
+    { "lexer/splice_inside_comment_opener", splice_inside_comment_opener },
+    { "lexer/splice_inside_punctuator", splice_inside_punctuator },
+    { "lexer/splice_inside_identifier_keyword",
+      splice_inside_identifier_keyword },
     { "lexer/eof_once_then_repeat", eof_once_then_repeat },
     { "lexer/eof_empty_input", eof_empty_input },
     { "lexer/error_bad_char", error_bad_char },

@@ -84,6 +84,7 @@ static SC_Status sc_map_grow(SC_Map *map)
     uint32_t *new_buckets;
     SC_Arena *swap_arena;
     size_t i;
+    size_t occupied_after = 0u;
 
     /* 1. Reset the staging region; its prior contents are dead. */
     sc_arena_reset(map->staging_bucket_arena);
@@ -105,7 +106,9 @@ static SC_Status sc_map_grow(SC_Map *map)
     }
 
     /* Reinsert every occupied (non-tombstone) entry: entries are the
-     * stable source of truth; tombstones are simply not carried over. */
+     * stable source of truth; tombstones are simply not carried over.
+     * Occupancy after growth is the number of reinserted entries, NOT
+     * entry_count (which still counts tombstoned array slots). */
     for (i = 0u; i < map->entry_count; ++i) {
         SC_MapEntry *entry = &map->entries[i];
         uint32_t slot;
@@ -114,6 +117,7 @@ static SC_Status sc_map_grow(SC_Map *map)
         if ((entry->flags & SC_MAP_FLAG_OCCUPIED) == 0u) {
             continue; /* tombstone or never used */
         }
+        ++occupied_after;
         slot = sc_map_bucket_index(entry->hash, new_count);
         step = 0u;
         while (step < (uint32_t)new_count) {
@@ -141,7 +145,7 @@ static SC_Status sc_map_grow(SC_Map *map)
     map->active_buckets = new_buckets;
     map->staging_buckets = NULL;
     map->bucket_count = new_count;
-    map->occupancy = map->entry_count; /* reinserted = occupied count */
+    map->occupancy = occupied_after; /* excludes tombstoned slots */
 
     sc_arena_reset(map->staging_bucket_arena); /* OLD region is reusable */
     return SC_OK;
@@ -297,9 +301,22 @@ SC_Status sc_map_insert(SC_Map *map, uint32_t key, uint32_t value)
         }
         /* Re-probe on the new table (no tombstones exist right after
          * growth: growth swept them; but a key update cannot happen
-         * here since the key was absent on the old table). */
+         * here since the key was absent on the old table). The
+         * INITIAL slot may still be occupied by a different key on
+         * the doubled table: scan to the first free slot. */
         slot = sc_map_bucket_index(hash, map->bucket_count);
         have_tombstone = 0;
+        for (step = 0u; step < (uint32_t)map->bucket_count; ++step) {
+            if (map->active_buckets[slot] == 0u) {
+                break;
+            }
+            slot = (uint32_t)((slot + 1u) &
+                              (uint32_t)(map->bucket_count - 1u));
+        }
+        if (step == (uint32_t)map->bucket_count) {
+            /* Unreachable (load factor keeps a free slot); guarded. */
+            return SC_OUT_OF_MEMORY;
+        }
     }
 
     if (have_tombstone != 0) {
