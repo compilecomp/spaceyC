@@ -7,7 +7,7 @@
  * Wave-1 scstd scope (design 4.1/4.9; plan.md M0): file.h covers the
  * required open/read/write/seek/map primitives. The design's
  * journal.h, fingerprint.h, and the sc_process_* (fork/exec/wait)
- * wrappers are DEFERRED until the incremental-compilation wave (M6+)
+ * wrappers are DEFERRED until the incremental-compilation wave (M10.1+)
  * that consumes them; their status values SC_CORRUPT_DATA and
  * SC_STALE_CACHE are already defined in base.h per design 4.2.
  */

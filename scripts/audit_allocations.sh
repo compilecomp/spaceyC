@@ -26,7 +26,7 @@ for f in scstd/*.c src/*.c; do
     if grep -nE '#include\s*<stdio\.h>' "$f"; then
         found "stdio include" "$f" "$(grep -nE '#include\s*<stdio\.h>' "$f" | head -1 | cut -d: -f1)"
     fi
-    if grep -nE '\b(fopen|fclose|fprintf|printf|puts|fwrite|fread|getline|snprintf|vsnprintf|sprintf)\s*\(' "$f"; then
+    if grep -nE '\b(fopen|fclose|fprintf|printf|puts|fwrite|fread|getline|snprintf|vsnprintf|sprintf|fputs|fgets|fputc|fgetc|putchar|getchar|dprintf|fdopen|fflush|setvbuf|ungetc|fseek|ftell|rewind|feof|ferror|perror|strdup)\s*\(' "$f"; then
         found "stdio call" "$f" "$(grep -nE '\b(fopen|fclose|fprintf|printf|puts|fwrite|fread|getline|snprintf|vsnprintf|sprintf)\s*\(' "$f" | head -1 | cut -d: -f1)"
     fi
 done

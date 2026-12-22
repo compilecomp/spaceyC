@@ -77,7 +77,7 @@ typedef struct {
 
 /*
  * Internal marker flag (high bit, no overlap with SC_TOKEN_FLAG_*):
- * a placemarker token stands for an empty ## operand (C23 6.10.3.3)
+ * a placemarker token stands for an empty ## operand (C23 6.10.5.3)
  * inside the substitution buffer only. Placemarkers are stripped
  * before the result frame is pushed and never reach the output.
  */
@@ -107,7 +107,8 @@ typedef struct {
  * SC_TOKEN_EOF forever after the stream end, and MUST set
  * SC_TOKEN_FLAG_BOL on the first token of each logical line. The
  * engine treats BOL like any other flag: it never interprets it and
- * never emits a directive introducer itself (brief rule 9).
+ * never emits a directive introducer itself (the macro.h PUSH/PULL
+ * PROTOCOL section below).
  */
 typedef SC_Status (*SC_MacroTokenSource)(void *user, SC_Token *out);
 
@@ -122,8 +123,8 @@ typedef SC_Status (*SC_MacroTokenSource)(void *user, SC_Token *out);
 typedef SC_String (*SC_SpellingFn)(void *user, const SC_Token *token);
 
 /*
- * Re-lexes one joined spelling for ## pasting (C23 6.10.3.3). On
- * success *out holds the single re lexed token. A spelling that
+ * Relexes one joined spelling for ## pasting (C23 6.10.5.3). On
+ * success *out holds the single relexed token. A spelling that
  * does not form exactly one valid preprocessing token MUST be
  * signaled by SC_OK with out->kind == SC_TOKEN_ERROR or by a non
  * SC_OK status; the engine then diagnoses the invalid paste.
@@ -146,7 +147,7 @@ void sc_macro_table_destroy(SC_MacroTable *table);
 
 /*
  * Defines a macro from its replacement list token stream (C23
- * 6.10.3). The stream delivers the tokens AFTER the parameter list
+ * 6.10.5). The stream delivers the tokens AFTER the parameter list
  * of the #define; the engine stops at the first BOL token or EOF
  * and hands that terminating token back through *terminator so the
  * core can continue its directive loop without pulling it twice.
@@ -160,13 +161,13 @@ void sc_macro_table_destroy(SC_MacroTable *table);
  * copies each once into the macro spelling arena) and of identifier
  * tokens whose value is 0 (the engine interns those spellings).
  *
- * Validation performed (C23 6.10.3 constraints):
+ * Validation performed (C23 6.10.5 constraints):
  *   - in a function like macro, # MUST be followed by a parameter;
  *   - ## MUST NOT be the first or last token of the list;
  *   - a # in an OBJECT like macro is undefined behavior per C23;
  *     this implementation diagnoses it as an error;
  *   - redefining a macro is allowed only when the new definition is
- *     token identical to the old one (C23 6.10.3p2); identifiers
+ *     token identical to the old one (C23 6.10.5p2); identifiers
  *     compare by interner ID, all other tokens by spelling bytes,
  *     kinds, flags, and parameter positions; a non identical
  *     redefinition is an error and the original is kept.
@@ -209,6 +210,22 @@ size_t sc_macro_count(const SC_MacroTable *table);
 bool sc_macro_intern_spelling(SC_MacroTable *table, SC_String spelling,
                               uint32_t *offset);
 
+/*
+ * Borrows the spelling bytes at [offset, offset + length) of the
+ * table spelling stream. Offsets resolve through a block origin
+ * ledger inside the table: the spelling arena maps new non adjacent
+ * blocks when one fills, and byte offsets remain valid across those
+ * block boundaries for the whole table lifetime (the view is
+ * borrowed and valid until sc_macro_table_destroy). This is the
+ * resolution side of output tokens with file_id == SC_MACRO_FILE_ID
+ * whose bytes are not identifiers, and of offsets produced by
+ * sc_macro_intern_spelling. Caller contract: the range was produced
+ * by this table. Offset 0 is the anchor byte of the stream and is
+ * rejected as an empty view.
+ */
+SC_String sc_macro_table_view(const SC_MacroTable *table, uint32_t offset,
+                              uint32_t length);
+
 /* ---- expansion driver -------------------------------------------------- */
 
 typedef struct SC_MacroExpander SC_MacroExpander;
@@ -247,8 +264,8 @@ void sc_macro_expand_destroy(SC_MacroExpander *expander);
  *       pulled, including the '(' and the closing ')' of an argument
  *       list; it never asks for a token twice.
  *     - Identifier tokens SHOULD carry token.value = interner ID
- *       (brief rule 9); when value is 0 the engine interns the
- *       spelling itself through the spell resolver.
+ *       (this protocol section); when value is 0 the engine interns
+ *       the spelling itself through the spell resolver.
  *     - The engine treats BOL like any flag; directive recognition
  *       stays entirely in the core.
  *
@@ -263,13 +280,23 @@ void sc_macro_expand_destroy(SC_MacroExpander *expander);
  *     fully expanded token per call:
  *     - SC_OK, out->kind != SC_TOKEN_EOF: a real token.
  *     - SC_OK, out->kind == SC_TOKEN_EOF: the stream ended; later
- *       calls keep returning EOF (brief rule 10).
+ *       calls keep returning EOF.
  *     - SC_ERROR: an expansion error was already diagnosed through
  *       sc_diag_emit (wrong argument count, invalid paste, bad
  *       stringize operand, nesting limit). *out holds
  *       SC_TOKEN_ERROR; the engine resynchronizes on later calls.
  *     - SC_OUT_OF_MEMORY/SC_LIMIT_EXCEEDED: resource failure; the
  *       status is sticky and later calls return it unchanged.
+ *
+ *     KNOWN WAVE 2 RESTRICTION (deviation from C23 6.10.5, planned
+ *     for wave 3): the wave 2 engine diagnoses a function like
+ *     invocation whose '(' would arrive from the source stream
+ *     after a replacement boundary ("function-like macro
+ *     invocation across a replacement boundary is not supported",
+ *     emitted through sc_diag_emit) and delivers the macro name
+ *     unexpanded; conformant cross-stream collection of the name
+ *     together with the following source tokens is planned for
+ *     wave 3.
  *
  *   OUTPUT TOKEN FIELDS:
  *     - value: the interner ID for identifiers when known, else 0.

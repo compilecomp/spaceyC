@@ -23,25 +23,83 @@
  *   - mem_relex: re-lexes a joined ## spelling through the lexer.
  *
  * define_from_text() feeds a directive body through
- * sc_macro_define_from_stream; expand_from_text() drains
- * sc_macro_expand_next to EOF and returns the token kinds plus the
- * resolved spellings for checking. Tests assert spellings by
+ * sc_macro_define_from_stream; expand_begin() plus expand_drain()
+ * drain sc_macro_expand_next to EOF and record the token kinds plus
+ * the resolved spellings for checking. Tests assert spellings by
  * resolving output identifiers through the interner and other
  * kinds through the macro spelling arena of the live table.
+ *
+ * Caps (documented test bounds): the memory token source holds at
+ * most MEM_MAX_TOKENS 64 tokens, expand_drain caps the recorded
+ * expansion output at TEST_MAX_OUTPUT 32 tokens, the relex capture
+ * buffer holds 128 bytes, and the define driver accepts at most 8
+ * parameters.
  */
 
 static uint32_t test_diag_errors;
 static SC_Interner *test_interner; /* set by each test after create */
 
+/*
+ * Last diagnostic message capture (bounded copy, the same pattern
+ * as the preprocessor suite): the sink may hand out a borrowed view,
+ * so the bytes are copied before the call returns and substring
+ * assertions never depend on the emitter's buffer.
+ */
+#define TEST_MSG_MAX 128u
+
+static char test_last_message[TEST_MSG_MAX];
+static size_t test_last_message_len;
+
 static void counting_sink(SC_DiagnosticKind kind, SC_SourceLocation location,
                           SC_String message, void *user)
 {
     (void)location;
-    (void)message;
     (void)user;
     if (kind == SC_DIAG_ERROR || kind == SC_DIAG_FATAL) {
+        size_t i;
+        size_t n = message.length;
+
         test_diag_errors++;
+        if (n > TEST_MSG_MAX) {
+            n = TEST_MSG_MAX;
+        }
+        for (i = 0u; i < n; ++i) {
+            test_last_message[i] = message.data[i];
+        }
+        test_last_message_len = n;
     }
+}
+
+/* True when the last captured diagnostic message contains the text. */
+static bool test_last_message_contains(const char *needle)
+{
+    size_t needle_len = 0u;
+    size_t i;
+
+    while (needle[needle_len] != '\0') {
+        ++needle_len;
+    }
+    if (needle_len == 0u) {
+        return true;
+    }
+    if (needle_len > test_last_message_len) {
+        return false;
+    }
+    for (i = 0u; i + needle_len <= test_last_message_len; ++i) {
+        size_t j;
+        bool same = true;
+
+        for (j = 0u; j < needle_len; ++j) {
+            if (test_last_message[i + j] != needle[j]) {
+                same = false;
+                break;
+            }
+        }
+        if (same) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static void macro_suite_setup(void)
@@ -49,6 +107,7 @@ static void macro_suite_setup(void)
     SC_Status status = sc_diag_init(counting_sink, NULL);
     SC_TEST_ASSERT(status == SC_OK);
     test_diag_errors = 0u;
+    test_last_message_len = 0u;
 }
 
 /* ---- memory token source ------------------------------------------------- */
@@ -404,13 +463,14 @@ static void table_create_and_counts(void)
     SC_Interner *in = sc_interner_create();
     SC_MacroTable *table;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 0u);
     SC_TEST_ASSERT(sc_macro_lookup(table, 12345u) == NULL);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void define_object_like_lookup(void)
@@ -420,7 +480,7 @@ static void define_object_like_lookup(void)
     uint32_t id = 0u;
     const SC_MacroRecord *record;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ONE 1") == SC_OK);
@@ -436,6 +496,7 @@ static void define_object_like_lookup(void)
     SC_TEST_ASSERT_EQ_U64(record->body[0].kind, SC_TOKEN_PP_NUMBER);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void define_function_like_params(void)
@@ -445,7 +506,7 @@ static void define_function_like_params(void)
     uint32_t id = 0u;
     const SC_MacroRecord *record;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ADD(x,y) x + y") == SC_OK);
@@ -464,6 +525,7 @@ static void define_function_like_params(void)
                           (uint64_t)SC_MACRO_NO_PARAM);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void redefine_identical_ok(void)
@@ -472,7 +534,7 @@ static void redefine_identical_ok(void)
     SC_MacroTable *table;
     uint32_t errors_before;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "M 1 + 2") == SC_OK);
@@ -483,6 +545,7 @@ static void redefine_identical_ok(void)
     SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 1u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void redefine_different_error(void)
@@ -493,7 +556,7 @@ static void redefine_different_error(void)
     uint32_t id = 0u;
     const SC_MacroRecord *record;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "M 1") == SC_OK);
@@ -509,6 +572,7 @@ static void redefine_different_error(void)
     SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 1u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void undef_removes(void)
@@ -517,7 +581,7 @@ static void undef_removes(void)
     SC_MacroTable *table;
     uint32_t id = 0u;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "GONE 1") == SC_OK);
@@ -529,6 +593,7 @@ static void undef_removes(void)
     SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 0u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void define_hash_constraints(void)
@@ -537,7 +602,7 @@ static void define_hash_constraints(void)
     SC_MacroTable *table;
     uint32_t errors_before;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
 
@@ -565,6 +630,7 @@ static void define_hash_constraints(void)
     SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 0u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 /* ---- expansion: object like ----------------------------------------------- */
@@ -577,7 +643,7 @@ static void expand_object_like(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ANSWER 42") == SC_OK);
@@ -603,6 +669,7 @@ static void expand_object_like(void)
 
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_indirect_chain(void)
@@ -615,7 +682,7 @@ static void expand_indirect_chain(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "c 7") == SC_OK);
@@ -630,20 +697,23 @@ static void expand_indirect_chain(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 1u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_blue_paint_recursive(void)
 {
-    /* f(f(1)): the outer f is painted blue while its body is
-     * rescanned, so the inner f(1) is NOT an invocation: the f
-     * identifier passes through, then ( 1 ). */
+    /* f(f(1)): C23 6.10.5.1 expands each argument fully BEFORE
+     * substitution, and only the OUTER f is blue while the
+     * argument is pre expanded, so the inner f(1) IS an
+     * invocation: the argument prescan yields 1 and the single
+     * output token below is correct. */
     SC_Interner *in = sc_interner_create();
     SC_MacroTable *table;
     SC_MacroExpander *ex;
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "f(x) x") == SC_OK);
@@ -659,6 +729,7 @@ static void expand_blue_paint_recursive(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 1u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_object_recursive_blue(void)
@@ -671,7 +742,7 @@ static void expand_object_recursive_blue(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "N N + 1") == SC_OK);
@@ -687,6 +758,7 @@ static void expand_object_recursive_blue(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[2].kind, SC_TOKEN_PP_NUMBER);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_mixed_source_and_macro_tokens(void)
@@ -698,7 +770,7 @@ static void expand_mixed_source_and_macro_tokens(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ID int") == SC_OK);
@@ -714,6 +786,7 @@ static void expand_mixed_source_and_macro_tokens(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[2].kind, SC_TOKEN_IDENTIFIER);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_eof_once_then_repeat(void)
@@ -725,7 +798,7 @@ static void expand_eof_once_then_repeat(void)
     SC_Status status;
     int i;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     ex = expand_begin("x", table);
@@ -744,6 +817,7 @@ static void expand_eof_once_then_repeat(void)
     sc_macro_expand_destroy(ex);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 /* ---- expansion: function like --------------------------------------------- */
@@ -756,7 +830,7 @@ static void expand_function_like_args(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ADD(x,y) (x + y)") == SC_OK);
@@ -773,6 +847,7 @@ static void expand_function_like_args(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[4].kind, SC_TOKEN_RPAREN);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_nested_macro_args(void)
@@ -786,7 +861,7 @@ static void expand_nested_macro_args(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "DOUBLE(x) (x + x)") == SC_OK);
@@ -808,6 +883,7 @@ static void expand_nested_macro_args(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[8].kind, SC_TOKEN_RPAREN);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_parens_in_args(void)
@@ -819,7 +895,7 @@ static void expand_parens_in_args(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "FIRST(a,b) a") == SC_OK);
@@ -836,6 +912,7 @@ static void expand_parens_in_args(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[4].kind, SC_TOKEN_RPAREN);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_empty_args(void)
@@ -848,7 +925,7 @@ static void expand_empty_args(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "WRAP(x) [x]") == SC_OK);
@@ -861,6 +938,7 @@ static void expand_empty_args(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[1].kind, SC_TOKEN_RBRACKET);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_arg_count_mismatch_error(void)
@@ -872,7 +950,7 @@ static void expand_arg_count_mismatch_error(void)
     size_t count;
     uint32_t errors_before;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "PAIR(x,y) x y") == SC_OK);
@@ -885,6 +963,7 @@ static void expand_arg_count_mismatch_error(void)
     (void)count;
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_unterminated_invocation(void)
@@ -896,7 +975,7 @@ static void expand_unterminated_invocation(void)
     size_t count;
     uint32_t errors_before;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "ONE(x) x") == SC_OK);
@@ -909,6 +988,7 @@ static void expand_unterminated_invocation(void)
     (void)count;
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_macro_not_followed_by_paren(void)
@@ -921,7 +1001,7 @@ static void expand_macro_not_followed_by_paren(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "CALL(x) x") == SC_OK);
@@ -941,6 +1021,7 @@ static void expand_macro_not_followed_by_paren(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[5].kind, SC_TOKEN_RBRACKET);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 /* ---- stringize and paste --------------------------------------------------- */
@@ -956,7 +1037,7 @@ static void expand_stringize_basic(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "STR(x) # x") == SC_OK);
@@ -970,6 +1051,7 @@ static void expand_stringize_basic(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_stringize_whitespace_collapse(void)
@@ -982,7 +1064,7 @@ static void expand_stringize_whitespace_collapse(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "STR(x) # x") == SC_OK);
@@ -996,6 +1078,7 @@ static void expand_stringize_whitespace_collapse(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 7u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_stringize_quote_escape(void)
@@ -1009,7 +1092,7 @@ static void expand_stringize_quote_escape(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "STR(x) # x") == SC_OK);
@@ -1025,6 +1108,7 @@ static void expand_stringize_quote_escape(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 7u);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_stringize_exact_bytes(void)
@@ -1039,7 +1123,7 @@ static void expand_stringize_exact_bytes(void)
     ExpansionResult result;
     size_t count;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "PSTR(x) # x ## y") == SC_OK);
@@ -1059,6 +1143,7 @@ static void expand_stringize_exact_bytes(void)
     SC_TEST_ASSERT(capture_buf[4] == 'y');
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_paste_valid(void)
@@ -1072,7 +1157,7 @@ static void expand_paste_valid(void)
     size_t count;
     uint32_t id = 0u;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a ## b") == SC_OK);
@@ -1091,13 +1176,17 @@ static void expand_paste_valid(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].value, id);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_paste_invalid_error(void)
 {
-    /* Pasting + and + forms "++" (valid); pasting two identifiers
-     * with a space is fine, but pasting '/' and '*' forms an
-     * invalid multi token spelling -> error. */
+    /* BADPASTE(1, +2): the right argument is two tokens (+ and
+     * 2), the paste merges the left pp-number 1 with the FIRST
+     * right token +, and the joined spelling "1+" relexes as
+     * TWO tokens (1 and +), not one. The engine diagnoses
+     * "pasting forms an invalid token" and the remaining right
+     * tokens never enter the result. */
     SC_Interner *in = sc_interner_create();
     SC_MacroTable *table;
     SC_MacroExpander *ex;
@@ -1105,7 +1194,7 @@ static void expand_paste_invalid_error(void)
     size_t count;
     uint32_t errors_before;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "BADPASTE(a,b) a ## b") ==
@@ -1120,6 +1209,7 @@ static void expand_paste_invalid_error(void)
     (void)count;
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 static void expand_paste_placemarker_empty_arg(void)
@@ -1133,7 +1223,7 @@ static void expand_paste_placemarker_empty_arg(void)
     size_t count;
     uint32_t id = 0u;
     SC_TEST_ASSERT(in != NULL);
-        test_interner = in;
+    test_interner = in;
     table = sc_macro_table_create(in);
     SC_TEST_ASSERT(table != NULL);
     SC_TEST_ASSERT(define_from_text(table, "GLUE(a,b) a ## b") == SC_OK);
@@ -1149,6 +1239,382 @@ static void expand_paste_placemarker_empty_arg(void)
     SC_TEST_ASSERT_EQ_U64(result.tokens[0].value, id);
     sc_macro_table_destroy(table);
     sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+/* ---- paste operand shapes and engine contract edges ---------------------- */
+
+static void paste_empty_left_operand(void)
+{
+    /* CAT(,): BOTH ## operands are empty arguments, so the two
+     * placemarkers merge into one placemarker that the emit path
+     * strips: zero output tokens, no diagnostic, and no crash
+     * (the placemarker path once read past the result buffer).
+     * Verified against the current engine. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t errors_before;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a##b") == SC_OK);
+    errors_before = test_diag_errors;
+    ex = expand_begin("CAT(,)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 0u);
+    SC_TEST_ASSERT_EQ_U64(test_diag_errors, errors_before);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void paste_empty_left_with_right(void)
+{
+    /* CAT(,y): an empty left argument contributes a placemarker
+     * and placemarker ## x yields x unchanged, so the output is
+     * exactly one token with the right argument's spelling. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t id = 0u;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a##b") == SC_OK);
+    ex = expand_begin("CAT(,y)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "y", 1u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].value, id);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void paste_multi_token_right_uses_first(void)
+{
+    /* G(x, y z): the merge consumes the LAST token of the left
+     * series and the FIRST token of the right argument, and the
+     * remaining right tokens follow the merged token (C23
+     * 6.10.5.3), so the output is the identifier xy followed by
+     * z. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t id = 0u;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "G(a,b) a##b") == SC_OK);
+    capture_reset();
+    ex = expand_begin("G(x, y z)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 2u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[1].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "xy", 2u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].value, id);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "z", 1u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[1].value, id);
+    /* The joined spelling handed to the relex callback was xy. */
+    SC_TEST_ASSERT(capture_valid);
+    SC_TEST_ASSERT_EQ_U64(capture_len, 2u);
+    SC_TEST_ASSERT(capture_buf[0] == 'x');
+    SC_TEST_ASSERT(capture_buf[1] == 'y');
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void paste_multi_token_left(void)
+{
+    /* G2(x y, z): the LEFT series has two tokens; the merge
+     * consumes its LAST token (y) with the FIRST token of the
+     * right series (z), and the remaining left token PRECEDES the
+     * merged token, so the output is x then yz (C23 6.10.5.3). */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t id = 0u;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "G2(a,b) a##b") == SC_OK);
+    capture_reset();
+    ex = expand_begin("G2(x y, z)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 2u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[1].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "x", 1u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].value, id);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "yz", 2u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[1].value, id);
+    /* The joined spelling handed to the relex callback was yz. */
+    SC_TEST_ASSERT(capture_valid);
+    SC_TEST_ASSERT_EQ_U64(capture_len, 2u);
+    SC_TEST_ASSERT(capture_buf[0] == 'y');
+    SC_TEST_ASSERT(capture_buf[1] == 'z');
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void paste_valid_punctuator(void)
+{
+    /* P2(+,+): the joined spelling ++ relexes as exactly one
+     * SC_TOKEN_PLUSPLUS token. The output token is macro owned
+     * and its bytes resolve through the table view, so the
+     * assertion covers both the kind and the stored spelling. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    SC_String view;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "P2(a,b) a##b") == SC_OK);
+    capture_reset();
+    ex = expand_begin("P2(+,+)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_PLUSPLUS);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 2u);
+    /* The joined spelling handed to the relex callback was ++. */
+    SC_TEST_ASSERT(capture_valid);
+    SC_TEST_ASSERT_EQ_U64(capture_len, 2u);
+    SC_TEST_ASSERT(capture_buf[0] == '+');
+    SC_TEST_ASSERT(capture_buf[1] == '+');
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){ "++", 2u }));
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void stringize_macro_argument_operand(void)
+{
+    /* S(V) with V defined as 42. C23 6.10.5.2: the # operand is
+     * the parameter's argument WITHOUT macro expansion, so the
+     * string literal is "V" (raw argument spelling; the fixed
+     * engine stringizes inv->raw, matching gcc). */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    SC_String view;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "V 42") == SC_OK);
+    SC_TEST_ASSERT(define_from_text(table, "S(x) # x") == SC_OK);
+    ex = expand_begin("S(V)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_STRING_CONST);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 3u);
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){ "\"V\"", 3u }));
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void paste_macro_argument_operands(void)
+{
+    /* CAT(A,B) with A defined as 1 and B as 2. C23 6.10.5.3: the
+     * ## operands are the arguments WITHOUT macro expansion, so
+     * the paste forms the identifier AB (raw argument spellings;
+     * the fixed engine uses inv->raw, matching gcc). */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    SC_String view;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "A 1") == SC_OK);
+    SC_TEST_ASSERT(define_from_text(table, "B 2") == SC_OK);
+    SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a##b") == SC_OK);
+    ex = expand_begin("CAT(A,B)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, 2u);
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){ "AB", 2u }));
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void table_view_unit(void)
+{
+    /* sc_macro_table_view resolves the bytes of a macro owned
+     * output token: NUM 425 emits a token with the macro file id
+     * whose (offset, length) slice the exact body spelling, and
+     * offset 0 is the anchor byte of the spelling stream, which
+     * is rejected as an empty view. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    SC_String view;
+    SC_String anchor;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "NUM 425") == SC_OK);
+    ex = expand_begin("NUM", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_PP_NUMBER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){ "425", 3u }));
+    /* Offset 0 is the anchor byte and yields an EMPTY view. */
+    anchor = sc_macro_table_view(table, 0u, 0u);
+    SC_TEST_ASSERT(anchor.data == NULL);
+    SC_TEST_ASSERT_EQ_U64(anchor.length, 0u);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void relex_null_pastes_diagnosed(void)
+{
+    /* Without a relex callback, a paste that needs one is
+     * diagnosed as an invalid paste and the engine resynchronizes
+     * (the documented relex == NULL contract of macro.h). */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t errors_before;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a##b") == SC_OK);
+    errors_before = test_diag_errors;
+    mem_text(&driver_mem, "CAT(x,y)");
+    ex = sc_macro_expand_create(table, mem_source_pull, &driver_mem,
+                                mem_spell, &driver_mem, NULL, NULL);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT(test_diag_errors > errors_before);
+    SC_TEST_ASSERT(test_last_message_contains("pasting forms an invalid"
+                                              " token"));
+    /* The drain records the error token and stops. */
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_ERROR);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+static void boundary_invocation_diagnosed(void)
+{
+    /* ALIAS F followed by (1): the function like name F ends the
+     * ALIAS replacement list and the '(' would arrive from the
+     * source stream. The wave 2 restriction (macro.h KNOWN WAVE 2
+     * RESTRICTIONS) diagnoses this exactly ONCE and delivers F
+     * unexpanded, so the output passes F ( 1 ) through. gcc
+     * expands across the boundary; the documented restriction is
+     * pinned here instead. */
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    uint32_t errors_before;
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "F(x) [x]") == SC_OK);
+    SC_TEST_ASSERT(define_from_text(table, "ALIAS F") == SC_OK);
+    errors_before = test_diag_errors;
+    ex = expand_begin("ALIAS(1)", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+    SC_TEST_ASSERT_EQ_U64(count, 4u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[1].kind, SC_TOKEN_LPAREN);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[2].kind, SC_TOKEN_PP_NUMBER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[3].kind, SC_TOKEN_RPAREN);
+    SC_TEST_ASSERT(sc_str_equal(result.spellings[0],
+                                (SC_String){ "F", 1u }));
+    SC_TEST_ASSERT_EQ_U64(test_diag_errors - errors_before, 1u);
+    SC_TEST_ASSERT(test_last_message_contains(
+        "function-like macro invocation across a replacement"
+        " boundary"));
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
 }
 
 /* ---- suite ----------------------------------------------------------------- */
@@ -1189,6 +1655,19 @@ const SC_Test sc_macro_test_table[] = {
     { "macro/expand_paste_invalid_error", expand_paste_invalid_error },
     { "macro/expand_paste_placemarker_empty_arg",
       expand_paste_placemarker_empty_arg },
+    { "macro/paste_empty_left_operand", paste_empty_left_operand },
+    { "macro/paste_empty_left_with_right", paste_empty_left_with_right },
+    { "macro/paste_multi_token_right_uses_first",
+      paste_multi_token_right_uses_first },
+    { "macro/paste_multi_token_left", paste_multi_token_left },
+    { "macro/paste_valid_punctuator", paste_valid_punctuator },
+    { "macro/stringize_macro_argument_operand",
+      stringize_macro_argument_operand },
+    { "macro/paste_macro_argument_operands",
+      paste_macro_argument_operands },
+    { "macro/table_view_unit", table_view_unit },
+    { "macro/relex_null_pastes_diagnosed", relex_null_pastes_diagnosed },
+    { "macro/boundary_invocation_diagnosed", boundary_invocation_diagnosed },
 };
 
 const size_t sc_macro_test_table_count =

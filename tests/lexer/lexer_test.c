@@ -20,6 +20,14 @@
  * inside them; the caller assertion on the returned count then
  * fails too, so the test still reports.
  *
+ * Snapshot and resume coverage (the SC_LexerSnapshot contract):
+ * snapshot is rejected while no instance is live, resume continues
+ * the token stream from the saved position with exact kinds,
+ * offsets, and counts, resume reactivates the instance after
+ * sc_lexer_destroy, and the line_pending flag survives a snapshot,
+ * destroy, resume cycle (a token that begins a logical line still
+ * carries SC_TOKEN_FLAG_BOL).
+ *
  * Note: <string.h> is not included because scstd/string.h shadows
  * it under -Iscstd; a local length/memset helper avoids libc
  * strlen/memset entirely.
@@ -749,6 +757,188 @@ static void lexer_null_arguments(void)
     SC_TEST_ASSERT_EQ_U64(sc_lexer_token_count(NULL), 0u);
 }
 
+/* ---- snapshot and resume ------------------------------------------------ */
+
+/* After sc_lexer_destroy no instance is live: sc_lexer_snapshot
+ * must refuse with SC_INVALID_ARGUMENT. */
+static void snapshot_rejected_when_not_live(void)
+{
+    const char *text = "x";
+    SC_Bytes input;
+    SC_LexerInput lexer_input;
+    SC_Lexer *lexer;
+    SC_LexerSnapshot snapshot;
+
+    input.data = text;
+    input.length = test_strlen(text);
+    lexer_input.file_id = 1u;
+    lexer_input.input = &input;
+    lexer = sc_lexer_create(&lexer_input);
+    SC_TEST_ASSERT(lexer != NULL);
+    sc_lexer_destroy(lexer);
+    SC_TEST_ASSERT(sc_lexer_snapshot(lexer, &snapshot) ==
+                   SC_INVALID_ARGUMENT);
+}
+
+/* Lex 3 of the 10 tokens, snapshot, lex 2 more, resume: the stream
+ * continues from the saved position with exact kinds, offsets,
+ * lengths, values, and flags, and the token and error counts equal
+ * a single pass over the whole input. */
+static void snapshot_resume_continuity(void)
+{
+    const char *text = "a+b-c*d/e;"; /* exactly 10 tokens */
+    SC_Bytes input;
+    SC_LexerInput lexer_input;
+    SC_Lexer *lexer;
+    SC_LexerSnapshot snapshot;
+    SC_Token token;
+    SC_Token resumed[8];
+    SC_Token whole[11];
+    uint32_t resumed_tokens;
+    uint32_t whole_tokens;
+    size_t i;
+
+    input.data = text;
+    input.length = test_strlen(text);
+    lexer_input.file_id = 5u;
+    lexer_input.input = &input;
+
+    lexer = sc_lexer_create(&lexer_input);
+    SC_TEST_ASSERT(lexer != NULL);
+    for (i = 0u; i < 3u; ++i) {
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    }
+    SC_TEST_ASSERT(sc_lexer_snapshot(lexer, &snapshot) == SC_OK);
+    for (i = 0u; i < 2u; ++i) { /* pulled past the snapshot on purpose */
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    }
+    SC_TEST_ASSERT(sc_lexer_resume(lexer, &snapshot) == SC_OK);
+    for (i = 0u; i < 8u; ++i) { /* the 7 remaining tokens plus EOF */
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &resumed[i]) == SC_OK);
+    }
+    resumed_tokens = sc_lexer_token_count(lexer);
+    SC_TEST_ASSERT_EQ_U64(sc_lexer_error_count(lexer), 0u);
+    sc_lexer_destroy(lexer);
+
+    lexer = sc_lexer_create(&lexer_input);
+    SC_TEST_ASSERT(lexer != NULL);
+    for (i = 0u; i < 11u; ++i) { /* the whole stream in one pass */
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &whole[i]) == SC_OK);
+    }
+    whole_tokens = sc_lexer_token_count(lexer);
+    sc_lexer_destroy(lexer);
+
+    for (i = 0u; i < 8u; ++i) {
+        SC_TEST_ASSERT_EQ_U64(resumed[i].kind, whole[3u + i].kind);
+        SC_TEST_ASSERT_EQ_U64(resumed[i].offset, whole[3u + i].offset);
+        SC_TEST_ASSERT_EQ_U64(resumed[i].length, whole[3u + i].length);
+        SC_TEST_ASSERT_EQ_U64(resumed[i].value, whole[3u + i].value);
+        SC_TEST_ASSERT_EQ_U64(resumed[i].flags, whole[3u + i].flags);
+        SC_TEST_ASSERT_EQ_U64(resumed[i].file_id, whole[3u + i].file_id);
+    }
+    SC_TEST_ASSERT_EQ_U64(resumed[7].kind, SC_TOKEN_EOF);
+    SC_TEST_ASSERT_EQ_U64(whole[10].kind, SC_TOKEN_EOF);
+    SC_TEST_ASSERT_EQ_U64(resumed_tokens, whole_tokens);
+    SC_TEST_ASSERT_EQ_U64(resumed_tokens, 11u);
+}
+
+/* sc_lexer_resume reactivates the single instance after
+ * sc_lexer_destroy and continues with the exact recorded counts. */
+static void resume_after_destroy_reactivates(void)
+{
+    const char *text = "a b;c";
+    SC_Bytes input;
+    SC_LexerInput lexer_input;
+    SC_Lexer *lexer;
+    SC_LexerSnapshot snapshot;
+    SC_Token token;
+
+    input.data = text;
+    input.length = test_strlen(text);
+    lexer_input.file_id = 2u;
+    lexer_input.input = &input;
+
+    lexer = sc_lexer_create(&lexer_input);
+    SC_TEST_ASSERT(lexer != NULL);
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_IDENTIFIER); /* a */
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_IDENTIFIER); /* b */
+    SC_TEST_ASSERT(sc_lexer_snapshot(lexer, &snapshot) == SC_OK);
+    sc_lexer_destroy(lexer);
+    /* The destroyed instance is not live: pulls are refused. */
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) != SC_OK);
+    /* Resume reactivates the instance with the snapshot state. */
+    SC_TEST_ASSERT(sc_lexer_resume(lexer, &snapshot) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(sc_lexer_token_count(lexer),
+                          snapshot.token_count);
+    SC_TEST_ASSERT_EQ_U64(sc_lexer_error_count(lexer),
+                          snapshot.error_count);
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_SEMICOLON);
+    SC_TEST_ASSERT_EQ_U64(token.offset, 3u);
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_IDENTIFIER); /* c */
+    SC_TEST_ASSERT_EQ_U64(token.offset, 4u);
+    sc_lexer_destroy(lexer);
+}
+
+/* The line_pending flag of a snapshot survives destroy and resume.
+ * A newline crossed before an unterminated block comment leaves the
+ * flag set (the error token never consumes it), so the EOF token
+ * after the resume must carry SC_TOKEN_FLAG_BOL; the ordinary mid
+ * stream case keeps the BOL flag on the next real token too. */
+static void resume_bol_flag_preserved(void)
+{
+    const char *text = "a\nb\nc";
+    SC_Bytes input;
+    SC_LexerInput lexer_input;
+    SC_Lexer *lexer;
+    SC_LexerSnapshot snapshot;
+    SC_Token token;
+
+    input.data = text;
+    input.length = test_strlen(text);
+    lexer_input.file_id = 3u;
+    lexer_input.input = &input;
+
+    lexer = sc_lexer_create(&lexer_input);
+    SC_TEST_ASSERT(lexer != NULL);
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK); /* a */
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK); /* b */
+    SC_TEST_ASSERT(sc_lexer_snapshot(lexer, &snapshot) == SC_OK);
+    sc_lexer_destroy(lexer);
+    SC_TEST_ASSERT(sc_lexer_resume(lexer, &snapshot) == SC_OK);
+    SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK); /* c */
+    SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(token.offset, 4u);
+    SC_TEST_ASSERT((token.flags & SC_TOKEN_FLAG_BOL) != 0u);
+    sc_lexer_destroy(lexer);
+
+    /* line_pending TRUE inside the snapshot: the next token after
+     * the resume is the EOF, and it must carry the BOL flag. */
+    {
+        const char *bad = "x\n/* never closed";
+        uint32_t before = test_diag_errors;
+
+        input.data = bad;
+        input.length = test_strlen(bad);
+        lexer = sc_lexer_create(&lexer_input);
+        SC_TEST_ASSERT(lexer != NULL);
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK); /* x */
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+        SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_ERROR);
+        SC_TEST_ASSERT_EQ_U64(test_diag_errors, before + 1u);
+        SC_TEST_ASSERT(sc_lexer_snapshot(lexer, &snapshot) == SC_OK);
+        sc_lexer_destroy(lexer);
+        SC_TEST_ASSERT(sc_lexer_resume(lexer, &snapshot) == SC_OK);
+        SC_TEST_ASSERT(sc_lexer_next(lexer, &token) == SC_OK);
+        SC_TEST_ASSERT_EQ_U64(token.kind, SC_TOKEN_EOF);
+        SC_TEST_ASSERT((token.flags & SC_TOKEN_FLAG_BOL) != 0u);
+        sc_lexer_destroy(lexer);
+    }
+}
+
 /* ---- suite ------------------------------------------------------------ */
 
 const SC_Test sc_lexer_test_table[] = {
@@ -797,6 +987,12 @@ const SC_Test sc_lexer_test_table[] = {
     { "lexer/error_bad_char", error_bad_char },
     { "lexer/counts", lexer_counts },
     { "lexer/null_arguments", lexer_null_arguments },
+    { "lexer/snapshot_rejected_when_not_live",
+      snapshot_rejected_when_not_live },
+    { "lexer/snapshot_resume_continuity", snapshot_resume_continuity },
+    { "lexer/resume_after_destroy_reactivates",
+      resume_after_destroy_reactivates },
+    { "lexer/resume_bol_flag_preserved", resume_bol_flag_preserved },
 };
 
 const size_t sc_lexer_test_table_count =

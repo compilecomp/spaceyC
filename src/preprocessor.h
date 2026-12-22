@@ -24,7 +24,8 @@
  *
  * Supported directives (design section 2.2): #include, #define,
  * #undef, #if, #ifdef, #ifndef, #elif, #else, #endif, #error,
- * #line. #pragma once is a documented implementation extension.
+ * #line, the null directive ("#" alone), and #pragma once as a
+ * documented implementation extension.
  * Recognized but unsupported: #elifdef, #elifndef, #warning,
  * #embed, #include_next, __has_include, __has_embed, #pragma
  * (other than once). Unsupported forms produce an explicit
@@ -33,13 +34,35 @@
  *
  * Variadic macros, __VA_OPT__, and #embed are staged later and
  * MUST be diagnosed as unsupported, never silently accepted.
+ *
+ * Predefined macros (__FILE__, __LINE__, __STDC__, __STDC_VERSION__,
+ * __STDC_HOSTED__) are outside the wave 2 contract (plan.md M2:
+ * includes, object/function macros, conditionals) and are deferred
+ * with an explicit plan entry; #line's optional file-name argument
+ * is validated and recorded but has no observable consumer until
+ * __FILE__ exists.
  */
 
 typedef struct SC_Preprocessor SC_Preprocessor;
 
+/*
+ * Synthetic file id for tokens whose bytes live in the preprocessor's
+ * own directive-line workspace (the `defined X` / `defined(X)` results
+ * substituted before #if expression expansion). It must not collide
+ * with real source-manager file ids (1..256) nor SC_MACRO_FILE_ID.
+ */
+#define SC_PP_LINE_FILE_ID ((uint32_t)0xfffffffeu)
+
 typedef struct {
-    uint32_t file_id;       /* main translation-unit file */
-    const SC_Bytes *input;  /* main file mapping, owned by caller */
+    uint32_t file_id;       /* main translation-unit file, registered
+                               in the process-wide source manager */
+    SC_String path;         /* main file path, borrowed for the
+                               preprocessor lifetime (used for the
+                               quoted-include directory search and
+                               sc_pp_locate); must remain valid until
+                               sc_pp_destroy */
+    const SC_Bytes *input;  /* main file mapping, owned by caller;
+                               must stay mapped until sc_pp_destroy */
 } SC_PreprocessorInput;
 
 SC_Preprocessor *sc_pp_create(const SC_PreprocessorInput *input);
@@ -66,8 +89,9 @@ SC_Status sc_pp_add_include_path(SC_Preprocessor *pp, SC_String path);
 
 /*
  * Command-line macro definitions: -D NAME and -D NAME=VALUE.
- * VALUE may be empty (NAME= defines to 1 when no '=' is present).
- * Applied in command-line order before preprocessing starts.
+ * Three cases: a bare NAME defines the replacement "1"; NAME=
+ * (empty value) defines an empty replacement; NAME=VALUE defines
+ * VALUE. Applied in command-line order before preprocessing starts.
  */
 SC_Status sc_pp_define_cli(SC_Preprocessor *pp, SC_String name, SC_String replacement);
 
@@ -79,6 +103,32 @@ SC_Status sc_pp_undef_cli(SC_Preprocessor *pp, SC_String name);
 /* Diagnostics helpers shared with compiler.c (source location). */
 SC_Status sc_pp_locate(const SC_Preprocessor *pp, uint32_t file_id,
                        uint64_t offset, uint32_t *line, uint32_t *column);
+
+/*
+ * Resolves the spelling bytes of one output token (the -E writer and
+ * later stages consume it). Source tokens slice their live mapping
+ * (main file: the caller-owned mapping passed at create; includes:
+ * mappings owned by the process source manager); macro owned tokens
+ * (file_id == SC_MACRO_FILE_ID) read the macro table spelling arena
+ * or, for identifiers, the interner. The view borrows that backing
+ * storage and remains valid until sc_pp_destroy (mappings are held
+ * for the whole translation unit; interner and table live until
+ * destroy).
+ */
+SC_Status sc_pp_spelling(const SC_Preprocessor *pp, const SC_Token *token,
+                         SC_String *out);
+
+/*
+ * Sums the preprocessor module's own two arenas (the long-lived
+ * arena and the per directive line scratch) into the design 10.3
+ * quantities. *used is occupied bytes (both arenas), *reserved is
+ * mapped bytes, *peak is peak occupied bytes, *trimmed is bytes
+ * returned to the OS. The scope is the preprocessor module only:
+ * interner, macro table, and expander arenas belong to their
+ * modules. Zeroed outputs on invalid arguments.
+ */
+void sc_pp_arena_stats(const SC_Preprocessor *pp, size_t *used,
+                       size_t *reserved, size_t *peak, size_t *trimmed);
 
 /*
  * True when the preprocessor is inside a skipped conditional group

@@ -1,5 +1,9 @@
 name: CI
 
+# Runner and toolchain are pinned so the remote gate cannot drift
+# independently of a repository change (testing architecture
+# document, section 14 provenance).
+
 on:
   push:
     branches: [main]
@@ -11,7 +15,7 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils gcc
+          sudo apt-get install -y binutils gcc gcovr
 
       # All strict flags (std, opt, full -W set) live in the Makefile's
       # CSTD/OPT/WARN variables; `make` applies them by default. Setting

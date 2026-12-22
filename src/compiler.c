@@ -1,33 +1,68 @@
 /*
- * spaceyC compilation driver (design sections 10.1 to 10.3).
+ * spaceyC compilation driver (design sections 10.1 to 10.3, 4.9).
  *
- * Wave 1 implements exactly one working mode: -fsyntax-only runs the
- * source manager and lexer over the input file, streams diagnostics,
- * and reports token counts under --stats. Every other option listed
- * in design section 10.1 that is not implemented in wave 1 is
- * rejected with a precise "unimplemented" diagnostic; nothing is
- * silently ignored (design section 0.2).
+ * Wave 2 implements two working modes, both routed through the M2
+ * preprocessor:
  *
- * No stdio, no malloc, no VLAs. Output goes through write(2) with a
- * hand-rolled u64-to-decimal formatter (design section 4.9 forbids
+ *   -fsyntax-only  registers and maps the input in the process-wide
+ *                   source manager, preprocesses to EOF surfacing
+ *                   diagnostics, and reports counts under --stats. No
+ *                   output file.
+ *   -E             preprocesses only and writes the preprocessed
+ *                   token text (spelling per token, newline before
+ *                   every BOL token except the first, one trailing
+ *                   newline). With -o FILE the text is written to a
+ *                   temporary file in the destination directory and
+ *                   published by rename only after every write and
+ *                   the close succeeded (design section 4.9
+ *                   transactional output); any failure unlinks the
+ *                   temporary file and leaves a pre-existing output
+ *                   untouched. Without -o the text streams to
+ *                   STDOUT_FILENO.
+ *
+ * Every other design section 10.1 option that is not implemented in
+ * wave 2 is rejected with a precise "unimplemented" diagnostic;
+ * nothing is silently ignored (design section 0.2). Language
+ * semantics (parser and beyond) are wave 3+, so -std=c23 stays
+ * diagnosed as unimplemented.
+ *
+ * Exit-code mapping (SC_ExitCode): usage errors and unimplemented
+ * options exit SC_EXIT_USAGE; preprocessor or engine diagnostics
+ * (sc_pp_error_count / sc_diag_error_count) exit
+ * SC_EXIT_COMPILE_ERROR; resource failures (allocation, sticky
+ * preprocessor statuses, output-file I/O) exit SC_EXIT_RESOURCE_ERROR.
+ *
+ * No stdio, no malloc, no VLAs. Output goes through write(2) with
+ * direct u64-to-decimal formatters (design section 4.9 forbids
  * buffered stdio in the compiler core).
  */
+
+/*
+ * readlink(2) (recovering the temporary output's name through
+ * /proc/self/fd, the mechanism tests/scstd/file_test.c established)
+ * needs POSIX.1-2008 visibility that -std=c2x strict mode hides.
+ * scstd/file_posix.c uses the same feature-macro pattern.
+ */
+#define _POSIX_C_SOURCE 200809L
 
 #include "compiler.h"
 
 #include "scstd/diagnostic.h"
+#include "scstd/file.h"
 #include "scstd/string.h"
-#include "lexer.h"
+#include "preprocessor.h"
 #include "source.h"
+#include "token.h"
 
+#include <errno.h>
 #include <stddef.h>
-#include <unistd.h> /* write(2) */
+#include <unistd.h> /* write(2), readlink(2) */
 
 /*
  * Local strlen/strcmp replacements: scstd/string.h works on SC_String
  * slices; the CLI needs a few null-terminated argv comparisons and
  * cannot pull in <string.h> hidden-buffering concerns (audit forbids
- * stdio only; plain string.h is allowed, but hand-rolled versions
+ * stdio only; plain string.h is allowed, but direct implementations
  * keep every byte inspected explicit and audit-clean).
  */
 static size_t sc_cstr_len(const char *text)
@@ -62,62 +97,81 @@ static bool sc_cstr_starts(const char *text, const char *prefix, size_t prefix_l
 }
 
 #define SC_PROGNAME "spaceyc"
-#define SC_VERSION_TEXT "spaceyC version 0.1.0 (spaceyc0 subset, wave 1: M0+M1)"
+#define SC_VERSION_TEXT "spaceyC version 0.2.0 (spaceyc0 subset, wave 2: M2 preprocessor)"
+/*
+ * The one canonical usage line: SC_USAGE_TEXT starts with it and the
+ * usage-error helper prints it, both from this single definition, so
+ * the two can never drift apart (review R5-F11).
+ */
+#define SC_USAGE_LINE "usage: " SC_PROGNAME " [options] INPUT\n"
 #define SC_USAGE_TEXT \
-    "usage: " SC_PROGNAME " [-std=spaceyc0] -fsyntax-only INPUT [-o FILE] [--stats]\n" \
+    SC_USAGE_LINE \
+    "       " SC_PROGNAME " -E [-std=spaceyc0] [-I PATH] [-D NAME[=VALUE]] [-U NAME] [-o FILE] INPUT\n" \
     "       " SC_PROGNAME " --version | -h | --help\n" \
-    "implemented in wave 1: -std=spaceyc0, -fsyntax-only, -o FILE (unused),\n" \
-    "-O0, -g0, --stats, --version, -h/--help\n" \
+    "implemented in wave 2: -std=spaceyc0, -E, -fsyntax-only, -I PATH, -D NAME[=VALUE],\n" \
+    "-U NAME, -o FILE (with -E), -O0, -g0, --stats (with -fsyntax-only), --version, -h/--help\n" \
     "all other design section 10.1 options are diagnosed as unimplemented\n"
-
-static void sc_out_str(const char *text);
-static void sc_out_u64(uint64_t value);
 
 /* ------------------------------------------------------------------ */
 /* write(2) output helpers (no printf family)                          */
 /* ------------------------------------------------------------------ */
 
-static void sc_out_all(const void *data, size_t size)
+/*
+ * One bounded write loop for one descriptor: partial writes and
+ * EINTR are handled, zero-progress write failures are reported.
+ * The -E stdout sink checks the result; usage/version/stats callers
+ * have no way to report a stdout failure and ignore it.
+ */
+static bool sc_write_all(int fd, const void *data, size_t size)
 {
     const unsigned char *cursor = (const unsigned char *)data;
 
     while (size > 0u) {
-        ssize_t written = write(STDOUT_FILENO, cursor, size);
-        if (written <= 0) {
-            return;
+        ssize_t written = write(fd, cursor, size);
+        if (written < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return false;
+        }
+        if (written == 0) {
+            return false;
         }
         cursor += (size_t)written;
         size -= (size_t)written;
     }
+    return true;
 }
 
 static void sc_out_str(const char *text)
 {
-    sc_out_all(text, sc_cstr_len(text));
+    (void)sc_write_all(STDOUT_FILENO, text, sc_cstr_len(text));
+}
+
+/* Decimal digits of value into dst (at most 20); returns the count. */
+static size_t sc_u64_to_decimal(uint64_t value, char *dst)
+{
+    char tmp[20]; /* max uint64_t is 20 decimal digits */
+    size_t count = 0u;
+    size_t i;
+
+    do {
+        tmp[count] = (char)('0' + (value % 10u));
+        ++count;
+        value /= 10u;
+    } while (value != 0u);
+
+    for (i = 0u; i < count; ++i) {
+        dst[i] = tmp[count - 1u - i];
+    }
+    return count;
 }
 
 static void sc_out_u64(uint64_t value)
 {
     char digits[20]; /* max uint64_t is 20 decimal digits */
-    size_t count = 0u;
 
-    do {
-        digits[count] = (char)('0' + (value % 10u));
-        value /= 10u;
-        ++count;
-    } while (value != 0u);
-
-    {
-        char out[20];
-        size_t end = 0u;
-
-        while (count > 0u) {
-            --count;
-            out[end] = digits[count];
-            ++end;
-        }
-        sc_out_all(out, end);
-    }
+    (void)sc_write_all(STDOUT_FILENO, digits, sc_u64_to_decimal(value, digits));
 }
 
 /* Emits a CLI-level diagnostic with no source location. */
@@ -149,35 +203,74 @@ static bool sc_arg_starts(const char *arg, const char *prefix, size_t prefix_len
     return sc_cstr_starts(arg, prefix, prefix_len);
 }
 
-static void sc_opt_unimplemented(const char *option, const char *what)
+/*
+ * Appends length bytes into buf while they fit before the NUL slot;
+ * false when the bound cut the text short. Every bounded message
+ * builder below funnels through this one primitive.
+ */
+static bool sc_cli_buf_write(char *buf, size_t *used, size_t capacity,
+                             const char *text, size_t length)
 {
-    char buf[192];
-    size_t used = 0u;
     size_t i = 0u;
 
-    /* "option ': 'what" is not yet implemented in wave 1" */
-    static const char mid[] = ": ";
-    static const char tail[] = " is not implemented in wave 1";
-    static const char head[] = "option ";
+    while (i < length) {
+        if (*used + 1u >= capacity) {
+            return false;
+        }
+        buf[*used] = text[i];
+        ++*used;
+        ++i;
+    }
+    return true;
+}
 
-    while (head[i] != '\0') {
-        buf[used++] = head[i++];
-    }
-    i = 0u;
-    while (option[i] != '\0' && used < sizeof(buf) - 1u) {
-        buf[used++] = option[i++];
-    }
-    i = 0u;
-    while (mid[i] != '\0' && used < sizeof(buf) - 1u) {
-        buf[used++] = mid[i++];
-    }
-    i = 0u;
-    while (what[i] != '\0' && used < sizeof(buf) - 1u) {
-        buf[used++] = what[i++];
-    }
-    i = 0u;
-    while (tail[i] != '\0' && used < sizeof(buf) - 1u) {
-        buf[used++] = tail[i++];
+/* sc_cli_buf_write for NUL-terminated text. */
+static bool sc_cli_buf_append(char *buf, size_t *used, size_t capacity,
+                              const char *text)
+{
+    return sc_cli_buf_write(buf, used, capacity, text, sc_cstr_len(text));
+}
+
+/*
+ * One "option OPT: WHAT is not implemented in wave 2" diagnostic;
+ * what is always a noun phrase so the fixed tail reads
+ * grammatically. The complete message is checked against the
+ * 192-byte buffer BEFORE the fixed tail is written: a message the
+ * buffer would cut ends with a literal "..." marker instead, so a
+ * truncation is always visible (review R5-F9).
+ */
+static void sc_opt_unimplemented(const char *option, const char *what)
+{
+    static const char head[] = "option ";
+    static const char mid[] = ": ";
+    static const char tail[] = " is not implemented in wave 2";
+    static const char marker[] = "...";
+    char buf[192];
+    size_t used = 0u;
+    size_t capacity;
+    bool truncated;
+
+    truncated = sc_cstr_len(option) + sc_cstr_len(what) +
+                    (sizeof(head) - 1u) + (sizeof(mid) - 1u) +
+                    (sizeof(tail) - 1u) + 1u >
+                sizeof(buf);
+    /* Truncated messages reserve the marker's three bytes, so the
+     * "..." always fits and the line never ends mid-word silently. */
+    capacity = truncated ? sizeof(buf) - (sizeof(marker) - 1u)
+                         : sizeof(buf);
+
+    (void)sc_cli_buf_append(buf, &used, capacity, head);
+    (void)sc_cli_buf_append(buf, &used, capacity, option);
+    (void)sc_cli_buf_append(buf, &used, capacity, mid);
+    (void)sc_cli_buf_append(buf, &used, capacity, what);
+    (void)sc_cli_buf_append(buf, &used, capacity, tail);
+    if (truncated) {
+        buf[used] = '.';
+        ++used;
+        buf[used] = '.';
+        ++used;
+        buf[used] = '.';
+        ++used;
     }
     buf[used] = '\0';
 
@@ -187,7 +280,51 @@ static void sc_opt_unimplemented(const char *option, const char *what)
 static void sc_usage_error(const char *message)
 {
     sc_cli_error_literal(message);
-    sc_out_str("usage: " SC_PROGNAME " [options] INPUT\n");
+    sc_out_str(SC_USAGE_LINE);
+}
+
+/*
+ * CLI capacity usage error: "spaceyc: too many <what> (limit is N)".
+ * The number is formatted from the compiler.h macro bound through
+ * the u64 writer, so the printed text and the enforced limit cannot
+ * drift apart (review R5-F22).
+ */
+static void sc_cli_limit_error(const char *what, uint64_t limit)
+{
+    char buf[96];
+    char digits[21]; /* 20 digits + NUL slot */
+    size_t used = 0u;
+    size_t digit_count;
+
+    buf[0] = '\0';
+    if (sc_cli_buf_append(buf, &used, sizeof(buf), "spaceyc: too many ") &&
+        sc_cli_buf_append(buf, &used, sizeof(buf), what) &&
+        sc_cli_buf_append(buf, &used, sizeof(buf), " (limit is ")) {
+        digit_count = sc_u64_to_decimal(limit, digits);
+        digits[digit_count] = '\0';
+        if (sc_cli_buf_append(buf, &used, sizeof(buf), digits)) {
+            (void)sc_cli_buf_append(buf, &used, sizeof(buf), ")");
+        }
+    }
+    sc_usage_error(buf);
+}
+
+/*
+ * Appends one raw macro text (NAME or NAME=VALUE for -D, NAME for
+ * -U) into its fixed CLI table in command-line order. Returns false
+ * when the table is full; the caller turns that into a loud usage
+ * error (the CLI bound is a command-line surface limit only, never a
+ * translation-unit limit).
+ */
+static bool sc_cli_store_macro(SC_String *table, size_t *count, const char *raw)
+{
+    if (*count >= SC_MAX_CLI_MACROS) {
+        return false;
+    }
+    table[*count].data = raw;
+    table[*count].length = sc_cstr_len(raw);
+    ++*count;
+    return true;
 }
 
 SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
@@ -195,6 +332,7 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
     const char *input = NULL;
     const char *output = NULL;
     bool syntax_only = false;
+    bool preprocess_only = false;
     bool stats = false;
     uint8_t opt_level = 0u;
     size_t i;
@@ -223,11 +361,11 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
             return SC_EXIT_OK;
         }
         if (sc_arg_is(arg, "-std=spaceyc0")) {
-            continue; /* accepted dialect: the wave 1 lexer profile */
+            continue; /* accepted dialect: the wave 1/2 lexer profile */
         }
         if (sc_arg_is(arg, "-std=c23")) {
             sc_opt_unimplemented("-std=c23",
-                "C23 semantics require wave 2+; use -std=spaceyc0");
+                "C23 language semantics (use -std=spaceyc0)");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_starts(arg, "-std=", 5u)) {
@@ -236,6 +374,10 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
         }
         if (sc_arg_is(arg, "-fsyntax-only")) {
             syntax_only = true;
+            continue;
+        }
+        if (sc_arg_is(arg, "-E")) {
+            preprocess_only = true;
             continue;
         }
         if (sc_arg_is(arg, "--stats")) {
@@ -247,8 +389,117 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
                 sc_usage_error("spaceyc: -o requires a file argument");
                 return SC_EXIT_USAGE;
             }
+            if (argv[i + 1][0] == '\0') {
+                sc_usage_error("spaceyc: -o requires a nonempty file argument");
+                return SC_EXIT_USAGE;
+            }
+            if (output != NULL) {
+                sc_usage_error("spaceyc: multiple '-o' arguments");
+                return SC_EXIT_USAGE;
+            }
             output = argv[i + 1];
             ++i;
+            continue;
+        }
+        /* -I PATH and -IPATH: include search path, in -I order. */
+        if (sc_arg_is(arg, "-I")) {
+            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
+                sc_usage_error("spaceyc: -I requires a path argument");
+                return SC_EXIT_USAGE;
+            }
+            if (options->include_path_count >= SC_MAX_INCLUDE_PATHS) {
+                sc_cli_limit_error("-I paths",
+                                  (uint64_t)SC_MAX_INCLUDE_PATHS);
+                return SC_EXIT_USAGE;
+            }
+            options->include_paths[options->include_path_count].data =
+                argv[i + 1];
+            options->include_paths[options->include_path_count].length =
+                sc_cstr_len(argv[i + 1]);
+            ++options->include_path_count;
+            ++i;
+            continue;
+        }
+        if (sc_arg_starts(arg, "-I", 2u) && arg[2] != '\0') {
+            if (options->include_path_count >= SC_MAX_INCLUDE_PATHS) {
+                sc_cli_limit_error("-I paths",
+                                  (uint64_t)SC_MAX_INCLUDE_PATHS);
+                return SC_EXIT_USAGE;
+            }
+            options->include_paths[options->include_path_count].data =
+                arg + 2;
+            options->include_paths[options->include_path_count].length =
+                sc_cstr_len(arg + 2);
+            ++options->include_path_count;
+            continue;
+        }
+        /* -D NAME, -DNAME, -D NAME=VALUE, -DNAME=VALUE. The raw
+         * slice is stored verbatim; sc_setup_preprocessor splits it
+         * at the first '=' per the sc_pp_define_cli contract. */
+        if (sc_arg_is(arg, "-D")) {
+            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
+                sc_usage_error("spaceyc: -D requires a macro argument");
+                return SC_EXIT_USAGE;
+            }
+            if (argv[i + 1][0] == '\0' || argv[i + 1][0] == '=') {
+                sc_usage_error("spaceyc: -D requires a macro name");
+                return SC_EXIT_USAGE;
+            }
+            if (!sc_cli_store_macro(options->cli_defines,
+                                    &options->cli_define_count,
+                                    argv[i + 1])) {
+                sc_cli_limit_error("-D options", (uint64_t)SC_MAX_CLI_MACROS);
+                return SC_EXIT_USAGE;
+            }
+            ++i;
+            continue;
+        }
+        if (sc_arg_starts(arg, "-D", 2u) && arg[2] != '\0') {
+            if (arg[2] == '=') {
+                sc_usage_error("spaceyc: -D requires a macro name");
+                return SC_EXIT_USAGE;
+            }
+            if (!sc_cli_store_macro(options->cli_defines,
+                                    &options->cli_define_count,
+                                    arg + 2)) {
+                sc_cli_limit_error("-D options", (uint64_t)SC_MAX_CLI_MACROS);
+                return SC_EXIT_USAGE;
+            }
+            continue;
+        }
+        /* -U NAME and -UNAME. The driver rejects the two shapes that
+         * carry no macro name at all (empty and '='-leading); the
+         * preprocessor's CLI application owns identifier validation
+         * (review R5-F6). */
+        if (sc_arg_is(arg, "-U")) {
+            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
+                sc_usage_error("spaceyc: -U requires a macro argument");
+                return SC_EXIT_USAGE;
+            }
+            if (argv[i + 1][0] == '\0' || argv[i + 1][0] == '=') {
+                sc_usage_error("spaceyc: -U requires a macro name");
+                return SC_EXIT_USAGE;
+            }
+            if (!sc_cli_store_macro(options->cli_undefs,
+                                    &options->cli_undef_count,
+                                    argv[i + 1])) {
+                sc_cli_limit_error("-U options", (uint64_t)SC_MAX_CLI_MACROS);
+                return SC_EXIT_USAGE;
+            }
+            ++i;
+            continue;
+        }
+        if (sc_arg_starts(arg, "-U", 2u) && arg[2] != '\0') {
+            if (arg[2] == '=') {
+                sc_usage_error("spaceyc: -U requires a macro name");
+                return SC_EXIT_USAGE;
+            }
+            if (!sc_cli_store_macro(options->cli_undefs,
+                                    &options->cli_undef_count,
+                                    arg + 2)) {
+                sc_cli_limit_error("-U options", (uint64_t)SC_MAX_CLI_MACROS);
+                return SC_EXIT_USAGE;
+            }
             continue;
         }
         if (sc_arg_is(arg, "-O0")) {
@@ -261,14 +512,15 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "-g0")) {
-            continue; /* disabled debug info: nothing to do in wave 1 */
+            continue; /* disabled debug info: nothing to do in wave 2 */
         }
         if (sc_arg_is(arg, "-g")) {
             sc_opt_unimplemented("-g", "debug information generation");
             return SC_EXIT_USAGE;
         }
-        if (sc_arg_is(arg, "-E")) {
-            sc_opt_unimplemented("-E", "preprocessing (preprocessor, M2)");
+        if (sc_arg_is(arg, "-gline-tables-only")) {
+            sc_opt_unimplemented("-gline-tables-only",
+                "line-table debug information");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "-S")) {
@@ -279,48 +531,17 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
             sc_opt_unimplemented("-c", "object emission via external assembler");
             return SC_EXIT_USAGE;
         }
-        if (sc_arg_is(arg, "-I")) {
-            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
-                sc_usage_error("spaceyc: -I requires a path argument");
-                return SC_EXIT_USAGE;
-            }
-            sc_opt_unimplemented("-I", "include search paths (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
-        if (sc_arg_starts(arg, "-I", 2u) && arg[2] != '\0') {
-            sc_opt_unimplemented("-I", "include search paths (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
-        if (sc_arg_is(arg, "-D")) {
-            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
-                sc_usage_error("spaceyc: -D requires a macro argument");
-                return SC_EXIT_USAGE;
-            }
-            sc_opt_unimplemented("-D", "macro definition (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
-        if (sc_arg_starts(arg, "-D", 2u) && arg[2] != '\0') {
-            sc_opt_unimplemented("-D", "macro definition (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
-        if (sc_arg_is(arg, "-U")) {
-            if ((int)i + 1 >= argc || argv[i + 1] == NULL) {
-                sc_usage_error("spaceyc: -U requires a macro argument");
-                return SC_EXIT_USAGE;
-            }
-            sc_opt_unimplemented("-U", "macro undefinition (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
-        if (sc_arg_starts(arg, "-U", 2u) && arg[2] != '\0') {
-            sc_opt_unimplemented("-U", "macro undefinition (preprocessor, M2)");
-            return SC_EXIT_USAGE;
-        }
         if (sc_arg_is(arg, "-fhosted") || sc_arg_is(arg, "-ffreestanding")) {
             sc_opt_unimplemented(arg, "execution environment selection");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "-fno-builtin")) {
             sc_opt_unimplemented("-fno-builtin", "builtin control");
+            return SC_EXIT_USAGE;
+        }
+        if (sc_arg_is(arg, "-fno-semantic-interposition")) {
+            sc_opt_unimplemented("-fno-semantic-interposition",
+                "symbol preemption control");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "-fno-escape-analysis")) {
@@ -340,24 +561,29 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
             sc_opt_unimplemented(arg, "warning group control");
             return SC_EXIT_USAGE;
         }
+        if (sc_arg_is(arg, "-pedantic")) {
+            sc_opt_unimplemented("-pedantic", "strict ISO diagnostic mode");
+            return SC_EXIT_USAGE;
+        }
         if (sc_arg_starts(arg, "--target=", 9u)) {
             sc_opt_unimplemented(arg, "target selection (x86-64-linux-gnu only, M10+)");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "--incremental")) {
-            sc_opt_unimplemented("--incremental", "incremental compilation (M6+)");
+            sc_opt_unimplemented("--incremental", "incremental compilation (M10.1+)");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "--no-incremental")) {
-            sc_opt_unimplemented("--no-incremental", "incremental compilation control (M6+)");
+            sc_opt_unimplemented("--no-incremental", "incremental compilation control (M10.1+)");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_starts(arg, "--cache-dir=", 12u)) {
-            sc_opt_unimplemented("--cache-dir", "incremental cache directory (M6+)");
+            sc_opt_unimplemented("--cache-dir", "incremental cache directory (M10.1+)");
             return SC_EXIT_USAGE;
         }
         if (sc_arg_is(arg, "-")) {
-            sc_usage_error("spaceyc: standard input input is not supported");
+            sc_usage_error(
+                "spaceyc: reading from standard input ('-') is not supported");
             return SC_EXIT_USAGE;
         }
         if (arg[0] == '-') {
@@ -377,14 +603,24 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
         sc_usage_error("spaceyc: no input file given");
         return SC_EXIT_USAGE;
     }
-    if (!syntax_only) {
-        sc_usage_error(
-            "spaceyc: only -fsyntax-only is implemented in wave 1; "
-            "other output modes are diagnosed as unimplemented");
+    if (syntax_only && preprocess_only) {
+        sc_usage_error("spaceyc: -E and -fsyntax-only are mutually exclusive");
         return SC_EXIT_USAGE;
     }
-    if (output != NULL) {
-        sc_cli_error_literal(
+    if (!syntax_only && !preprocess_only) {
+        sc_usage_error(
+            "spaceyc: no output mode given: only -E and -fsyntax-only "
+            "are implemented in wave 2");
+        return SC_EXIT_USAGE;
+    }
+    if (preprocess_only && stats) {
+        sc_usage_error(
+            "spaceyc: --stats is not implemented with -E in wave 2 "
+            "(the -E token stream must stay clean)");
+        return SC_EXIT_USAGE;
+    }
+    if (syntax_only && output != NULL) {
+        sc_usage_error(
             "spaceyc: -o output file is unused with -fsyntax-only");
         return SC_EXIT_USAGE;
     }
@@ -396,8 +632,8 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
         options->output_path.length = sc_cstr_len(output);
     }
     options->optimization_level = opt_level;
-    options->preprocess_only = false;
-    options->syntax_only = true;
+    options->preprocess_only = preprocess_only;
+    options->syntax_only = syntax_only;
     options->emit_assembly = false;
     options->stats = stats;
     options->version = false;
@@ -405,18 +641,238 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
 }
 
 /* ------------------------------------------------------------------ */
-/* -fsyntax-only driver (the wave 1 smoke path)                       */
+/* Shared preprocessor pipeline setup (both modes)                     */
 /* ------------------------------------------------------------------ */
 
-static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
+/*
+ * Splits one raw -D slice at the FIRST '=' into the (name,
+ * replacement) pair the preprocessor contract defines
+ * (src/preprocessor.h, sc_pp_define_cli): NAME with no '=' defines
+ * to the literal "1"; NAME= passes an empty replacement; NAME=VALUE
+ * passes the VALUE bytes. The name is never empty here (the argument
+ * parser rejected -D with an empty or '='-leading text).
+ */
+static void sc_cli_split_define(SC_String raw, SC_String *name,
+                                SC_String *replacement)
+{
+    size_t i = 0u;
+
+    while (i < raw.length && raw.data[i] != '=') {
+        ++i;
+    }
+    name->data = raw.data;
+    name->length = i;
+    if (i < raw.length) {
+        replacement->length = raw.length - i - 1u;
+        replacement->data = (replacement->length > 0u)
+                                ? (raw.data + i + 1u)
+                                : "";
+    } else {
+        replacement->data = "1";
+        replacement->length = 1u;
+    }
+}
+
+/*
+ * Directory part of an output path for sc_file_open_temp: everything
+ * up to (not including) the last '/'; "." when the path has no
+ * slash. The temporary file is created in the destination directory
+ * so publication is a same-filesystem rename (design section 4.9).
+ */
+static SC_String sc_output_directory(SC_String path)
+{
+    size_t i = path.length;
+
+    while (i > 0u && path.data[i - 1u] != '/') {
+        --i;
+    }
+    if (i == 0u) {
+        SC_String dot;
+
+        dot.data = ".";
+        dot.length = 1u;
+        return dot;
+    }
+    return sc_str_slice(path, 0u, i);
+}
+
+/* Stack bound for the recovered temporary path; matches the scstd
+ * file layer's 4096-byte path scratch. */
+#define SC_TEMP_PATH_MAX 4096u
+
+/* Recognizable prefix for spaceyC-owned temporary output files
+ * (design section 4.9: crash leftovers must be identifiable). */
+#define SC_TEMP_PREFIX "spaceyc_tmp_"
+
+/*
+ * Recovers the path of the open temporary output file through
+ * /proc/self/fd (the mechanism tests/scstd/file_test.c established).
+ * sc_file_open_temp does not return the generated name, and
+ * reconstructing "<dir>/<prefix>.<pid>.<attempt>" would be ambiguous
+ * when a crashed leftover forced a later attempt: the kernel's link
+ * target is authoritative. readlink does not NUL-terminate, and the
+ * result is consumed as an SC_String, so only the length is stored.
+ * False on any readlink failure or when the name would not fit
+ * without truncation (link_len == capacity is indistinguishable
+ * from truncation).
+ */
+static bool sc_recover_temp_path(const SC_File *file, char *buffer,
+                                 size_t capacity, size_t *length)
+{
+    static const char proc_prefix[] = "/proc/self/fd/";
+    char link_path[sizeof(proc_prefix) + 10u]; /* int: at most 10 digits */
+    char digits[10];
+    size_t used = 0u;
+    size_t digit_count = 0u;
+    size_t i;
+    unsigned int value;
+    ssize_t link_len;
+
+    if (file == NULL || !file->valid || file->fd < 0) {
+        return false;
+    }
+
+    value = (unsigned int)file->fd; /* fd checked nonnegative above */
+    do {
+        digits[digit_count] = (char)('0' + (value % 10u));
+        ++digit_count;
+        value /= 10u;
+    } while (value != 0u && digit_count < sizeof(digits));
+
+    for (i = 0u; i + 1u < sizeof(proc_prefix) && used < sizeof(link_path);
+         ++i) {
+        link_path[used] = proc_prefix[i];
+        ++used;
+    }
+    while (digit_count != 0u && used < sizeof(link_path)) {
+        --digit_count;
+        link_path[used] = digits[digit_count];
+        ++used;
+    }
+    if (used + 1u > sizeof(link_path)) {
+        return false;
+    }
+    link_path[used] = '\0';
+
+    link_len = readlink(link_path, buffer, capacity);
+    if (link_len <= 0 || (size_t)link_len >= capacity) {
+        return false;
+    }
+    *length = (size_t)link_len;
+    return true;
+}
+
+/*
+ * Candidate bound for sc_unlink_temp_candidates: sc_file_open_temp
+ * tries at most SC_FILE_TEMP_ATTEMPTS (64, scstd/file_posix.c)
+ * candidates; the loop below must cover every candidate of this
+ * process. Unlinking a name that does not exist is a no-op, so the
+ * bound being an upper bound is harmless; it only must never be a
+ * lower bound.
+ */
+#define SC_TEMP_CANDIDATE_ATTEMPTS 64u
+
+/*
+ * Last-resort temp cleanup when the authoritative /proc/self/fd name
+ * could not be recovered (review R5-F15; design section 4.9): the
+ * candidate names embed this process's pid and the recognizable
+ * prefix, so unlinking every candidate of THIS pid removes only
+ * files this compilation created (the winning attempt is unknown;
+ * crashed leftovers of the same pid are exactly the recognizable
+ * crash-leftover case the design wants cleaned). Called BEFORE the
+ * descriptor is closed, so only a genuine crash may leave a temp
+ * file behind.
+ */
+static void sc_unlink_temp_candidates(SC_String directory)
+{
+    static const char slash[] = "/";
+    static const char dot[] = ".";
+    char path[SC_TEMP_PATH_MAX];
+    char digits[21]; /* 20 digits + NUL slot */
+    size_t used = 0u;
+    size_t after_pid;
+    size_t pid_len;
+    uint64_t pid;
+    uint32_t attempt;
+
+    if (directory.data == NULL || directory.length == 0u) {
+        return;
+    }
+    if (!sc_cli_buf_write(path, &used, sizeof(path), directory.data,
+                         directory.length) ||
+        !sc_cli_buf_append(path, &used, sizeof(path), slash) ||
+        !sc_cli_buf_append(path, &used, sizeof(path), SC_TEMP_PREFIX) ||
+        !sc_cli_buf_append(path, &used, sizeof(path), dot)) {
+        return; /* the open itself could not have fit either */
+    }
+    pid = (uint64_t)getpid();
+    pid_len = sc_u64_to_decimal(pid, digits);
+    if (!sc_cli_buf_write(path, &used, sizeof(path), digits, pid_len) ||
+        !sc_cli_buf_append(path, &used, sizeof(path), dot)) {
+        return;
+    }
+    after_pid = used;
+    for (attempt = 0u; attempt < SC_TEMP_CANDIDATE_ATTEMPTS; ++attempt) {
+        size_t len = after_pid;
+        size_t attempt_len = sc_u64_to_decimal((uint64_t)attempt, digits);
+
+        if (!sc_cli_buf_write(path, &len, sizeof(path), digits,
+                              attempt_len)) {
+            break; /* longer than the path scratch: cannot exist */
+        }
+        {
+            SC_String candidate = {path, len};
+
+            (void)sc_file_unlink(candidate);
+        }
+    }
+}
+
+/*
+ * One bounded write to the -E output sink: the temporary file when
+ * file is non-NULL, else STDOUT_FILENO. Both underlying loops handle
+ * short writes and EINTR; false means the write failed and the sink
+ * is abandoned. Per-token direct writes are deliberate: write-all
+ * already handles partial transfers, and a buffering layer would be
+ * unmeasured work (correctness first; design section 4.9).
+ */
+static bool sc_emit_write(SC_File *file, const void *data, size_t size)
+{
+    if (size == 0u) {
+        return true;
+    }
+    if (file != NULL) {
+        return sc_file_write(file, data, size, NULL) == SC_OK;
+    }
+    return sc_write_all(STDOUT_FILENO, data, size);
+}
+
+/*
+ * Shared pipeline setup for both modes: registers and maps the input
+ * file in the process-wide source manager, creates the preprocessor
+ * over the mapping, and applies -I paths, -D definitions, and -U
+ * undefinitions in command-line order before the first pull.
+ *
+ * *mapping must stay live in the driver until after sc_pp_destroy:
+ * the preprocessor borrows it (src/preprocessor.h contract). On any
+ * failure every acquired resource is released here and the precise
+ * exit code is returned; the out parameters stay NULL then.
+ */
+static SC_ExitCode sc_setup_preprocessor(const SC_Options *options,
+                                         SC_SourceManager **mgr_out,
+                                         uint32_t *file_id_out,
+                                         SC_Bytes *mapping_out,
+                                         SC_Preprocessor **pp_out)
 {
     SC_SourceManager *mgr;
-    SC_Bytes contents;
-    SC_LexerInput lexer_input;
-    SC_Lexer *lexer;
-    SC_Token token;
+    SC_PreprocessorInput input;
+    SC_Preprocessor *pp;
     uint32_t file_id = 0u;
-    SC_Status status;
+    size_t i;
+
+    *mgr_out = NULL;
+    *pp_out = NULL;
+    *file_id_out = 0u;
 
     mgr = sc_source_create();
     if (mgr == NULL) {
@@ -424,68 +880,371 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
         return SC_EXIT_RESOURCE_ERROR;
     }
 
-    status = sc_source_register(mgr, options->input_path, &file_id);
-    if (status != SC_OK) {
+    if (sc_source_register(mgr, options->input_path, &file_id) != SC_OK) {
         sc_cli_error_literal(
             "spaceyc: cannot open input file (register failed)");
         sc_source_destroy(mgr);
         return SC_EXIT_COMPILE_ERROR;
     }
 
-    status = sc_source_map(mgr, file_id, &contents);
-    if (status != SC_OK) {
+    if (sc_source_map(mgr, file_id, mapping_out) != SC_OK) {
         sc_cli_error_literal("spaceyc: cannot map input file");
         sc_source_destroy(mgr);
         return SC_EXIT_COMPILE_ERROR;
     }
 
-    lexer_input.file_id = file_id;
-    lexer_input.input = &contents;
-    lexer = sc_lexer_create(&lexer_input);
-    if (lexer == NULL) {
-        sc_cli_error_literal("spaceyc: lexer allocation failed");
+    input.file_id = file_id;
+    input.path = options->input_path; /* borrowed argv; process lifetime */
+    input.input = mapping_out;        /* driver-owned mapping view */
+    pp = sc_pp_create(&input);
+    if (pp == NULL) {
+        sc_cli_error_literal("spaceyc: preprocessor allocation failed");
         sc_source_unmap(mgr, file_id);
         sc_source_destroy(mgr);
         return SC_EXIT_RESOURCE_ERROR;
     }
 
-    /* Token loop: consumes to EOF; lexical errors stream diagnostics. */
-    do {
-        status = sc_lexer_next(lexer, &token);
+    for (i = 0u; i < options->include_path_count; ++i) {
+        if (sc_pp_add_include_path(pp, options->include_paths[i]) != SC_OK) {
+            sc_cli_error_literal(
+                "spaceyc: cannot configure include search path");
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_RESOURCE_ERROR;
+        }
+    }
+
+    for (i = 0u; i < options->cli_define_count; ++i) {
+        SC_String name;
+        SC_String replacement;
+        SC_Status status;
+
+        sc_cli_split_define(options->cli_defines[i], &name, &replacement);
+        status = sc_pp_define_cli(pp, name, replacement);
         if (status != SC_OK) {
-            break;
+            if (status == SC_OUT_OF_MEMORY || status == SC_LIMIT_EXCEEDED) {
+                sc_cli_error_literal(
+                    "spaceyc: preprocessor resource failure while defining CLI macro");
+                sc_pp_destroy(pp);
+                sc_source_unmap(mgr, file_id);
+                sc_source_destroy(mgr);
+                return SC_EXIT_RESOURCE_ERROR;
+            }
+            sc_cli_error_literal(
+                "spaceyc: cannot apply command-line macro definition");
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_COMPILE_ERROR;
+        }
+    }
+
+    for (i = 0u; i < options->cli_undef_count; ++i) {
+        SC_Status status = sc_pp_undef_cli(pp, options->cli_undefs[i]);
+
+        if (status != SC_OK) {
+            if (status == SC_OUT_OF_MEMORY || status == SC_LIMIT_EXCEEDED) {
+                sc_cli_error_literal(
+                    "spaceyc: preprocessor resource failure while undefining CLI macro");
+                sc_pp_destroy(pp);
+                sc_source_unmap(mgr, file_id);
+                sc_source_destroy(mgr);
+                return SC_EXIT_RESOURCE_ERROR;
+            }
+            sc_cli_error_literal(
+                "spaceyc: cannot apply command-line macro undefinition");
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_COMPILE_ERROR;
+        }
+    }
+
+    *mgr_out = mgr;
+    *file_id_out = file_id;
+    *pp_out = pp;
+    return SC_EXIT_OK;
+}
+
+/* ------------------------------------------------------------------ */
+/* -fsyntax-only driver: preprocess to EOF, diagnostics only          */
+/* ------------------------------------------------------------------ */
+
+static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
+{
+    SC_SourceManager *mgr;
+    SC_Preprocessor *pp;
+    SC_Bytes contents;
+    uint32_t file_id;
+    SC_Token token;
+    SC_Status status = SC_OK;
+    SC_ExitCode result = SC_EXIT_OK;
+    SC_ExitCode setup;
+
+    contents.data = NULL;
+    contents.length = 0u;
+    setup = sc_setup_preprocessor(options, &mgr, &file_id, &contents, &pp);
+    if (setup != SC_EXIT_OK) {
+        return setup;
+    }
+
+    /* Token loop: pulls to EOF; every diagnostic already streamed
+     * through the global diagnostic sink. Engine-diagnosed error
+     * tokens arrive with SC_OK (the frozen pp contract) and are
+     * ordinary tokens here: the loop keeps draining to EOF so the
+     * counters behind the exit code are final. */
+    do {
+        status = sc_pp_next(pp, &token);
+        if (status != SC_OK) {
+            break; /* sticky preprocessor resource failure */
         }
     } while (token.kind != SC_TOKEN_EOF);
 
     if (options->stats) {
+        size_t arena_used = 0u;
+        size_t arena_reserved = 0u;
+        size_t arena_peak = 0u;
+        size_t arena_trimmed = 0u;
+        bool have_pp = pp != NULL;
+
+        /* Design 10.3 arena fields, scoped truthfully: the numbers
+         * cover the preprocessor module's own arenas only
+         * (sc_pp_arena_stats, preprocessor.h); scstd arenas do not
+         * track reuse, so that field says so instead of printing a
+         * false number. No later stage reports yet. */
+        if (have_pp) {
+            sc_pp_arena_stats(pp, &arena_used, &arena_reserved,
+                              &arena_peak, &arena_trimmed);
+        }
+        (void)arena_trimmed; /* no design 10.3 field consumes
+                               * trimming yet */
+
         sc_out_str("spaceyC statistics\n\n");
-        sc_out_str("source bytes:               ");
+        sc_out_str("input file bytes:                    ");
         sc_out_u64((uint64_t)contents.length);
         sc_out_str("\n");
-        sc_out_str("tokens consumed:          ");
-        sc_out_u64((uint64_t)sc_lexer_token_count(lexer));
+        sc_out_str("tokens consumed:                     ");
+        sc_out_u64((uint64_t)sc_pp_token_count(pp));
         sc_out_str("\n");
-        sc_out_str("symbol count:             0 (parser not yet implemented)\n");
-        sc_out_str("type count:               0 (parser not yet implemented)\n");
-        sc_out_str("function count:           0 (parser not yet implemented)\n");
-        sc_out_str("arena bytes used:         0 (wave 1 lexer uses no arena)\n");
-        sc_out_str("arena bytes reserved:     0 (wave 1 lexer uses no arena)\n");
-        sc_out_str("arena peak used:          0 (wave 1 lexer uses no arena)\n");
-        sc_out_str("arena bytes reused:       0 (wave 1 lexer uses no arena)\n");
-        sc_out_str("optimizer fields:         not applicable in wave 1\n");
-    }
-
-    {
-        SC_ExitCode result = SC_EXIT_OK;
-
-        if (status != SC_OK || sc_lexer_error_count(lexer) != 0u) {
-            result = SC_EXIT_COMPILE_ERROR;
+        sc_out_str("preprocessor errors:                 ");
+        sc_out_u64((uint64_t)sc_pp_error_count(pp));
+        sc_out_str("\n");
+        sc_out_str("symbol count:                        0 (parser not yet implemented)\n");
+        sc_out_str("type count:                          0 (parser not yet implemented)\n");
+        sc_out_str("function count:                      0 (parser not yet implemented)\n");
+        if (have_pp) {
+            sc_out_str("arena bytes used (preprocessor):     ");
+            sc_out_u64((uint64_t)arena_used);
+            sc_out_str("\n");
+            sc_out_str("arena bytes reserved (preprocessor): ");
+            sc_out_u64((uint64_t)arena_reserved);
+            sc_out_str("\n");
+            sc_out_str("arena peak used (preprocessor):      ");
+            sc_out_u64((uint64_t)arena_peak);
+            sc_out_str("\n");
+        } else {
+            sc_out_str("arena bytes used (preprocessor):     not available\n");
+            sc_out_str("arena bytes reserved (preprocessor): not available\n");
+            sc_out_str("arena peak used (preprocessor):      not available\n");
         }
-        sc_lexer_destroy(lexer);
-        sc_source_unmap(mgr, file_id);
-        sc_source_destroy(mgr);
-        return result;
+        sc_out_str("arena bytes reused:                  "
+                   "not tracked by scstd arenas (wave 3+)\n");
+        sc_out_str("optimizer fields:                    "
+                   "not applicable (optimizer not yet implemented)\n");
     }
+
+    if (status != SC_OK) {
+        result = SC_EXIT_RESOURCE_ERROR;
+    } else if (sc_pp_error_count(pp) != 0u || sc_diag_error_count() != 0u) {
+        /* Engine-level errors flow through the global diagnostic
+         * sink, so both counters gate success (scstd/diagnostic.h). */
+        result = SC_EXIT_COMPILE_ERROR;
+    }
+
+    sc_pp_destroy(pp);
+    sc_source_unmap(mgr, file_id);
+    sc_source_destroy(mgr);
+    return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* -E driver: preprocess only, emit preprocessed token text           */
+/* ------------------------------------------------------------------ */
+
+static SC_ExitCode sc_run_preprocess_only(const SC_Options *options)
+{
+    SC_SourceManager *mgr;
+    SC_Preprocessor *pp;
+    SC_Bytes contents;
+    uint32_t file_id;
+    SC_Token token;
+    SC_File temp;
+    SC_File *sink_file; /* NULL: stdout sink */
+    char temp_path[SC_TEMP_PATH_MAX];
+    size_t temp_path_len = 0u;
+    bool temp_path_known = false;
+    bool first_token = true;
+    bool io_failed = false;
+    bool resource_failed = false;
+    bool engine_failed = false;
+    SC_Status status;
+    SC_ExitCode result;
+    SC_ExitCode setup;
+
+    contents.data = NULL;
+    contents.length = 0u;
+    temp.fd = -1;
+    temp.valid = false;
+    sink_file = NULL;
+
+    setup = sc_setup_preprocessor(options, &mgr, &file_id, &contents, &pp);
+    if (setup != SC_EXIT_OK) {
+        return setup;
+    }
+
+    if (options->output_path.length != 0u) {
+        SC_String directory = sc_output_directory(options->output_path);
+        SC_String prefix = {SC_TEMP_PREFIX, sizeof(SC_TEMP_PREFIX) - 1u};
+
+        if (sc_file_open_temp(&temp, directory, prefix) != SC_OK) {
+            sc_cli_error_literal(
+                "spaceyc: cannot create temporary output file in target directory");
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_RESOURCE_ERROR;
+        }
+        sink_file = &temp;
+    }
+
+    /*
+     * Token loop (the -E wire format): a newline before every BOL
+     * token except the first; tokens on one line are separated by a
+     * single space. The separator is deferred: the space after a
+     * token is written only when the NEXT token continues the line,
+     * so lines carry no trailing space and EOF gets only the final
+     * newline. Errors already streamed through the sink; the loop
+     * still drains to EOF so the counts are final. Engine-diagnosed
+     * error tokens arrive with SC_OK and are ordinary tokens (frozen
+     * pp contract): their diagnostic already streamed, a
+     * synthetic-origin error token has no spellable bytes, so
+     * nothing is emitted for it and the drain continues.
+     */
+    for (;;) {
+        SC_String spelling;
+
+        status = sc_pp_next(pp, &token);
+        if (status != SC_OK) {
+            resource_failed = true;
+            break;
+        }
+        if (token.kind == (uint16_t)SC_TOKEN_EOF) {
+            break;
+        }
+        if (sc_pp_spelling(pp, &token, &spelling) != SC_OK) {
+            if (token.kind == (uint16_t)SC_TOKEN_ERROR) {
+                /* Synthetic-origin error token: unspellable by design;
+                 * the diagnostic already streamed. Keep draining to
+                 * EOF (nothing was emitted, so the separator state is
+                 * unaffected). */
+                continue;
+            }
+            sc_cli_error_literal(
+                "spaceyc: internal: cannot resolve token spelling for -E output");
+            engine_failed = true;
+            break;
+        }
+        if (!first_token) {
+            bool line_break = (token.flags & SC_TOKEN_FLAG_BOL) != 0u;
+            if (!sc_emit_write(sink_file, line_break ? "\n" : " ",
+                               1u)) {
+                io_failed = true;
+                break;
+            }
+        }
+        if (!sc_emit_write(sink_file, spelling.data, spelling.length)) {
+            io_failed = true;
+            break;
+        }
+        first_token = false;
+    }
+    if (!io_failed && !resource_failed && !engine_failed) {
+        if (!sc_emit_write(sink_file, "\n", 1u)) {
+            io_failed = true;
+        }
+    }
+
+    if (resource_failed) {
+        result = SC_EXIT_RESOURCE_ERROR;
+    } else if (io_failed) {
+        result = SC_EXIT_RESOURCE_ERROR;
+    } else if (engine_failed || sc_pp_error_count(pp) != 0u ||
+               sc_diag_error_count() != 0u) {
+        result = SC_EXIT_COMPILE_ERROR;
+    } else {
+        result = SC_EXIT_OK;
+    }
+
+    if (sink_file != NULL) {
+        if (result == SC_EXIT_OK) {
+            /* Publication path (design section 4.9): recover the
+             * temp name, check the close result, then rename; any
+             * failure unlinks the temporary and leaves a
+             * pre-existing output file untouched. */
+            temp_path_known = sc_recover_temp_path(&temp, temp_path,
+                                                   sizeof(temp_path),
+                                                   &temp_path_len);
+            if (!temp_path_known) {
+                sc_cli_error_literal(
+                    "spaceyc: cannot resolve temporary output file path");
+                /* Remove this process's own candidates BEFORE closing:
+                 * only a genuine crash may leave a temp file (design
+                 * section 4.9, review R5-F15). */
+                sc_unlink_temp_candidates(
+                    sc_output_directory(options->output_path));
+                sc_file_close(&temp);
+                result = SC_EXIT_RESOURCE_ERROR;
+            } else {
+                SC_String from = {temp_path, temp_path_len};
+
+                if (sc_file_flush_close(&temp) != SC_OK) {
+                    sc_cli_error_literal(
+                        "spaceyc: cannot finalize temporary output file");
+                    (void)sc_file_unlink(from);
+                    result = SC_EXIT_RESOURCE_ERROR;
+                } else if (sc_file_rename(from, options->output_path) != SC_OK) {
+                    sc_cli_error_literal(
+                        "spaceyc: cannot publish output file");
+                    (void)sc_file_unlink(from);
+                    result = SC_EXIT_RESOURCE_ERROR;
+                }
+            }
+        } else {
+            /* Failure: never publish. Best-effort temp removal: the
+             * recovered name when readlink cooperates, otherwise
+             * this process's own candidate names (design section
+             * 4.9, review R5-F15). */
+            temp_path_known = sc_recover_temp_path(&temp, temp_path,
+                                                   sizeof(temp_path),
+                                                   &temp_path_len);
+            if (temp_path_known) {
+                SC_String from = {temp_path, temp_path_len};
+
+                sc_file_close(&temp);
+                (void)sc_file_unlink(from);
+            } else {
+                sc_unlink_temp_candidates(
+                    sc_output_directory(options->output_path));
+                sc_file_close(&temp);
+            }
+        }
+    }
+
+    sc_pp_destroy(pp);
+    sc_source_unmap(mgr, file_id);
+    sc_source_destroy(mgr);
+    return result;
 }
 
 SC_ExitCode sc_compile(const SC_Options *options)
@@ -498,6 +1257,9 @@ SC_ExitCode sc_compile(const SC_Options *options)
     }
     if (options->syntax_only) {
         return sc_run_syntax_only(options);
+    }
+    if (options->preprocess_only) {
+        return sc_run_preprocess_only(options);
     }
     /* Parser rejects every other mode; reaching here is a usage bug. */
     sc_cli_error_literal("spaceyc: internal: no implemented mode selected");

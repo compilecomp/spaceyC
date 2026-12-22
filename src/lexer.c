@@ -42,17 +42,13 @@
 
 #define SC_LEXER_MAX_ERROR_TOKENS 64u
 
-typedef struct {
-    uint32_t file_id;
-    const unsigned char *data;
-    size_t length;
-    size_t position; /* next byte to examine, original-buffer offset */
-    uint32_t token_count;
-    uint32_t error_count;
-    bool eof_emitted;
-    bool line_pending; /* a newline was crossed before the current token:
-                          becomes SC_TOKEN_FLAG_BOL on the next token */
-} SC_LexerState;
+/*
+ * The active lexer state IS the snapshot record declared in lexer.h
+ * (identical members). Suspending and resuming the single active
+ * instance is a by-value copy of this record; no second instance
+ * exists to shadow.
+ */
+typedef SC_LexerSnapshot SC_LexerState;
 
 static SC_LexerState sc_lexer_instance;
 static bool sc_lexer_live;
@@ -1029,4 +1025,57 @@ bool sc_token_is_punctuator(uint16_t kind)
 {
     return kind >= (uint16_t)SC_TOKEN_PUNCT_FIRST &&
            kind <= (uint16_t)SC_TOKEN_PUNCT_LAST;
+}
+
+/* ---- snapshot and resume (lexer.h suspend contract) --------------------- */
+
+/*
+ * Copies the active lexer state into *out. The snapshot is a plain
+ * value: copying it does not create a second active lexer and the
+ * caller keeps the mapping live while the snapshot is used. The handle
+ * is validated but not dereferenced beyond that (single instance).
+ */
+SC_Status sc_lexer_snapshot(const SC_Lexer *lexer, SC_LexerSnapshot *out)
+{
+    const SC_LexerState *lx = (const SC_LexerState *)lexer;
+
+    if (lx == NULL || out == NULL || !sc_lexer_live) {
+        return SC_INVALID_ARGUMENT;
+    }
+    out->file_id = lx->file_id;
+    out->data = lx->data;
+    out->length = lx->length;
+    out->position = lx->position;
+    out->token_count = lx->token_count;
+    out->error_count = lx->error_count;
+    out->eof_emitted = lx->eof_emitted;
+    out->line_pending = lx->line_pending;
+    return SC_OK;
+}
+
+/*
+ * Makes a suspended state the active lexer again. The handle is
+ * ignored (single instance); the snapshot must have come from
+ * sc_lexer_snapshot and its mapping must still be live. Restoring
+ * also re-activates the instance after sc_lexer_destroy, continuing
+ * with the exact token and error counts recorded in the snapshot.
+ */
+SC_Status sc_lexer_resume(SC_Lexer *lexer, const SC_LexerSnapshot *snapshot)
+{
+    SC_LexerState *lx = (SC_LexerState *)lexer;
+
+    if (lx == NULL || snapshot == NULL ||
+        (snapshot->data == NULL && snapshot->length != 0u)) {
+        return SC_INVALID_ARGUMENT;
+    }
+    lx->file_id = snapshot->file_id;
+    lx->data = snapshot->data;
+    lx->length = snapshot->length;
+    lx->position = snapshot->position;
+    lx->token_count = snapshot->token_count;
+    lx->error_count = snapshot->error_count;
+    lx->eof_emitted = snapshot->eof_emitted;
+    lx->line_pending = snapshot->line_pending;
+    sc_lexer_live = true;
+    return SC_OK;
 }

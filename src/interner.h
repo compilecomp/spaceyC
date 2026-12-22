@@ -22,11 +22,14 @@ typedef struct SC_Interner SC_Interner;
 SC_Interner *sc_interner_create(void);
 void sc_interner_destroy(SC_Interner *interner);
 
-/* Interns (or returns the existing ID for) the exact spelling. */
+/* Interns (or returns the existing ID for) the exact spelling. A
+ * NULL interner or NULL id out is rejected with SC_INVALID_ARGUMENT;
+ * a {NULL, nonzero} spelling is rejected the same way. */
 SC_Status sc_interner_intern(SC_Interner *interner, SC_String spelling,
                              uint32_t *id);
 
-/* Looks up without interning. Returns 0 when absent. */
+/* Looks up without interning. Returns 0 when absent (including a
+ * NULL interner or a {NULL, nonzero} spelling). */
 uint32_t sc_interner_lookup(const SC_Interner *interner, SC_String spelling);
 
 /* Returns the interned spelling for an ID. Aborts the contract for

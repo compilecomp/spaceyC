@@ -1,6 +1,8 @@
 # spaceyC build (design section 13; plan.md gate table)
 #
-# Wave 1: scstd arena/OS layer + source manager + lexer (M0, M1).
+# Wave 2: wave 1 plus the M2 preprocessor stack (interner, macro
+# engine, pp expression evaluator, preprocessor core) and its tests.
+# Wave 1 delivered the scstd arena/OS layer, source manager, lexer.
 
 CC      ?= gcc
 CSTD    ?= -std=c2x
@@ -27,7 +29,8 @@ BIN     := $(BUILD)/spaceyc
 SCSTD_SRC := scstd/arena.c scstd/memory.c scstd/string.c scstd/buffer.c \
              scstd/hash.c scstd/file_posix.c scstd/diagnostic.c
 SRC_SRC   := src/main.c src/compiler.c src/source.c src/lexer.c \
-             src/lexer_kwtable.c
+             src/lexer_kwtable.c src/interner.c src/macro.c \
+             src/preprocessor.c src/pp_expr.c
 
 SCSTD_OBJ := $(patsubst scstd/%.c,$(BUILD)/scstd/%.o,$(SCSTD_SRC))
 SRC_OBJ   := $(patsubst src/%.c,$(BUILD)/src/%.o,$(SRC_SRC))
@@ -37,7 +40,12 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/scstd/hash_test.c tests/scstd/file_test.c \
             tests/scstd/diagnostic_test.c tests/scstd/registry.c \
             tests/lexer/lexer_test.c tests/lexer/token_test.c \
-            tests/source/source_test.c tests/harness_main.c
+            tests/source/source_test.c \
+            tests/preprocessor/interner_test.c \
+            tests/preprocessor/macro_test.c \
+            tests/preprocessor/pp_expr_test.c \
+            tests/preprocessor/preprocessor_test.c \
+            tests/harness_main.c
 TEST_BIN := $(BUILD)/test_all
 TEST_LIB_SRC := src/test_harness.c
 TEST_LIB_OBJ := $(patsubst src/%.c,$(BUILD)/src/%.t.o,$(TEST_LIB_SRC))
@@ -68,7 +76,10 @@ TEST_OBJ := $(filter-out $(BUILD)/src/main.o,$(SCSTD_OBJ) $(SRC_OBJ))
 # Sanitized test objects reuse the test flags; SANTEST injects the
 # sanitizer options into every test-object rule when set (make check).
 SANTEST ?=
-TEST_FLAGS := $(CSTD) -O1 -Wall -Wextra -Werror $(SANTEST) $(INCLUDE)
+# Test objects build with the SAME strict warning set and -O2 as the
+# production objects (plan.md build gate covers compiler AND test
+# binaries); SANTEST injects sanitizer/coverage flags when set.
+TEST_FLAGS := $(CSTD) -O2 $(WARN) $(SANTEST) $(INCLUDE)
 
 $(BUILD)/%.t.o: tests/%.c
 	@mkdir -p $(dir $(BUILD)/$*)
@@ -103,10 +114,23 @@ stack-report:
 audit: scripts/audit_allocations.sh
 	./scripts/audit_allocations.sh
 
+# Wave-2 smoke: exercises the wave-2 CLI surface end to end. The
+# header fixture carries a guard and a macro; smoke.c exercises a
+# quoted include, #define, #if arithmetic, and a -D CLI define. The
+# include operand "smoke.h" resolves through the -I build path (and
+# through the quoted-include directory rule for the runs without -I).
+# Each recipe line fails the target on a nonzero exit status.
 smoke: $(BIN)
-	@echo 'int main(void) { return 0; }' > $(BUILD)/smoke.c
+	printf '%s\n' '#ifndef SMOKE_H' '#define SMOKE_H' '#define SMOKE_VALUE 42' '#endif' > $(BUILD)/smoke.h
+	printf '%s\n' '#include "smoke.h"' '#define SMOKE_LOCAL SMOKE_VALUE + 1' '#if SMOKE_LOCAL > 40' 'int smoke_local;' '#endif' '#if CLI_MACRO' 'int cli_macro_used;' '#endif' > $(BUILD)/smoke.c
 	$(BIN) --version
 	$(BIN) -fsyntax-only $(BUILD)/smoke.c
+	$(BIN) -E $(BUILD)/smoke.c
+	$(BIN) -fsyntax-only -D CLI_MACRO=1 -I $(BUILD) $(BUILD)/smoke.c
+	printf 'int smoke_local ;\nint cli_macro_used ;\n' > $(BUILD)/smoke.expect
+	$(BIN) -E -D CLI_MACRO=1 -I $(BUILD) -o $(BUILD)/smoke.i $(BUILD)/smoke.c
+	cmp $(BUILD)/smoke.i $(BUILD)/smoke.expect
+	$(BIN) -E -o $(BUILD)/missing_dir_out.i $(BUILD)/no_such.c > /dev/null 2>&1; [ $$? -eq 2 ]
 
 coverage:
 	$(MAKE) clean-build
@@ -115,7 +139,8 @@ coverage:
 	    mkdir -p $(COVERAGE_DIR) && gcovr -r . --exclude 'tests/.*' --txt-metrics --txt-metrics-threshold 0 > $(COVERAGE_DIR)/coverage.txt 2>&1 || { cat $(COVERAGE_DIR)/coverage.txt; $(MAKE) clean-build; exit 1; }; \
 	    cat $(COVERAGE_DIR)/coverage.txt; \
 	else \
-	    echo 'gcovr not installed: raw .gcda/.gcno artifacts remain under $(BUILD) for inspection'; \
+	    mkdir -p $(COVERAGE_DIR)/raw && find $(BUILD) -name '*.gcda' -o -name '*.gcno' | xargs -r -I{} cp {} $(COVERAGE_DIR)/raw/ 2>/dev/null; \
+	    echo 'gcovr not installed: no threshold gate ran; raw .gcda/.gcno artifacts were copied to $(COVERAGE_DIR)/raw'; \
 	fi
 	$(MAKE) clean-build
 

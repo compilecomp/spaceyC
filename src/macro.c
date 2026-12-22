@@ -12,9 +12,9 @@
  * Macro table and expansion engine (design sections 2.2 macro
  * ownership, 3.6 nesting, 4.8 storage reuse; C23 6.10).
  *
- * ============ ARENA LIFETIME (brief rule 6) =========================
+ * ============ ARENA LIFETIME (design 4.4) =========================
  *
- * SC_MacroTable owns five arena roles, all translation unit
+ * SC_MacroTable owns six arena roles, all translation unit
  * lifetime:
  *   - map_buckets_a / map_buckets_b: alternating bucket arenas of
  *     the wrapped scstd map (interner id -> record array index);
@@ -22,11 +22,26 @@
  *   - records_arena: append only macro records, body and parameter
  *     arrays, and the body arrays built during defines;
  *   - spellings_arena: copy once storage for punctuator, literal,
- *     stringized, and pasted spellings.
+ *     stringized, and pasted spellings;
+ *   - spell_meta_arena: ONLY the block origin ledger array of the
+ *     spelling stream (see the BLOCK ORIGIN LEDGERS section). It
+ *     holds no other storage and is never rewound or reset: a
+ *     failed define rewinds records_arena, and an origin can be
+ *     appended while a define is still being built, so the ledger
+ *     array cannot live in the rewound arena (design 4.3: rewind
+ *     releases every allocation made after the mark).
  *
- * SC_MacroExpander owns ONE scratch arena for all expansion work:
- * argument tokens, per invocation substituted bodies, pasted
- * spellings, and work stack frames. The discipline:
+ * SC_MacroExpander owns THREE reset paired arenas:
+ *   - scratch: argument token records, per invocation substituted
+ *     bodies, and work stack frames (token STRUCTURE only; the
+ *     argument spelling bytes live in spelling_arena);
+ *   - spelling_arena: ONLY the scratch spellings of argument
+ *     tokens (one anchor byte, then payloads at alignment 1, and
+ *     nothing else, so the stream cursor tracks addresses
+ *     exactly);
+ *   - meta_arena: ONLY the block origin ledger array of the
+ *     spelling_arena stream.
+ * The discipline:
  *   - every invocation marks the scratch arena before collecting
  *     arguments; the frame pushed for the invocation records the
  *     mark;
@@ -38,18 +53,63 @@
  *     of that expansion is delivered. Memory grows with the ACTIVE
  *     expansion chain only, never with history.
  *
+ * Paired resets: every path that resets or destroys the scratch
+ * arena (sc_macro_frame_pop draining to an empty stack, the
+ * argument error path in sc_macro_expand_next, expander destroy,
+ * and the create while live release) resets spelling_arena and
+ * meta_arena together with it, then re-anchors the spelling
+ * stream and reseeds its ledger (sc_macro_scratch_reset). Resetting
+ * one without the others would leave ledger entries naming storage
+ * that no longer holds the spellings they describe; the pairing is
+ * the whole fix of the block boundary defect class.
+ *
  * Why existing storage cannot serve: argument tokens must live while
  * their substitution is rescanned but MUST die with the invocation.
  * The table arenas are translation unit lifetime; keeping per
  * invocation copies there would grow without bound across a
  * translation unit, which the streaming rule forbids (design 2.2).
  *
+ * ============ BLOCK ORIGIN LEDGERS (review FIX 1) ====================
+ *
+ * scstd arenas map NEW NON ADJACENT blocks when the current fills
+ * (design 4.3: "existing live allocations never move when a new
+ * block is acquired"). A flat "anchor + cumulative byte offset"
+ * address is therefore only valid inside the FIRST block; the first
+ * block boundary (~4 KiB) silently resolves offsets into the wrong
+ * storage. Both spelling streams (the table's and the expander's)
+ * keep a block origin ledger instead: an entry {base, start_off}
+ * states that stream position start_off lives at address base, and
+ * a copy appends a new entry whenever it does NOT land at the
+ * address predicted from the newest entry (the first allocation
+ * served by a fresh block). Resolution walks the entries backwards
+ * and takes the first entry with start_off <= offset. Frozen
+ * contract preserved: spelling_off stays a byte offset into the
+ * spelling stream, and every offset resolves to exactly the bytes
+ * the flat scheme produced inside the first block.
+ *
+ * ============ KNOWN WAVE 2 RESTRICTIONS =============================
+ *
+ * Function like invocation across a replacement boundary (review
+ * FIX 4): C23 6.10.5 requires the rescanned replacement sequence
+ * to be examined together with the following SOURCE tokens, so a
+ * function like macro name ending a replacement list must be
+ * collected with a '(' that arrives from the source stream. Wave 2
+ * cannot absorb that cross stream collection: the preprocessor
+ * executes directives only at engine quiescence (its #if dance
+ * destroys and recreates expanders), and a pending invocation
+ * crossing a directive is undefined per C23 6.10.5, so the dance
+ * would destroy live engine state. The engine therefore diagnoses
+ * "function-like macro invocation across a replacement boundary
+ * is not supported" once per delivered name and delivers the name
+ * unexpanded. Conformant collection is planned for wave 3.
+ *
  * ============ WORK STACK AND BLUE PAINT (design 3.6) ================
  *
  * Expansion is a work list of frames, not host recursion. A frame
  * is one token span being rescanned plus its substitution context.
  * The stack is an arena grown array: a chain of DISTINCT macros may
- * be arbitrarily long (brief: work stack growable, not fixed 64).
+ * be arbitrarily long (design 3.6: work stack growable, not fixed
+ * 64).
  * Only SIMULTANEOUS blue paint is bounded: the blue array holds the
  * interner ids of macros whose expansions are active; capacity 64.
  * Pushing a 65th distinct simultaneously active macro id emits
@@ -69,7 +129,10 @@
  *     invocation costs O(body + argument tokens). Worst case total
  *     output is quadratic in nesting depth per the C23 rules; the
  *     scratch arena never grows past the active chain because
- *     frames rewind on pop.
+ *     frames rewind on pop. Spelling resolution is a backwards
+ *     ledger walk bounded by the origin count (one entry per arena
+ *     block of the spelling stream; blocks grow geometrically, so
+ *     the walk stays short).
  *
  * No stdio, no malloc, no VLA, no input controlled recursion. All
  * loops are bounded by arena array counts; all size arithmetic is
@@ -83,20 +146,20 @@
 
 /*
  * Byte bound for one stringize or paste spelling, and for one
- * source token spelling copied into the table. Matches the brief's
- * max path constant (4096). A longer spelling reports
- * SC_LIMIT_EXCEEDED.
+ * source token spelling copied into the table. Matches the source
+ * manager's path byte bound (source.c SC_SOURCE_MAX_PATH_BYTES,
+ * 4096). A longer spelling reports SC_LIMIT_EXCEEDED.
  */
 #define SC_MACRO_SPELLING_MAX 4096u
 
 /*
  * Internal flag (no overlap with SC_TOKEN_FLAG_*): the token's
- * spelling bytes live in the EXPANDER scratch arena (argument
- * pass through literals) instead of the table spelling arena.
- * The bit is stripped before any token reaches the output, so the
- * public protocol (offsets reference the table spelling arena)
- * always holds. Substitution copies such spellings into the table
- * arena once, when the token enters a body buffer.
+ * spelling bytes live in the EXPANDER scratch spelling arena
+ * (argument pass through literals) instead of the table spelling
+ * arena. The bit is stripped before any token reaches the output,
+ * so the public protocol (offsets reference the table spelling
+ * arena) always holds. Substitution copies such spellings into the
+ * table arena once, when the token enters a body buffer.
  */
 #define SC_MACRO_FLAG_SCRATCH_SPELLING ((uint16_t)1u << 14)
 
@@ -108,7 +171,7 @@ typedef struct {
 
 /* Pending function like invocation, scratch allocated above the
  * invocation mark. One record per invocation alive on the stack.
- * ARG frames reference it while pre-expanding its arguments; the
+ * ARG frames reference it while pre expanding its arguments; the
  * BODY frame of the finished invocation reads the expanded
  * buffers through the substitution result. */
 typedef struct SC_Invocation {
@@ -121,7 +184,7 @@ typedef struct SC_Invocation {
     uint32_t arg_count;          /* == macro->param_count once
                                     collected */
     uint32_t raw_count;          /* tokens in raw */
-    uint32_t args_done;          /* arguments fully pre-expanded */
+    uint32_t args_done;          /* arguments fully pre expanded */
     size_t stack_base;           /* stack depth below the first ARG
                                     frame of this invocation; error
                                     cleanup pops down to it */
@@ -130,7 +193,7 @@ typedef struct SC_Invocation {
 typedef enum {
     SC_MACRO_FRAME_BODY = 1, /* rescanning a substituted body; the
                                 frame's macro is painted blue */
-    SC_MACRO_FRAME_ARG   = 2 /* pre-expanding one raw argument into
+    SC_MACRO_FRAME_ARG   = 2 /* pre expanding one raw argument into
                                 its capture buffer */
 } SC_MacroFrameKind;
 
@@ -150,11 +213,24 @@ typedef struct {
     uint16_t reserved;
     SC_Invocation *inv;          /* ARG: the pending invocation */
     uint32_t arg_index;          /* ARG: which argument this frame
-                                    pre-expands */
+                                    pre expands */
     SC_MacroToken *buf;          /* ARG: capture buffer base */
     uint32_t buf_count;          /* ARG: tokens captured so far */
     uint32_t buf_capacity;       /* ARG: buffer capacity */
 } SC_MacroFrame;
+
+/*
+ * Block origin ledger entry (review FIX 1; see the banner section).
+ * base is the address of spelling stream position start_off (the
+ * first byte the owning arena block ever received for the stream);
+ * an offset resolves as base + (offset - start_off). Entries are
+ * appended in strictly increasing start_off order, so the last
+ * entry always matches the newest spellings.
+ */
+typedef struct {
+    const char *base;
+    uint32_t start_off;
+} SC_MacroOrigin;
 
 typedef struct SC_MacroTable {
     SC_Interner *interner;    /* borrowed; MUST outlive the table */
@@ -164,14 +240,23 @@ typedef struct SC_MacroTable {
     SC_Arena map_entries;
     SC_Arena records_arena;   /* records + bodies + param arrays */
     SC_Arena spellings_arena; /* owned non identifier spellings */
+    SC_Arena spell_meta_arena; /* ONLY the block origin ledger array;
+                                  never rewound (see banner) */
     SC_MacroRecord *records;  /* append only; the map stores array
                                  INDEXES so record array growth needs
                                  no re keying */
     size_t record_count;
     size_t record_capacity;
-    size_t spellings_off;     /* bump cursor of spellings_arena */
-    const char *spellings_base; /* first byte of the spelling arena's
-                                   first block; stable while live */
+    size_t spellings_off;     /* bump cursor of the spelling stream:
+                                  0 is the anchor byte; copies hand
+                                  out their PRE copy cursor */
+    const char *spellings_base; /* anchor byte of the spelling
+                                   stream; stable while live */
+    SC_MacroOrigin *spell_origins; /* block origin ledger, grown in
+                                      spell_meta_arena by checked
+                                      doubling */
+    size_t spell_origin_count;
+    size_t spell_origin_capacity;
     bool live;
 } SC_MacroTableImpl;
 
@@ -185,9 +270,26 @@ typedef struct SC_MacroExpander {
     void *relex_user;
     SC_Arena scratch;   /* expansion work arena; one mark per live
                            invocation, rewound when it drains */
-    const char *scratch_base; /* first allocated byte of the scratch
-                                 arena; stable while live; SCRATCH_
-                                 SPELLING offsets index from here */
+    SC_Arena spelling_arena; /* ONLY the scratch spellings of
+                                argument tokens: one anchor byte,
+                                then payloads at alignment 1 and
+                                nothing else, so the stream cursor
+                                tracks addresses exactly */
+    SC_Arena meta_arena; /* ONLY the scratch spelling origin ledger
+                            array; reset paired with the arenas
+                            above (see banner) */
+    const char *spelling_base; /* anchor byte of the scratch
+                                 spelling stream; SCRATCH_SPELLING
+                                 offsets are stream positions and
+                                 resolve through the ledger */
+    size_t spelling_off;   /* scratch spelling stream cursor: 0 is
+                              the anchor byte; copies hand out
+                              their PRE copy cursor */
+    SC_MacroOrigin *spelling_origins; /* block origin ledger, grown
+                                         in meta_arena by checked
+                                         doubling */
+    size_t spelling_origin_count;
+    size_t spelling_origin_capacity;
     SC_MacroFrame *stack; /* work stack; grown in scratch */
     size_t stack_count;
     size_t stack_capacity;
@@ -234,20 +336,123 @@ static void sc_macro_diag(const char *message)
 
 /* ---- spelling arena ----------------------------------------------------- */
 
-/* Copies one spelling into the table's spelling arena. Returns the
- * offset; false on the byte bound or arena failure. */
+/*
+ * Appends one block origin to the table ledger, growing the array
+ * by checked doubling (the local growth code follows the style of
+ * the other growing arena arrays in this file; old arrays become
+ * spell_meta_arena debris until table destroy). Returns false only
+ * on resource limits.
+ */
+static bool sc_macro_table_origin_push(SC_MacroTableImpl *mt,
+                                        const char *base, uint32_t start_off)
+{
+    if (mt->spell_origin_count == mt->spell_origin_capacity) {
+        size_t new_capacity;
+        size_t new_bytes;
+        SC_MacroOrigin *new_origins;
+        if (mt->spell_origin_capacity > (SIZE_MAX >> 1u)) {
+            return false;
+        }
+        new_capacity = mt->spell_origin_capacity == 0u
+                           ? (size_t)4u
+                           : mt->spell_origin_capacity << 1u;
+        if (!sc_checked_mul(new_capacity, sizeof(SC_MacroOrigin),
+                            &new_bytes)) {
+            return false;
+        }
+        new_origins = (SC_MacroOrigin *)sc_arena_alloc(
+            &mt->spell_meta_arena, new_bytes, _Alignof(SC_MacroOrigin));
+        if (new_origins == NULL) {
+            return false;
+        }
+        if (mt->spell_origin_count != 0u) {
+            sc_memcpy(new_origins, mt->spell_origins,
+                      mt->spell_origin_count * sizeof(SC_MacroOrigin));
+        }
+        mt->spell_origins = new_origins;
+        mt->spell_origin_capacity = new_capacity;
+    }
+    mt->spell_origins[mt->spell_origin_count].base = base;
+    mt->spell_origins[mt->spell_origin_count].start_off = start_off;
+    mt->spell_origin_count++;
+    return true;
+}
+
+/*
+ * Resolves one table spelling stream offset to its byte address
+ * through the block origin ledger. Walks the entries BACKWARDS and
+ * takes the first entry with start_off <= offset.
+ *
+ * Loop invariant (review FIX 1): entries are strictly increasing
+ * in start_off and the first entry starts at the anchor (stream
+ * position 0), so the walk always terminates at a match; the loop
+ * is bounded by spell_origin_count, and spell_origin_count grows
+ * by one only when the stream crosses an arena block, so the walk
+ * is short.
+ *
+ * Returns NULL only when the ledger is empty or the offset predates
+ * the first entry: unreachable while the table is live (create
+ * seeds the anchor entry).
+ */
+static const char *sc_macro_table_resolve(const SC_MacroTableImpl *mt,
+                                           uint32_t offset)
+{
+    size_t i = mt->spell_origin_count;
+
+    while (i != 0u) {
+        const SC_MacroOrigin *origin = &mt->spell_origins[i - 1u];
+        if (origin->start_off <= offset) {
+            return origin->base + (offset - origin->start_off);
+        }
+        --i;
+    }
+    return NULL;
+}
+
+/*
+ * Copies one spelling into the table's spelling arena. Returns the
+ * stream offset (the pre copy cursor); false on the byte bound,
+ * the uint32 offset space bound, or arena failure.
+ */
 static bool sc_macro_table_copy_spelling(SC_MacroTableImpl *mt,
                                          SC_String spelling,
                                          uint32_t *offset_out)
 {
     char *copy;
+    const SC_MacroOrigin *last;
 
     if (spelling.length > (size_t)SC_MACRO_SPELLING_MAX) {
         return false;
     }
+    /* Offset space guard (ACS 20.6: allocation arithmetic is
+     * checked before storage is touched): the handed out offset and
+     * the post copy cursor must both stay inside the uint32
+     * spelling stream. */
+    if (mt->spellings_off > (size_t)UINT32_MAX ||
+        spelling.length > (size_t)UINT32_MAX - mt->spellings_off) {
+        return false;
+    }
+    if (mt->spell_origin_count == 0u) {
+        return false; /* ledger missing: table not fully created */
+    }
+    /* Predicted landing address: spellings_arena holds only this
+     * stream (anchor byte, then payloads at alignment 1), so while
+     * the newest block keeps serving, addresses track the stream
+     * cursor exactly. */
+    last = &mt->spell_origins[mt->spell_origin_count - 1u];
     copy = (char *)sc_arena_alloc(&mt->spellings_arena, spelling.length, 1u);
     if (copy == NULL) {
         return false;
+    }
+    if (copy != last->base + (mt->spellings_off - (size_t)last->start_off)) {
+        /* Review FIX 1: the copy did not land at the predicted
+         * stream position, so a NEW (non adjacent) arena block
+         * received it. Start a ledger entry so the flat stream
+         * offset stays resolvable across the block boundary. */
+        if (!sc_macro_table_origin_push(mt, copy,
+                                        (uint32_t)mt->spellings_off)) {
+            return false;
+        }
     }
     sc_memcpy(copy, spelling.data, spelling.length);
     *offset_out = (uint32_t)mt->spellings_off;
@@ -284,7 +489,8 @@ SC_MacroTable *sc_macro_table_create(SC_Interner *interner)
         sc_arena_init(&mt->map_buckets_b, 0u, 0u) != SC_OK ||
         sc_arena_init(&mt->map_entries, 0u, 0u) != SC_OK ||
         sc_arena_init(&mt->records_arena, 0u, 0u) != SC_OK ||
-        sc_arena_init(&mt->spellings_arena, 0u, 0u) != SC_OK) {
+        sc_arena_init(&mt->spellings_arena, 0u, 0u) != SC_OK ||
+        sc_arena_init(&mt->spell_meta_arena, 0u, 0u) != SC_OK) {
         return NULL;
     }
 
@@ -311,16 +517,26 @@ SC_MacroTable *sc_macro_table_create(SC_Interner *interner)
     mt->record_count = 0u;
     mt->interner = interner;
     mt->spellings_off = 0u;
+    mt->spell_origins = NULL;
+    mt->spell_origin_count = 0u;
+    mt->spell_origin_capacity = 0u;
     mt->spellings_base = (const char *)sc_arena_alloc(&mt->spellings_arena,
                                                       1u, 1u);
     if (mt->spellings_base == NULL) {
         return NULL;
     }
     /* The 1 byte anchor pins the first block so spelling offsets are
-     * addresses into a stable base; spellings_off counts bytes from
-     * the first ALLOCATED byte, so the anchor byte is index 0 and
-     * never handed out. */
+     * stream positions into a stable base; spellings_off counts bytes
+     * from the first ALLOCATED byte, so the anchor byte is stream
+     * position 0 and never handed out. */
     mt->spellings_off = 1u;
+    /* Seed the block origin ledger: the anchor byte IS stream
+     * position 0, so the first entry covers every offset the
+     * stream will hand out and the copy path's prediction is exact
+     * from the first spelling on (review FIX 1). */
+    if (!sc_macro_table_origin_push(mt, mt->spellings_base, 0u)) {
+        return NULL;
+    }
     mt->live = true;
     return (SC_MacroTable *)mt;
 }
@@ -338,11 +554,15 @@ void sc_macro_table_destroy(SC_MacroTable *table)
     sc_arena_destroy(&mt->map_entries);
     sc_arena_destroy(&mt->records_arena);
     sc_arena_destroy(&mt->spellings_arena);
+    sc_arena_destroy(&mt->spell_meta_arena);
     mt->records = NULL;
     mt->record_count = 0u;
     mt->record_capacity = 0u;
     mt->spellings_off = 0u;
     mt->spellings_base = NULL;
+    mt->spell_origins = NULL;
+    mt->spell_origin_count = 0u;
+    mt->spell_origin_capacity = 0u;
     mt->interner = NULL;
     mt->live = false;
 }
@@ -407,9 +627,10 @@ static int32_t sc_macro_param_index(const uint32_t *params,
 
 /*
  * Spelling bytes of one owned token: identifiers read the interner,
- * everything else reads the table's spelling arena. The view is
- * borrowed; callers copy when the bytes must outlive the record's
- * arenas (they never need to: records live as long as the table).
+ * everything else reads the table's spelling stream through the
+ * block origin ledger (review FIX 1). The view is borrowed; callers
+ * copy when the bytes must outlive the record's arenas (they never
+ * need to: records live as long as the table).
  */
 static SC_String sc_macro_owned_spelling(const SC_MacroTableImpl *mt,
                                          const SC_MacroToken *token)
@@ -419,14 +640,18 @@ static SC_String sc_macro_owned_spelling(const SC_MacroTableImpl *mt,
     if (token->kind == (uint16_t)SC_TOKEN_IDENTIFIER) {
         return sc_interner_spelling(mt->interner, (uint32_t)token->value);
     }
-    spelling.data = (const char *)mt->spellings_base + token->spelling_off;
+    spelling.data = sc_macro_table_resolve(mt, token->spelling_off);
+    if (spelling.data == NULL) {
+        spelling.length = 0u; /* unreachable while the table is live */
+        return spelling;
+    }
     spelling.length = token->length;
     return spelling;
 }
 
 /*
  * True when a candidate definition is token identical to the stored
- * one per C23 6.10.3p2. Identifiers compare by interner ID; other
+ * one per C23 6.10.5p2. Identifiers compare by interner ID; other
  * tokens compare kind, flags, spelling bytes, and parameter
  * positions. Whitespace is not stored in any SC_MacroToken, so
  * whitespace transparency holds by construction.
@@ -591,7 +816,7 @@ SC_Status sc_macro_define_from_stream(
         ++body_count;
     }
 
-    /* C23 6.10.3 constraint validation. */
+    /* C23 6.10.5 constraint validation. */
     {
         size_t i;
         for (i = 0u; i < body_count; ++i) {
@@ -623,7 +848,7 @@ SC_Status sc_macro_define_from_stream(
         }
     }
 
-    /* Redefinition rule (C23 6.10.3p2). */
+    /* Redefinition rule (C23 6.10.5p2). */
     existing = sc_map_find(&mt->map, name_id);
     if (existing != SIZE_MAX && existing < mt->record_count) {
         const SC_MacroRecord *old = &mt->records[existing];
@@ -762,6 +987,105 @@ static SC_Status sc_macro_source_peek(SC_MacroExpanderImpl *ex,
     return SC_OK;
 }
 
+/*
+ * Appends one block origin to the scratch spelling ledger, growing
+ * the array by checked doubling in meta_arena (old arrays become
+ * meta_arena debris until the next paired reset). Returns false
+ * only on resource limits.
+ */
+static bool sc_macro_expander_origin_push(SC_MacroExpanderImpl *ex,
+                                           const char *base,
+                                           uint32_t start_off)
+{
+    if (ex->spelling_origin_count == ex->spelling_origin_capacity) {
+        size_t new_capacity;
+        size_t new_bytes;
+        SC_MacroOrigin *new_origins;
+        if (ex->spelling_origin_capacity > (SIZE_MAX >> 1u)) {
+            return false;
+        }
+        new_capacity = ex->spelling_origin_capacity == 0u
+                           ? (size_t)4u
+                           : ex->spelling_origin_capacity << 1u;
+        if (!sc_checked_mul(new_capacity, sizeof(SC_MacroOrigin),
+                            &new_bytes)) {
+            return false;
+        }
+        new_origins = (SC_MacroOrigin *)sc_arena_alloc(
+            &ex->meta_arena, new_bytes, _Alignof(SC_MacroOrigin));
+        if (new_origins == NULL) {
+            return false;
+        }
+        if (ex->spelling_origin_count != 0u) {
+            sc_memcpy(new_origins, ex->spelling_origins,
+                      ex->spelling_origin_count * sizeof(SC_MacroOrigin));
+        }
+        ex->spelling_origins = new_origins;
+        ex->spelling_origin_capacity = new_capacity;
+    }
+    ex->spelling_origins[ex->spelling_origin_count].base = base;
+    ex->spelling_origins[ex->spelling_origin_count].start_off = start_off;
+    ex->spelling_origin_count++;
+    return true;
+}
+
+/*
+ * Resolves one scratch spelling stream offset to its byte address
+ * through the scratch ledger. Same backwards walk, invariant, and
+ * bound as sc_macro_table_resolve (the first entry starts at the
+ * anchor, stream position 0, so the walk always matches while the
+ * expander is live). Returns NULL only when the ledger is empty
+ * (a reseed failure latched ex->fatal).
+ */
+static const char *sc_macro_scratch_resolve(
+    const SC_MacroExpanderImpl *ex, uint32_t offset)
+{
+    size_t i = ex->spelling_origin_count;
+
+    while (i != 0u) {
+        const SC_MacroOrigin *origin = &ex->spelling_origins[i - 1u];
+        if (origin->start_off <= offset) {
+            return origin->base + (offset - origin->start_off);
+        }
+        --i;
+    }
+    return NULL;
+}
+
+/*
+ * The PAIRED reset of all three expander arenas (review FIX 1:
+ * missing one of them is the defect class this fix removes):
+ * resets the work scratch arena, the scratch spelling arena, and
+ * the spelling ledger arena together, clears the work stack and
+ * the ledger, re-anchors the spelling stream (fresh 1 byte anchor
+ * in spelling_arena, cursor back to 1), and reseeds the ledger with
+ * the anchor entry. A reset keeps each arena's first block, so the
+ * re-anchor and the seed are served from retained storage; if they
+ * still fail, the expander cannot resolve any scratch spelling
+ * afterwards, so the failure latches sticky in ex->fatal and the
+ * next sc_macro_expand_next reports it.
+ */
+static void sc_macro_scratch_reset(SC_MacroExpanderImpl *ex)
+{
+    sc_arena_reset(&ex->scratch);
+    sc_arena_reset(&ex->spelling_arena);
+    sc_arena_reset(&ex->meta_arena);
+    ex->stack = NULL;
+    ex->stack_capacity = 0u;
+    ex->spelling_off = 1u;
+    ex->spelling_origins = NULL;
+    ex->spelling_origin_count = 0u;
+    ex->spelling_origin_capacity = 0u;
+    ex->spelling_base = (const char *)sc_arena_alloc(&ex->spelling_arena,
+                                                     1u, 1u);
+    if (ex->spelling_base == NULL ||
+        !sc_macro_expander_origin_push(ex, ex->spelling_base, 0u)) {
+        ex->spelling_base = NULL;
+        ex->spelling_origin_count = 0u;
+        ex->fatal = SC_OUT_OF_MEMORY;
+    }
+}
+
 /* Grows the work stack by doubling in the scratch arena (design
  * 3.6: input nesting uses growable arena stacks, never recursion
  * and never a fixed depth limit). Frames are preserved by copy. */
@@ -841,9 +1165,10 @@ static SC_Status sc_macro_frame_push(SC_MacroExpanderImpl *ex,
 
 /*
  * Pops the top frame. BODY frames unpaint their macro id. When the
- * pop empties the stack, the scratch arena resets to the outermost
- * invocation boundary (or the arena start), which is the operation
- * boundary rewind of the arena lifetime discipline above.
+ * pop empties the stack, the PAIRED reset below rewinds every
+ * expander arena to the outermost invocation boundary (or the
+ * arena start), which is the operation boundary rewind of the
+ * arena lifetime discipline above.
  */
 static void sc_macro_frame_pop(SC_MacroExpanderImpl *ex)
 {
@@ -852,9 +1177,7 @@ static void sc_macro_frame_pop(SC_MacroExpanderImpl *ex)
 
     ex->stack_count--;
     if (ex->stack_count == 0u) {
-        sc_arena_reset(&ex->scratch);
-        ex->stack = NULL;
-        ex->stack_capacity = 0u;
+        sc_macro_scratch_reset(ex);
     }
     if (blue_id != 0u) {
         uint32_t i;
@@ -870,8 +1193,10 @@ static void sc_macro_frame_pop(SC_MacroExpanderImpl *ex)
 
 /*
  * Spelling of an owned token. SCRATCH_SPELLING tokens read the
- * expander scratch arena; all others read the table arena or the
- * interner. The view is borrowed; callers copy when keeping it.
+ * expander scratch spelling stream (through its block origin
+ * ledger, review FIX 1); all others read the table stream through
+ * the table ledger or the interner. The view is borrowed; callers
+ * copy when keeping it.
  */
 static SC_String sc_macro_owned_spelling_ex(SC_MacroExpanderImpl *ex,
                                             const SC_MacroToken *token)
@@ -884,9 +1209,13 @@ static SC_String sc_macro_owned_spelling_ex(SC_MacroExpanderImpl *ex,
                                     (uint32_t)token->value);
     }
     if ((token->flags & SC_MACRO_FLAG_SCRATCH_SPELLING) != 0u) {
-        spelling.data = ex->scratch_base + token->spelling_off;
+        spelling.data = sc_macro_scratch_resolve(ex, token->spelling_off);
     } else {
-        spelling.data = mt->spellings_base + token->spelling_off;
+        spelling.data = sc_macro_table_resolve(mt, token->spelling_off);
+    }
+    if (spelling.data == NULL) {
+        spelling.length = 0u; /* unreachable while the engine is live */
+        return spelling;
     }
     spelling.length = token->length;
     return spelling;
@@ -961,10 +1290,11 @@ static SC_Status sc_macro_buf_append(SC_MacroExpanderImpl *ex,
  * Materializes one pulled SOURCE token into an owned SC_MacroToken.
  * Identifiers intern (or take) their id and reference the interner;
  * every other kind copies its spelling into the EXPANDER scratch
- * arena (argument tokens live only for the invocation) and is
- * marked SCRATCH_SPELLING. Substitution copies scratch spellings
- * into the table arena once when a token enters a substituted body
- * that may outlive the invocation, so the arena split stays sound.
+ * spelling arena (argument spellings live only for the invocation)
+ * and is marked SCRATCH_SPELLING. Substitution copies scratch
+ * spellings into the table arena once when a token enters a
+ * substituted body that may outlive the invocation, so the arena
+ * split stays sound.
  */
 static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
                                            const SC_Token *tok,
@@ -995,12 +1325,42 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
     {
         SC_String spelling = ex->spell(ex->spell_user, tok);
         char *copy;
+        const SC_MacroOrigin *last;
         if (spelling.length > (size_t)SC_MACRO_SPELLING_MAX) {
             return SC_LIMIT_EXCEEDED;
         }
-        copy = (char *)sc_arena_alloc(&ex->scratch, spelling.length, 1u);
+        /* Offset space guard (ACS 20.6: allocation arithmetic is
+         * checked before storage is touched): the handed out offset
+         * and the post copy cursor must both stay inside the uint32
+         * spelling stream. */
+        if (ex->spelling_off > (size_t)UINT32_MAX ||
+            spelling.length > (size_t)UINT32_MAX - ex->spelling_off) {
+            return SC_LIMIT_EXCEEDED;
+        }
+        if (ex->spelling_origin_count == 0u) {
+            return SC_OUT_OF_MEMORY; /* ledger missing: a paired reset
+                                        failed and latched fatal */
+        }
+        /* Predicted landing address: spelling_arena holds only this
+         * stream (anchor byte, then payloads at alignment 1), so
+         * while the newest block keeps serving, addresses track the
+         * stream cursor exactly. */
+        last = &ex->spelling_origins[ex->spelling_origin_count - 1u];
+        copy = (char *)sc_arena_alloc(&ex->spelling_arena,
+                                      spelling.length, 1u);
         if (copy == NULL) {
             return SC_OUT_OF_MEMORY;
+        }
+        if (copy != last->base + (ex->spelling_off -
+                                  (size_t)last->start_off)) {
+            /* Review FIX 1: the copy did not land at the predicted
+             * stream position, so a NEW (non adjacent) arena block
+             * received it; start a ledger entry so the stream
+             * offset stays resolvable across the block boundary. */
+            if (!sc_macro_expander_origin_push(
+                    ex, copy, (uint32_t)ex->spelling_off)) {
+                return SC_OUT_OF_MEMORY;
+            }
         }
         sc_memcpy(copy, spelling.data, spelling.length);
         out->kind = tok->kind;
@@ -1008,9 +1368,10 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
                                               SC_TOKEN_FLAG_PREFIXED)) |
                      SC_MACRO_FLAG_SCRATCH_SPELLING;
         out->value = 0u;
-        out->spelling_off = (uint32_t)(copy - ex->scratch_base);
+        out->spelling_off = (uint32_t)ex->spelling_off;
         out->length = tok->length;
         out->param_index = SC_MACRO_NO_PARAM;
+        ex->spelling_off += spelling.length;
     }
     return SC_OK;
 }
@@ -1072,7 +1433,7 @@ static SC_Status sc_macro_span_push(SC_MacroExpanderImpl *ex,
  * After collection the argument count MUST equal the parameter
  * count (C23 6.10.5.1 constraint); the empty pair () is ONE empty
  * argument for a one parameter macro. The caller then pushes ARG
- * frames to pre-expand each argument per C23 6.10.5.1.
+ * frames to pre expand each argument per C23 6.10.5.1.
  */
 static SC_Status sc_macro_collect_args(SC_MacroExpanderImpl *ex,
                                        const SC_MacroRecord *macro,
@@ -1180,7 +1541,7 @@ static SC_Status sc_macro_collect_args(SC_MacroExpanderImpl *ex,
 }
 
 /*
- * Builds a stringize literal (C23 6.10.3.2) for the argument at
+ * Builds a stringize literal (C23 6.10.5.2) for the argument at
  * span index p. Spelling: leading/trailing argument whitespace is
  * already gone (the collector only kept tokens), internal
  * whitespace between argument tokens collapses to ONE space, and
@@ -1208,8 +1569,16 @@ static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
     }
     buf[used++] = '"';
 
-    for (i = 0u; i < inv->expanded_counts[p]; ++i) {
-        const SC_MacroToken *token = &inv->expanded[p][i];
+    /*
+     * C23 6.10.5.2: the # operand is the parameter's argument
+     * WITHOUT macro expansion (the raw argument prescan exception),
+     * so the RAW series builds the string, not inv->expanded.
+     */
+    {
+        const SC_MacroToken *raw_arg = inv->raw + inv->spans[p].start;
+        uint32_t raw_count = inv->spans[p].count;
+        for (i = 0u; i < raw_count; ++i) {
+        const SC_MacroToken *token = &raw_arg[i];
         SC_String spelling = sc_macro_owned_spelling_ex(ex, token);
         size_t j;
         if (wrote_any) {
@@ -1232,6 +1601,7 @@ static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
         }
         wrote_any = true;
     }
+    }
 
     if (used + 2u > sizeof(buf)) {
         return false;
@@ -1249,8 +1619,8 @@ static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
             return false;
         }
         out->kind = (uint16_t)SC_TOKEN_STRING_CONST;
-        out->flags = inv->expanded_counts[p] != 0u
-                         ? (inv->expanded[p][0].flags &
+        out->flags = inv->spans[p].count != 0u
+                         ? (inv->raw[inv->spans[p].start].flags &
                             (uint16_t)SC_TOKEN_FLAG_PREFIXED)
                          : SC_TOKEN_FLAG_NONE;
         out->value = 0u;
@@ -1262,11 +1632,11 @@ static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
 }
 
 /*
- * Pastes two spellings (C23 6.10.3.3): join, re-lex through the
+ * Pastes two spellings (C23 6.10.5.3): join, relex through the
  * core callback, keep the joined spelling in the TABLE arena (the
  * emitted token needs a stable offset). Placemarker operands
  * (either side) yield the OTHER operand unchanged; two
- * placemarkers yield a placemarker. The re-lexed token kind and
+ * placemarkers yield a placemarker. The relexed token kind and
  * flags come from the callback; the joined bytes are authoritative
  * for the stored spelling. When the callback reports a multi token
  * or invalid spelling the engine diagnoses the invalid paste.
@@ -1341,7 +1711,7 @@ static SC_Status sc_macro_paste(SC_MacroExpanderImpl *ex,
         out->length = (uint32_t)total;
         out->param_index = SC_MACRO_NO_PARAM;
         /* When the paste produces an identifier the interner id it
-         * carries MUST be valid: re-lex the callback's token value
+         * carries MUST be valid: the relexed callback token's value
          * is trusted per the SC_RelexFn contract (the core sets
          * value for identifiers it interns). */
     }
@@ -1377,7 +1747,7 @@ static bool sc_macro_promote_copy(SC_MacroExpanderImpl *ex,
 
 /*
  * Substitutes one invocation whose arguments are fully
- * pre-expanded (C23 6.10.5.3): one pass over the body, parameters
+ * pre expanded (C23 6.10.5.3): one pass over the body, parameters
  * replaced by their expanded argument buffers, # stringizes its
  * parameter, ## merges neighbors with placemarker semantics for
  * empty operands. SCRATCH_SPELLING argument tokens entering the
@@ -1385,6 +1755,33 @@ static bool sc_macro_promote_copy(SC_MacroExpanderImpl *ex,
  * is independent of the invocation scratch lifetimes. The result
  * buffer is allocated in the scratch arena with the exact token
  * count from a counting pass, so its address is stable.
+ *
+ * ## operand shapes (review FIX 2 and FIX 3): the merge consumes
+ * the LAST token of the preceding series and the FIRST token of
+ * the following series (C23 6.10.5.3); the remaining tokens of a
+ * multi token right argument follow the merged token. An empty
+ * parameter series adjacent to ## contributes a placemarker, on
+ * EITHER side: the left placemarker keeps result[result_count-1]
+ * below valid (an empty left series used to read out of bounds).
+ *
+ * The counting pass and the fill pass are EXACT mirrors of each
+ * other (same branches, same flag, same appends) and MUST stay in
+ * lockstep; the counting pass exists only to size the result array
+ * exactly. The four [P,##,Q] combinations (P, Q parameters with
+ * expanded counts p and q):
+ *
+ *   p == 0, q == 0 : fill emits one placemarker        count 1
+ *   p == 0, q > 0  : fill emits Q0..Q(q-1)             count q
+ *                    (the placemarker merges with Q0)
+ *   p > 0, q == 0  : fill emits P0..P(p-1)             count p
+ *                    (the right placemarker merges in)
+ *   p > 0, q > 0   : fill emits P0..P(p-2), the merged count p+q-1
+ *                    P(p-1)+Q0, then Q1..Q(q-1)
+ *
+ * In every row the counting pass predicts exactly the fill output:
+ * a parameter contributes its count; an empty parameter directly
+ * before ## contributes one extra placemarker; a ## consumes the
+ * right operand's first slot (count-1 more follow when count > 1).
  */
 static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                                      SC_Invocation *inv,
@@ -1397,21 +1794,59 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
     SC_MacroToken *result = NULL;
     size_t result_count = 0u;
     size_t i;
+    bool last_series_empty_param = false;
 
-    /* Counting pass: parameters contribute their expanded count,
-     * # contributes one, ## contributes none. */
+    /* Counting pass (mirror of the fill pass; see above). */
     {
         size_t need = 0u;
+        bool count_last_empty_param = false;
         for (i = 0u; i < body_count; ++i) {
             if (body[i].kind == (uint16_t)SC_TOKEN_HASH) {
                 ++i;
                 ++need;
+                count_last_empty_param = false;
             } else if (body[i].kind == (uint16_t)SC_TOKEN_HASHHASH) {
-                /* merges */
+                ++i;
+                /* i now indexes the ## right operand (never last:
+                 * define validation). */
+                if (count_last_empty_param || need == 0u) {
+                    /* Left placemarker for an empty left parameter
+                     * series (review FIX 2); the need == 0 term is
+                     * the same defense as in the fill pass. */
+                    ++need;
+                }
+                count_last_empty_param = false;
+                if (body[i].param_index != SC_MACRO_NO_PARAM) {
+                    /* C23 6.10.5.3: the ## right operand is the
+                     * parameter's argument WITHOUT expansion, so
+                     * the RAW series counts (review FIX 3: the first
+                     * raw token merges into the left series' last
+                     * slot; the rest follow). */
+                    uint32_t raw_count =
+                        inv->spans[body[i].param_index].count;
+                    if (raw_count > 1u) {
+                        need += (size_t)raw_count - 1u;
+                    }
+                }
             } else if (body[i].param_index != SC_MACRO_NO_PARAM) {
-                need += inv->expanded_counts[body[i].param_index];
+                /*
+                 * C23 6.10.5.3: a parameter adjacent to ## (the left
+                 * operand, or directly after one) contributes its RAW
+                 * series; every other parameter position contributes
+                 * the fully expanded argument.
+                 */
+                bool adjacent = i + 1u < body_count &&
+                                body[i + 1u].kind ==
+                                    (uint16_t)SC_TOKEN_HASHHASH;
+                size_t p_count = adjacent
+                    ? (size_t)inv->spans[body[i].param_index].count
+                    : inv->expanded_counts[body[i].param_index];
+                need += p_count;
+                count_last_empty_param =
+                    adjacent && p_count == 0u;
             } else {
                 ++need;
+                count_last_empty_param = false;
             }
         }
         if (need > (size_t)UINT32_MAX) {
@@ -1442,17 +1877,39 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
             }
             result[result_count++] = stringized;
             ++i; /* consume the parameter token */
+            last_series_empty_param = false;
             continue;
         }
         if (body[i].kind == (uint16_t)SC_TOKEN_HASHHASH) {
             /* Merge into the previous result token (## is never
              * first: define validation). Right operand below. */
             SC_MacroToken right;
+            int32_t right_param = SC_MACRO_NO_PARAM;
+            uint32_t right_count = 0u;
+            SC_MacroToken merged;
+            SC_Status paste_status;
             ++i;
             /* i now indexes the ## right operand (never last). */
+            if (last_series_empty_param || result_count == 0u) {
+                /* Review FIX 2: an empty LEFT parameter series
+                 * contributes a placemarker FIRST, so
+                 * result[result_count-1] below is always valid
+                 * (mirrors the right side empty case). */
+                result[result_count].kind = (uint16_t)SC_TOKEN_ERROR;
+                result[result_count].flags = SC_MACRO_FLAG_PLACEMARKER;
+                result[result_count].value = 0u;
+                result[result_count].spelling_off = 0u;
+                result[result_count].length = 0u;
+                result[result_count].param_index = SC_MACRO_NO_PARAM;
+                result_count++;
+            }
+            last_series_empty_param = false;
             if (body[i].param_index != SC_MACRO_NO_PARAM) {
-                uint32_t p = (uint32_t)body[i].param_index;
-                if (inv->expanded_counts[p] == 0u) {
+                /* C23 6.10.5.3: the ## right operand is the
+                 * argument WITHOUT macro expansion (raw series). */
+                right_param = body[i].param_index;
+                right_count = inv->spans[right_param].count;
+                if (right_count == 0u) {
                     /* Empty argument: placemarker right operand. */
                     right.kind = (uint16_t)SC_TOKEN_ERROR;
                     right.flags = SC_MACRO_FLAG_PLACEMARKER;
@@ -1461,43 +1918,77 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                     right.length = 0u;
                     right.param_index = SC_MACRO_NO_PARAM;
                 } else {
-                    uint32_t k;
-                    for (k = 0u; k + 1u < inv->expanded_counts[p]; ++k) {
-                        SC_MacroToken copy = inv->expanded[p][k];
-                        if (!sc_macro_promote_copy(ex, &copy)) {
-                            return SC_OUT_OF_MEMORY;
-                        }
-                        result[result_count++] = copy;
-                    }
-                    right = inv->expanded[p][inv->expanded_counts[p] - 1u];
+                    /* Review FIX 3: paste with the FIRST raw
+                     * argument token; the remaining raw tokens
+                     * follow the merged token below. */
+                    right = inv->raw[inv->spans[right_param].start];
                 }
             } else {
                 right = body[i];
             }
-            {
-                SC_MacroToken merged;
-                SC_Status paste_status =
-                    sc_macro_paste(ex, &result[result_count - 1u],
-                                   &right, &merged);
-                if (paste_status != SC_OK) {
-                    return paste_status;
+            paste_status = sc_macro_paste(ex, &result[result_count - 1u],
+                                          &right, &merged);
+            if (paste_status != SC_OK) {
+                return paste_status;
+            }
+            /* Promote the merged token: a placemarker shortcut in
+             * sc_macro_paste copies an operand verbatim, and an
+             * argument operand is SCRATCH spelled; the result frame
+             * must never reference the invocation scratch (see
+             * sc_macro_promote_copy). Table and interner backed
+             * operands promote as no ops. */
+            if (!sc_macro_promote_copy(ex, &merged)) {
+                return SC_OUT_OF_MEMORY;
+            }
+            /* The paste may have produced a placemarker; keep
+             * it in the buffer: the emit path strips them, and
+             * a following ## still needs it as its left. */
+            result[result_count - 1u] = merged;
+            if (right_param != SC_MACRO_NO_PARAM && right_count > 1u) {
+                uint32_t k;
+                for (k = 1u; k < right_count; ++k) {
+                    SC_MacroToken copy =
+                        inv->raw[inv->spans[right_param].start + k];
+                    if (!sc_macro_promote_copy(ex, &copy)) {
+                        return SC_OUT_OF_MEMORY;
+                    }
+                    result[result_count++] = copy;
                 }
-                /* The paste may have produced a placemarker; keep
-                 * it in the buffer: the emit path strips them, and
-                 * a following ## still needs it as its left. */
-                result[result_count - 1u] = merged;
             }
             continue;
         }
         if (body[i].param_index != SC_MACRO_NO_PARAM) {
             uint32_t p = (uint32_t)body[i].param_index;
             uint32_t k;
-            for (k = 0u; k < inv->expanded_counts[p]; ++k) {
-                SC_MacroToken copy = inv->expanded[p][k];
-                if (!sc_macro_promote_copy(ex, &copy)) {
-                    return SC_OUT_OF_MEMORY;
+            /*
+             * C23 6.10.5.3: a parameter that is the left operand of
+             * ## contributes its RAW (unexpanded) argument series so
+             * the merge pastes argument spellings, not expansions;
+             * every other parameter position contributes the fully
+             * expanded argument (argument prescan).
+             */
+            bool left_adjacent = i + 1u < body_count &&
+                                 body[i + 1u].kind ==
+                                     (uint16_t)SC_TOKEN_HASHHASH;
+            if (left_adjacent) {
+                uint32_t raw_count = inv->spans[p].count;
+                for (k = 0u; k < raw_count; ++k) {
+                    SC_MacroToken copy = inv->raw[inv->spans[p].start + k];
+                    if (!sc_macro_promote_copy(ex, &copy)) {
+                        return SC_OUT_OF_MEMORY;
+                    }
+                    result[result_count++] = copy;
                 }
-                result[result_count++] = copy;
+                last_series_empty_param = raw_count == 0u;
+            } else {
+                for (k = 0u; k < inv->expanded_counts[p]; ++k) {
+                    SC_MacroToken copy = inv->expanded[p][k];
+                    if (!sc_macro_promote_copy(ex, &copy)) {
+                        return SC_OUT_OF_MEMORY;
+                    }
+                    result[result_count++] = copy;
+                }
+                last_series_empty_param = false;
             }
             continue;
         }
@@ -1507,6 +1998,8 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                 return SC_OUT_OF_MEMORY;
             }
             result[result_count++] = copy;
+            last_series_empty_param = false; /* mirror of the counting
+                                                pass plain branch */
         }
     }
 
@@ -1537,15 +2030,27 @@ SC_MacroExpander *sc_macro_expand_create(
         sc_macro_expand_destroy(NULL); /* repeated create: release first */
     }
 
-    if (sc_arena_init(&ex->scratch, 0u, 0u) != SC_OK) {
+    if (sc_arena_init(&ex->scratch, 0u, 0u) != SC_OK ||
+        sc_arena_init(&ex->spelling_arena, 0u, 0u) != SC_OK ||
+        sc_arena_init(&ex->meta_arena, 0u, 0u) != SC_OK) {
         return NULL;
     }
-    /* Anchor byte: pins the first block and defines offset 0 so
-     * SCRATCH_SPELLING offsets index from a stable base. */
-    ex->scratch_base = (const char *)sc_arena_alloc(&ex->scratch, 1u, 1u);
-    if (ex->scratch_base == NULL) {
+    /* Anchor byte of the scratch spelling stream: pins the first
+     * block and defines stream position 0 so SCRATCH_SPELLING
+     * offsets never hand out 0. */
+    ex->spelling_base = (const char *)sc_arena_alloc(&ex->spelling_arena,
+                                                     1u, 1u);
+    if (ex->spelling_base == NULL) {
         return NULL;
     }
+    /* Seed the block origin ledger (review FIX 1): the anchor byte
+     * IS stream position 0, so the first entry covers every offset
+     * the stream will hand out and the copy path's prediction is
+     * exact from the first spelling on. */
+    if (!sc_macro_expander_origin_push(ex, ex->spelling_base, 0u)) {
+        return NULL;
+    }
+    ex->spelling_off = 1u;
 
     ex->table = table;
     ex->source = source;
@@ -1573,12 +2078,20 @@ void sc_macro_expand_destroy(SC_MacroExpander *expander)
     if (!ex->live) {
         return;
     }
+    /* Destroy is the terminal PAIRED reset: all three arenas go
+     * together (review FIX 1). */
     sc_arena_destroy(&ex->scratch);
+    sc_arena_destroy(&ex->spelling_arena);
+    sc_arena_destroy(&ex->meta_arena);
     ex->stack = NULL;
     ex->stack_count = 0u;
     ex->stack_capacity = 0u;
     ex->blue_count = 0u;
-    ex->scratch_base = NULL;
+    ex->spelling_base = NULL;
+    ex->spelling_off = 0u;
+    ex->spelling_origins = NULL;
+    ex->spelling_origin_count = 0u;
+    ex->spelling_origin_capacity = 0u;
     ex->live = false;
 }
 
@@ -1594,7 +2107,7 @@ static SC_Status sc_macro_arg_frame_done(SC_MacroExpanderImpl *ex,
  * Begins a function like invocation: the macro name token is in
  * hand and the peeked next token is '('. Allocates the invocation
  * record in the scratch arena, collects raw arguments, then pushes
- * the first ARG frame to pre-expand argument 0. When the last
+ * the first ARG frame to pre expand argument 0. When the last
  * argument finishes, the finisher substitutes and pushes the BODY
  * frame (see sc_macro_arg_frame_done).
  */
@@ -1638,7 +2151,11 @@ static SC_Status sc_macro_begin_invoke(SC_MacroExpanderImpl *ex,
     status = sc_macro_collect_args(ex, macro, inv);
     if (status != SC_OK) {
         /* The caller rewinds the scratch arena to the invocation
-         * mark (sc_macro_expand_next does it). */
+         * mark (sc_macro_expand_next does it). Argument spellings
+         * live in spelling_arena, which is not rewound here (only
+         * the paired resets rewind it); the failed invocation's
+         * spelling bytes become dead debris until the next paired
+         * reset reclaims them. */
         return status;
     }
 
@@ -1646,10 +2163,10 @@ static SC_Status sc_macro_begin_invoke(SC_MacroExpanderImpl *ex,
      * parameter list case, which collect_args already validated as
      * an argument count error). */
     if (macro->param_count == 0u) {
-        /* No parameters: nothing to pre-expand; substitute from an
+        /* No parameters: nothing to pre expand; substitute from an
          * empty argument set. Unreachable in practice (the count
          * check in collect_args rejects () against 0 params with
-         * the C23 empty-argument rule). */
+         * the C23 empty argument rule). */
         return sc_macro_arg_frame_done(ex, inv, 0u, NULL, 0u);
     }
     return sc_macro_frame_push(ex, inv->raw + inv->spans[0].start,
@@ -1658,7 +2175,7 @@ static SC_Status sc_macro_begin_invoke(SC_MacroExpanderImpl *ex,
 }
 
 /*
- * Finishes pre-expansion of argument arg_index and either pushes
+ * Finishes pre expansion of argument arg_index and either pushes
  * the next ARG frame or, after the last argument, substitutes and
  * pushes the invocation's BODY frame.
  */
@@ -1717,7 +2234,7 @@ static void sc_macro_abort_invoke(SC_MacroExpanderImpl *ex,
 
 /*
  * Collects RAW arguments for a function like macro name found
- * INSIDE a frame span (argument pre-expansion or rescan): the
+ * INSIDE a frame span (argument pre expansion or rescan): the
  * '(' and the argument tokens come from the frame's remaining
  * tokens, not from the source stream. Iterative with a uint32
  * paren depth counter (design 3.6); tokens are copied by value
@@ -1874,6 +2391,25 @@ static SC_Status sc_macro_frame_begin_invoke(SC_MacroExpanderImpl *ex,
 }
 
 /*
+ * Innermost (topmost) ARG frame on the stack, or NULL when no
+ * argument pre expansion is live. The backwards walk is bounded by
+ * stack_count (the work stack is the only ARG frame storage).
+ */
+static SC_MacroFrame *sc_macro_top_arg_frame(SC_MacroExpanderImpl *ex)
+{
+    size_t level = ex->stack_count;
+
+    while (level != 0u) {
+        SC_MacroFrame *scan = &ex->stack[level - 1u];
+        if (scan->kind == SC_MACRO_FRAME_ARG) {
+            return scan;
+        }
+        --level;
+    }
+    return NULL;
+}
+
+/*
  * Handles one token pulled from a frame span (BODY or ARG): looks
  * for macro expansion, blue paint suppression, and capture into
  * the ARG buffer. Returns SC_OK with *delivered true when out was
@@ -1913,8 +2449,18 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
              * token of THIS frame span (C23 6.10.5.1: the '(' comes
              * from the tokens following the name in the same
              * replacement context). Collect the arguments from the
-             * frame stream and pre-expand them; when the '(' is not
-             * there the name passes through (not an invocation).
+             * frame stream and pre expand them.
+             *
+             * When the '(' is NOT the next token of the frame, C23
+             * would examine the name together with the following
+             * SOURCE tokens; wave 2 cannot absorb that cross stream
+             * collection (KNOWN WAVE 2 RESTRICTIONS, banner; review
+             * FIX 4). With no ARG frame live the name would be real
+             * output, so the engine diagnoses the unsupported
+             * boundary ONCE and delivers the name as today. With an
+             * ARG frame live below, the name is argument content:
+             * capture silently (fall through to the capture scan
+             * below); the outer rescan decides later.
              */
             {
                 SC_MacroFrame *cur = &ex->stack[ex->stack_count - 1u];
@@ -1923,9 +2469,15 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
                         (uint16_t)SC_TOKEN_LPAREN) {
                     return sc_macro_frame_begin_invoke(ex, cur, macro);
                 }
-                *delivered = true;
-                sc_macro_emit_owned(owned, out);
-                return SC_OK;
+                if (sc_macro_top_arg_frame(ex) == NULL) {
+                    sc_macro_diag("function-like macro invocation across a "
+                                  "replacement boundary is not supported");
+                    *delivered = true;
+                    sc_macro_emit_owned(owned, out);
+                    return SC_OK;
+                }
+                /* Silent capture; the flag stays false so the
+                 * capture scan below appends the token. */
             }
         }
         /* Blue or absent macro: falls through to plain delivery. */
@@ -1938,17 +2490,13 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
      * frame; when none exists the token is real output.
      */
     {
-        size_t level = ex->stack_count;
-        while (level != 0u) {
-            SC_MacroFrame *scan = &ex->stack[level - 1u];
-            if (scan->kind == SC_MACRO_FRAME_ARG) {
-                SC_Status status = sc_macro_buf_append(ex, scan, owned);
-                if (status != SC_OK) {
-                    return status;
-                }
-                return SC_OK;
+        SC_MacroFrame *capture = sc_macro_top_arg_frame(ex);
+        if (capture != NULL) {
+            SC_Status status = sc_macro_buf_append(ex, capture, owned);
+            if (status != SC_OK) {
+                return status;
             }
-            --level;
+            return SC_OK;
         }
     }
 
@@ -1992,9 +2540,10 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                     if (status != SC_OK) {
                         if (status == SC_ERROR) {
                             sc_macro_abort_invoke(ex, done_inv);
-                            sc_arena_reset(&ex->scratch);
-                            ex->stack = NULL;
-                            ex->stack_capacity = 0u;
+                            /* Paired reset of all three expander
+                             * arenas (review FIX 1): the failed
+                             * invocation dies whole. */
+                            sc_macro_scratch_reset(ex);
                             out->kind = SC_TOKEN_ERROR;
                             out->flags = SC_TOKEN_FLAG_NONE;
                             out->value = 0u;
@@ -2063,7 +2612,8 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                 if (id == 0u) {
                     /* Core did not intern: intern through the
                      * spelling resolver so lookup works and the
-                     * output carries the id (rule 9). */
+                     * output carries the id (macro.h PUSH/PULL
+                     * PROTOCOL section). */
                     SC_String spelling = ex->spell(ex->spell_user, &tok);
                     if (sc_interner_intern(sc_macro_table_instance.interner,
                                            spelling, &id) != SC_OK) {
@@ -2130,7 +2680,8 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                     }
                 }
                 /* Blue painted or not a macro: pass through with
-                 * the interner id in value (rule 9). */
+                 * the interner id in value (macro.h PUSH/PULL
+                 * PROTOCOL section). */
                 *out = tok;
                 return SC_OK;
             }
@@ -2140,4 +2691,40 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
             return SC_OK;
         }
     }
+}
+
+/* ---- spelling arena views ------------------------------------------------ */
+
+/*
+ * Borrows the spelling bytes at [offset, offset + length) of the
+ * table spelling stream (macro.h contract). The range is trusted per
+ * the caller contract; the checks below are defensive only and yield
+ * an empty view instead of an out of range read. Offset 0 is the
+ * stream's anchor byte and is rejected explicitly (review R3-F2:
+ * with length 0 it did NOT fail the bounds check, so the anchor
+ * could be handed out as an empty view); every other offset
+ * resolves through the block origin ledger (review FIX 1).
+ */
+SC_String sc_macro_table_view(const SC_MacroTable *table, uint32_t offset,
+                              uint32_t length)
+{
+    SC_MacroTableImpl *mt = &sc_macro_table_instance;
+    SC_String view;
+
+    (void)table; /* single instance: the handle is not the state */
+    view.data = NULL;
+    view.length = 0u;
+    if (!mt->live) {
+        return view;
+    }
+    if (offset == 0u ||
+        (uint64_t)offset + (uint64_t)length > (uint64_t)mt->spellings_off) {
+        return view; /* anchor byte or outside the stream cursor */
+    }
+    view.data = sc_macro_table_resolve(mt, offset);
+    if (view.data == NULL) {
+        return view; /* unreachable while the table is live */
+    }
+    view.length = length;
+    return view;
 }
