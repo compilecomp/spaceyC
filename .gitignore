@@ -4,3 +4,5 @@ build/
 *.s
 *.a
 coverage/
+core
+core.*

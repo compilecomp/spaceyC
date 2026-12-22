@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CFLAGS_STRICT: -std=c2x -O2 -Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wold-style-definition -Wredundant-decls -Wcast-qual -Wwrite-strings
-
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -24,6 +21,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y binutils gcc
 
+      # All strict flags (std, opt, full -W set) live in the Makefile's
+      # CSTD/OPT/WARN variables; `make` applies them by default. Setting
+      # CFLAGS here would REPLACE that set, so it is deliberately unset.
       - name: Build (strict)
         run: make
 
@@ -34,10 +34,16 @@ jobs:
         run: make check
 
       - name: Allocation audit
-        run: scripts/audit_allocations.sh
+        run: make audit
 
       - name: Stack report
         run: make stack-report
 
       - name: Bootstrap smoke test
         run: make smoke
+
+      # Coverage is advisory in CI (same as locally when gcovr is
+      # absent): the build+run must succeed; the textual report is
+      # printed into the log for inspection.
+      - name: Coverage
+        run: make coverage

@@ -344,6 +344,18 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
             sc_opt_unimplemented(arg, "target selection (x86-64-linux-gnu only, M10+)");
             return SC_EXIT_USAGE;
         }
+        if (sc_arg_is(arg, "--incremental")) {
+            sc_opt_unimplemented("--incremental", "incremental compilation (M6+)");
+            return SC_EXIT_USAGE;
+        }
+        if (sc_arg_is(arg, "--no-incremental")) {
+            sc_opt_unimplemented("--no-incremental", "incremental compilation control (M6+)");
+            return SC_EXIT_USAGE;
+        }
+        if (sc_arg_starts(arg, "--cache-dir=", 12u)) {
+            sc_opt_unimplemented("--cache-dir", "incremental cache directory (M6+)");
+            return SC_EXIT_USAGE;
+        }
         if (sc_arg_is(arg, "-")) {
             sc_usage_error("spaceyc: standard input input is not supported");
             return SC_EXIT_USAGE;

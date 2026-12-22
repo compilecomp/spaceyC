@@ -29,7 +29,12 @@ typedef enum {
     SC_OVERFLOW,
     SC_INVALID_ARGUMENT,
     SC_IO_ERROR,
-    SC_LIMIT_EXCEEDED
+    SC_LIMIT_EXCEEDED,
+    /* Consumed by the journal/fingerprint layer (M6+) and the
+     * incremental cache (M6+); defined now because design section
+     * 4.2 freezes this header. */
+    SC_CORRUPT_DATA,
+    SC_STALE_CACHE
 } SC_Status;
 
 #endif

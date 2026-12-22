@@ -9,6 +9,15 @@ WARN    := -Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow \
            -Wstrict-prototypes -Wmissing-prototypes -Wold-style-definition \
            -Wredundant-decls -Wcast-qual -Wwrite-strings
 INCLUDE := -I. -Iscstd -Isrc
+# An environment CFLAGS would silently REPLACE the whole strict set
+# (warnings included). Refuse to build in that case: override CSTD or
+# OPT individually, or pass CFLAGS='...' on the COMMAND LINE (as the
+# check/coverage targets do) with the full warning set included.
+ifeq ($(origin CFLAGS),environment)
+  ifeq ($(filter $(WARN),$(CFLAGS)),)
+    $(error refusing to build: environment CFLAGS lacks the required warning set; see the comment above)
+  endif
+endif
 CFLAGS  ?= $(CSTD) $(OPT) $(WARN) $(INCLUDE)
 LDFLAGS ?=
 
@@ -101,9 +110,13 @@ smoke: $(BIN)
 
 coverage:
 	$(MAKE) clean-build
-	$(MAKE) CFLAGS='$(CSTD) -O0 --coverage $(WARN) $(INCLUDE)' $(BIN) test || { $(MAKE) clean-build; exit 1; }
-	gcovr -r . --exclude 'tests/.*' --txt-metrics --txt-metrics-threshold 0 || true
-	@mkdir -p $(COVERAGE_DIR) 2>/dev/null || true
+	$(MAKE) CFLAGS='$(CSTD) -O0 --coverage $(WARN) $(INCLUDE)' SANTEST='--coverage' $(BIN) test || { $(MAKE) clean-build; exit 1; }
+	if command -v gcovr >/dev/null 2>&1; then \
+	    mkdir -p $(COVERAGE_DIR) && gcovr -r . --exclude 'tests/.*' --txt-metrics --txt-metrics-threshold 0 > $(COVERAGE_DIR)/coverage.txt 2>&1 || { cat $(COVERAGE_DIR)/coverage.txt; $(MAKE) clean-build; exit 1; }; \
+	    cat $(COVERAGE_DIR)/coverage.txt; \
+	else \
+	    echo 'gcovr not installed: raw .gcda/.gcno artifacts remain under $(BUILD) for inspection'; \
+	fi
 	$(MAKE) clean-build
 
 clean-build:
