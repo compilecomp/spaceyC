@@ -105,13 +105,19 @@ static size_t sc_arena_retention_cap(const SC_Arena *arena)
 }
 
 /* Append one block to the active tail and account its mapping and header. */
-static void sc_arena_link_block(SC_Arena *arena, SC_ArenaBlock *b)
+static void sc_arena_link_block(SC_Arena *arena, SC_ArenaBlock *b,
+                                bool fresh_mapping)
 {
     SC_ArenaBlock *tail = sc_arena_active_tail(arena);
 
     tail->next = b;
     arena->current = b;
-    arena->reserved_bytes += b->mapping_size;
+    /* A freshly mapped block grows the arena's owned mappings; a block
+     * reused from the cache was never unmapped, so its mapping is
+     * already counted and MUST NOT be added again. */
+    if (fresh_mapping) {
+        arena->reserved_bytes += b->mapping_size;
+    }
     /* The inline header is consumed bump space (occupied includes it). */
     arena->used_bytes += (size_t)sizeof(SC_ArenaBlock);
     if (arena->used_bytes > arena->peak_used_bytes) {
@@ -132,6 +138,11 @@ static SC_ArenaBlock *sc_arena_map_block(size_t want_capacity,
     size_t tail;
     bool ovf;
 
+    /* Capacity is the PAYLOAD size the caller wants; the mapping must
+     * also cover the header. Page-rounding is applied to the whole
+     * mapping, and the rounded slack is folded back into capacity so
+     * a one-page request maps exactly one page (mapping == page) and
+     * usable capacity == page - sizeof(SC_ArenaBlock). */
     ovf = ckd_add(&mapping, (size_t)sizeof(SC_ArenaBlock), want_capacity);
     if (!ovf) {
         size_t rem = mapping % page;
@@ -258,9 +269,19 @@ SC_Status sc_arena_init(SC_Arena *arena, size_t initial_block_hint,
     arena->last_status = SC_OK;
 
     page = sc_arena_page_size();
-    first_cap = (initial_block_hint != 0u) ? initial_block_hint : page;
-    if (first_cap < page) {
-        first_cap = page; /* floor: one page (geometric growth start) */
+    /* The hint is the payload capacity wanted. map_block adds the
+     * header and page-rounds, so to get a ONE-PAGE mapping the hint
+     * must be page - sizeof(header) (the capacity that maps exactly
+     * one page); a full page hint would round the header overflow up
+     * to a second page. Hints below that are floored to it. */
+    {
+        size_t one_page_payload = page - (size_t)sizeof(SC_ArenaBlock);
+
+        first_cap = (initial_block_hint != 0u) ? initial_block_hint
+                                              : one_page_payload;
+        if (first_cap < one_page_payload) {
+            first_cap = one_page_payload;
+        }
     }
 
     first = sc_arena_map_block(first_cap, &st);
@@ -423,7 +444,7 @@ static SC_ArenaBlock *sc_arena_acquire(SC_Arena *arena, size_t size,
 
     b = sc_arena_cache_take(arena, want);
     if (b != NULL) {
-        sc_arena_link_block(arena, b);
+        sc_arena_link_block(arena, b, false);
         return b;
     }
 
@@ -462,7 +483,7 @@ static SC_ArenaBlock *sc_arena_acquire(SC_Arena *arena, size_t size,
                 arena->next_block_hint = doubled;
             }
         }
-        sc_arena_link_block(arena, fresh);
+        sc_arena_link_block(arena, fresh, true);
         return fresh;
     }
 }

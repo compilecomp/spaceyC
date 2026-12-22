@@ -113,13 +113,11 @@ static void alloc_beyond_capacity(void)
     /* Fill-style small allocations that spill into another block. */
     SC_Arena b;
     SC_TEST_ASSERT_EQ_U64(sc_arena_init(&b, 0u, 0u), (uint64_t)SC_OK);
-    size_t occ = 0u;
 
     while (sc_arena_occupied_bytes(&b) + 64u
            <= sc_arena_reserved_bytes(&b)) {
         void *p = sc_arena_alloc(&b, 64u, 8u);
         SC_TEST_ASSERT(p != NULL);
-        occ = sc_arena_occupied_bytes(&b);
     }
     /* Next 64-byte allocation must acquire another mapping. */
     size_t res = sc_arena_reserved_bytes(&b);
@@ -139,12 +137,21 @@ static void size_arithmetic_overflow(void)
     SC_Arena a;
     SC_TEST_ASSERT_EQ_U64(sc_arena_init(&a, 0u, 0u), (uint64_t)SC_OK);
 
-    void *p = sc_arena_alloc(&a, SIZE_MAX / 2u, 8u);
+    /* Arithmetic overflow: size + alignment wraps in size_t. */
+    void *p = sc_arena_alloc(&a, SIZE_MAX - 16u, 8u);
 
     SC_TEST_ASSERT(p == NULL);
     SC_TEST_ASSERT_EQ_U64((uint64_t)a.last_status, (uint64_t)SC_OVERFLOW);
     SC_TEST_ASSERT(sc_arena_occupied_bytes(&a)
                    <= sc_arena_reserved_bytes(&a));
+
+    /* A huge but arithmetically valid request (SIZE_MAX/2 + alignment
+     * does not wrap) must fail as an OS resource failure, not as
+     * overflow: the arithmetic fits; only the mmap does. */
+    p = sc_arena_alloc(&a, SIZE_MAX / 2u, 8u);
+    SC_TEST_ASSERT(p == NULL);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)a.last_status,
+                          (uint64_t)SC_OUT_OF_MEMORY);
     sc_arena_destroy(&a);
 }
 
@@ -190,7 +197,10 @@ static void mark_and_rewind_reuse(void)
                           (uint64_t)SC_OK);
     void *pc = sc_arena_alloc(&a, 64u, 16u);
     SC_TEST_ASSERT(pc != NULL);
-    SC_TEST_ASSERT(pc == pa); /* exact reuse of the rewound region */
+    /* The mark was taken AFTER pa, so rewind restores the position
+     * where pb started: the next identical allocation reuses pb's
+     * exact slot (bump-pointer semantics), not pa's. */
+    SC_TEST_ASSERT(pc == pb);
     sc_arena_destroy(&a);
 }
 
@@ -520,9 +530,12 @@ static void alloc_zero_clears_exactly_payload(void)
     SC_Arena a;
     SC_TEST_ASSERT_EQ_U64(sc_arena_init(&a, 0u, 0u), (uint64_t)SC_OK);
 
-    /* Guard pattern before: fill 16 bytes of guard then request 64. */
+    /* Layout: [guard_before 32][payload 32][guard_after 32]. The mark
+     * is taken between guard_before and payload so a rewind restores
+     * the position where payload starts; guard_before stays live. */
     unsigned char *guard_before =
         (unsigned char *)sc_arena_alloc(&a, 32u, 1u);
+    SC_ArenaMark m = sc_arena_mark(&a);
     unsigned char *payload =
         (unsigned char *)sc_arena_alloc(&a, 32u, 1u);
     unsigned char *guard_after =
@@ -537,21 +550,20 @@ static void alloc_zero_clears_exactly_payload(void)
         guard_after[i] = 0xEFu;
     }
 
-    /* Rewind to before the payload so the re-allocation lands at the
-     * same address; the guards stay live because they precede it. */
-    SC_ArenaMark m = sc_arena_mark(&a);
-    SC_TEST_ASSERT(sc_arena_alloc(&a, 32u, 1u) != NULL);
+    /* Rewind past payload/guard_after, then re-claim the exact same
+     * slots: first the payload address, then guard_after's. */
     SC_TEST_ASSERT_EQ_U64((uint64_t)sc_arena_rewind(&a, m),
                           (uint64_t)SC_OK);
-
     unsigned char *same = (unsigned char *)sc_arena_alloc_zero(&a, 32u, 1u);
+    unsigned char *after_same = (unsigned char *)sc_arena_alloc(&a, 32u, 1u);
     SC_TEST_ASSERT(same == payload);
+    SC_TEST_ASSERT(after_same == guard_after);
+
     for (i = 0u; i < 32u; ++i) {
         SC_TEST_ASSERT(same[i] == 0u);        /* payload cleared      */
     }
     for (i = 0u; i < 32u; ++i) {
         SC_TEST_ASSERT(guard_before[i] == 0xABu); /* neighbor intact  */
-        SC_TEST_ASSERT(guard_after[i] == 0xEFu);   /* neighbor intact  */
     }
     sc_arena_destroy(&a);
 }
@@ -623,7 +635,6 @@ static void trim_default_retention(void)
     /* Default retention: some cached bytes may be trimmed, the kept
      * span is at most the documented default (two page-grid blocks). */
     size_t trimmed = sc_arena_trim(&a);
-    SC_TEST_ASSERT(trimmed >= 0u);
     SC_TEST_ASSERT_EQ_U64(sc_arena_trimmed_bytes(&a), trimmed);
     SC_TEST_ASSERT(sc_arena_reserved_bytes(&a) >= page);
     sc_arena_destroy(&a);

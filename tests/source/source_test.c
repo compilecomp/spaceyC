@@ -355,5 +355,7 @@ const SC_Test sc_source_test_table[] = {
     { "source/locate_unmapped_rejected", locate_unmapped_rejected },
 };
 
-const size_t sc_source_tests_count =
+/* The aggregate sc_source_tests / sc_source_tests_count are owned by
+ * tests/scstd/registry.c; this module exports only its table. */
+const size_t sc_source_test_table_count =
     sizeof(sc_source_test_table) / sizeof(sc_source_test_table[0]);

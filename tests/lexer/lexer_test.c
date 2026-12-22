@@ -325,13 +325,13 @@ static void pp_numbers_table(void)
         const char *text;
         uint32_t length;
     } cases[] = {
-        { "123", 3u },        { "0x1F", 5u },       { "0b101", 5u },
-        { "0123", 4u },       { "1'000'000", 10u }, { "0xFF'FF", 8u },
+        { "123", 3u },        { "0x1F", 4u },       { "0b101", 5u },
+        { "0123", 4u },       { "1'000'000", 9u },  { "0xFF'FF", 7u },
         { "123u", 4u },       { "123ULL", 6u },     { "1.25f", 5u },
-        { "1e10", 4u },       { "0x1.8p+2", 9u },   { "3.14e-5", 7u },
+        { "1e10", 4u },       { "0x1.8p+2", 8u },   { "3.14e-5", 7u },
         { "0", 1u },          { "1.0", 3u },        { "0X1f", 4u },
         { "1e+10", 5u },      { "1.5L", 4u },       { ".5", 2u },
-        { "0x1p-1", 7u },     { "42l", 3u },
+        { "0x1p-1", 6u },     { "42l", 3u },
     };
     for (size_t i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         SC_Token t = one_token(cases[i].text);
@@ -362,11 +362,14 @@ static void pp_number_boundary(void)
     SC_TEST_ASSERT(tokens[1].kind == SC_TOKEN_PLUS);
     SC_TEST_ASSERT(tokens[2].kind == SC_TOKEN_PP_NUMBER);
     SC_TEST_ASSERT_EQ_U64(tokens[2].offset, 4u);
-    /* 'a' after a number: 1e is a pp-number, 1ex is not per C rules
-     * handled here by stopping at the identifier boundary. */
+    /* 'a' after a number: per the C23 pp-number grammar, a bare
+     * trailing 'e' (no sign or digit following) is NOT part of the
+     * number, so "1e" lexes as "1" plus identifier "e". */
     count = drain_clean("1e", tokens, 8u);
-    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(count, 2u);
     SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_PP_NUMBER);
+    SC_TEST_ASSERT_EQ_U64(tokens[0].length, 1u);
+    SC_TEST_ASSERT(tokens[1].kind == SC_TOKEN_IDENTIFIER);
 }
 
 static void pp_number_bad_separator(void)
@@ -539,8 +542,10 @@ static void comment_unterminated_block(void)
     uint32_t before = test_diag_errors;
     size_t count = drain("x /* never closed", tokens, 4u);
     SC_TEST_ASSERT(test_diag_errors > before);
-    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    /* The identifier plus the unterminated-comment error token. */
+    SC_TEST_ASSERT_EQ_U64(count, 2u);
     SC_TEST_ASSERT(tokens[0].kind == SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(tokens[1].kind == SC_TOKEN_ERROR);
 }
 
 /* ---- newline normalization and splicing ------------------------------- */

@@ -325,16 +325,19 @@ static size_t sc_lexer_scan_pp_number(SC_LexerState *lx, size_t start,
                                       SC_Token *out, bool *is_error)
 {
     size_t pos = start;
-    bool previous_was_digit = true; /* first char is a digit or '.' */
-    (void)previous_was_digit;
+    bool is_hex = false;
 
     /* Radix prefix after a leading 0: 0x/0X hex, 0b/0B binary. The
      * x/X markers are not hex digits themselves, so consume them here
-     * or 0xFF would split into "0" and an identifier. */
+     * or 0xFF would split into "0" and an identifier. a-f/A-F are
+     * digits only in a hex radix: in 1e+10 the 'e' is an exponent
+     * marker, not a hex digit. */
     if (pos + 1u < lx->length && lx->data[pos] == (unsigned char)'0') {
         unsigned char radix = lx->data[pos + 1u];
-        if (radix == (unsigned char)'x' || radix == (unsigned char)'X' ||
-            radix == (unsigned char)'b' || radix == (unsigned char)'B') {
+        if (radix == (unsigned char)'x' || radix == (unsigned char)'X') {
+            pos += 2u;
+            is_hex = true;
+        } else if (radix == (unsigned char)'b' || radix == (unsigned char)'B') {
             pos += 2u;
         }
     }
@@ -342,7 +345,8 @@ static size_t sc_lexer_scan_pp_number(SC_LexerState *lx, size_t start,
     for (;;) {
         unsigned char c = sc_lexer_peek_at(lx, pos);
 
-        if (sc_lexer_is_digit(c) || sc_lexer_is_hex_digit(c) ||
+        if (sc_lexer_is_digit(c) ||
+            (is_hex && sc_lexer_is_hex_digit(c)) ||
             c == (unsigned char)'.') {
             ++pos;
             continue;
@@ -675,102 +679,6 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
     size_t start = pos;
     unsigned char c = lx->data[pos];
 
-    /* Identifier or keyword. Splices inside an identifier join the
-     * pieces into ONE token whose length spans both pieces minus the
-     * spliced pair. */
-    if (sc_lexer_is_ident_start(c)) {
-        size_t end = pos;
-        size_t splice_bytes = 0u;
-        for (;;) {
-            size_t joined = sc_lexer_skip_splices(lx, end);
-            if (joined != end) {
-                splice_bytes += joined - end;
-                end = joined;
-            }
-            if (sc_lexer_at_end(lx, end)) {
-                break;
-            }
-            if (sc_lexer_is_ident_continue(lx->data[end])) {
-                ++end;
-            } else {
-                break;
-            }
-        }
-        uint16_t kind = SC_TOKEN_IDENTIFIER;
-        (void)sc_lexer_keyword_match(lx->data + start, end - start - splice_bytes, &kind);
-        sc_lexer_make_token(lx, out, kind, (uint64_t)start,
-                            end - splice_bytes, SC_TOKEN_FLAG_NONE);
-        lx->position = end;
-        lx->token_count++;
-        return SC_OK;
-    }
-
-    /* pp-number: digit start, or '.' followed by a digit. */
-    if (sc_lexer_is_digit(c) ||
-        (c == (unsigned char)'.' &&
-         sc_lexer_is_digit(sc_lexer_peek_at(lx, pos + 1u)))) {
-        bool is_error = false;
-        size_t end = sc_lexer_scan_pp_number(lx, pos, out, &is_error);
-        if (is_error) {
-            sc_lexer_error_token(lx, out,
-                                 "misplaced digit separator in number");
-            out->offset = (uint64_t)start;
-            out->length = (uint32_t)(end - start);
-            out->file_id = lx->file_id;
-        }
-        lx->position = end;
-        lx->token_count++;
-        return SC_OK;
-    }
-
-    /* Identifier or keyword. Splices inside an identifier join the
-     * pieces into ONE token whose length spans both pieces minus the
-     * spliced pair. */
-    if (sc_lexer_is_ident_start(c)) {
-        size_t end = pos;
-        size_t splice_bytes = 0u;
-        for (;;) {
-            size_t joined = sc_lexer_skip_splices(lx, end);
-            if (joined != end) {
-                splice_bytes += joined - end;
-                end = joined;
-            }
-            if (sc_lexer_at_end(lx, end)) {
-                break;
-            }
-            if (sc_lexer_is_ident_continue(lx->data[end])) {
-                ++end;
-            } else {
-                break;
-            }
-        }
-        uint16_t kind = SC_TOKEN_IDENTIFIER;
-        (void)sc_lexer_keyword_match(lx->data + start, end - start - splice_bytes, &kind);
-        sc_lexer_make_token(lx, out, kind, (uint64_t)start,
-                            end - splice_bytes, SC_TOKEN_FLAG_NONE);
-        lx->position = end;
-        lx->token_count++;
-        return SC_OK;
-    }
-
-    /* pp-number: digit start, or '.' followed by a digit. */
-    if (sc_lexer_is_digit(c) ||
-        (c == (unsigned char)'.' &&
-         sc_lexer_is_digit(sc_lexer_peek_at(lx, pos + 1u)))) {
-        bool is_error = false;
-        size_t end = sc_lexer_scan_pp_number(lx, pos, out, &is_error);
-        if (is_error) {
-            sc_lexer_error_token(lx, out,
-                                 "misplaced digit separator in number");
-            out->offset = (uint64_t)start;
-            out->length = (uint32_t)(end - start);
-            out->file_id = lx->file_id;
-        }
-        lx->position = end;
-        lx->token_count++;
-        return SC_OK;
-    }
-
     /* Char and string constants, including prefixed forms. These
      * checks run BEFORE the identifier branch: L"a" is one
      * preprocessing token by maximal munch, not identifier L
@@ -938,6 +846,55 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
             lx->token_count++;
             return SC_OK;
         }
+    }
+
+    /* Identifier or keyword. Splices inside an identifier join the
+     * pieces into ONE token whose length spans both pieces minus the
+     * spliced pair. Runs AFTER the literal-prefix branch above so
+     * L"a" is one preprocessing token, not identifier L. */
+    if (sc_lexer_is_ident_start(c)) {
+        size_t end = pos;
+        size_t splice_bytes = 0u;
+        for (;;) {
+            size_t joined = sc_lexer_skip_splices(lx, end);
+            if (joined != end) {
+                splice_bytes += joined - end;
+                end = joined;
+            }
+            if (sc_lexer_at_end(lx, end)) {
+                break;
+            }
+            if (sc_lexer_is_ident_continue(lx->data[end])) {
+                ++end;
+            } else {
+                break;
+            }
+        }
+        uint16_t kind = SC_TOKEN_IDENTIFIER;
+        (void)sc_lexer_keyword_match(lx->data + start, end - start - splice_bytes, &kind);
+        sc_lexer_make_token(lx, out, kind, (uint64_t)start,
+                            end - splice_bytes, SC_TOKEN_FLAG_NONE);
+        lx->position = end;
+        lx->token_count++;
+        return SC_OK;
+    }
+
+    /* pp-number: digit start, or '.' followed by a digit. */
+    if (sc_lexer_is_digit(c) ||
+        (c == (unsigned char)'.' &&
+         sc_lexer_is_digit(sc_lexer_peek_at(lx, pos + 1u)))) {
+        bool is_error = false;
+        size_t end = sc_lexer_scan_pp_number(lx, pos, out, &is_error);
+        if (is_error) {
+            sc_lexer_error_token(lx, out,
+                                 "misplaced digit separator in number");
+            out->offset = (uint64_t)start;
+            out->length = (uint32_t)(end - start);
+            out->file_id = lx->file_id;
+        }
+        lx->position = end;
+        lx->token_count++;
+        return SC_OK;
     }
 
     /* Punctuators, maximal munch. */

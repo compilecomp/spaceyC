@@ -99,7 +99,7 @@ static SC_Status sc_map_grow(SC_Map *map)
 
     /* 3. Allocate the replacement table in staging. */
     new_buckets = (uint32_t *)sc_arena_alloc_zero(
-        map->staging_bucket_arena, new_bytes, sizeof(uint32_t));
+        map->staging_bucket_arena, new_bytes, _Alignof(uint32_t));
     if (new_buckets == NULL) {
         return SC_OUT_OF_MEMORY; /* active table fully intact */
     }
@@ -187,10 +187,12 @@ SC_Status sc_map_init(
     }
 
     /* Both tables start in their own regions; staging is reset so a
-     * growth from a fresh map sees a clean staging arena. */
+     * growth from a fresh map sees a clean staging arena. Alignment
+     * arguments must be powers of two (arena contract), so the entry
+     * array uses _Alignof(SC_MapEntry), not sizeof. */
     sc_arena_reset(active_bucket_arena);
     buckets = (uint32_t *)sc_arena_alloc_zero(
-        active_bucket_arena, bucket_bytes, sizeof(uint32_t));
+        active_bucket_arena, bucket_bytes, _Alignof(uint32_t));
     if (buckets == NULL) {
         return SC_OUT_OF_MEMORY;
     }
@@ -198,7 +200,7 @@ SC_Status sc_map_init(
 
     sc_arena_reset(entry_arena);
     entries = (SC_MapEntry *)sc_arena_alloc_zero(
-        entry_arena, entry_bytes, sizeof(SC_MapEntry));
+        entry_arena, entry_bytes, _Alignof(SC_MapEntry));
     if (entries == NULL) {
         return SC_OUT_OF_MEMORY;
     }
@@ -327,7 +329,7 @@ SC_Status sc_map_insert(SC_Map *map, uint32_t key, uint32_t value)
             return SC_OUT_OF_MEMORY;
         }
         new_entries = (SC_MapEntry *)sc_arena_alloc_zero(
-            map->entry_arena, entry_bytes, sizeof(SC_MapEntry));
+            map->entry_arena, entry_bytes, _Alignof(SC_MapEntry));
         if (new_entries == NULL) {
             return SC_OUT_OF_MEMORY;
         }

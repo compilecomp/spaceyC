@@ -26,10 +26,12 @@ SRC_OBJ   := $(patsubst src/%.c,$(BUILD)/src/%.o,$(SRC_SRC))
 TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/scstd/string_test.c tests/scstd/buffer_test.c \
             tests/scstd/hash_test.c tests/scstd/file_test.c \
-            tests/scstd/diagnostic_test.c \
+            tests/scstd/diagnostic_test.c tests/scstd/registry.c \
             tests/lexer/lexer_test.c tests/lexer/token_test.c \
             tests/source/source_test.c tests/harness_main.c
 TEST_BIN := $(BUILD)/test_all
+TEST_LIB_SRC := src/test_harness.c
+TEST_LIB_OBJ := $(patsubst src/%.c,$(BUILD)/src/%.t.o,$(TEST_LIB_SRC))
 
 COVERAGE_DIR := coverage
 
@@ -50,19 +52,32 @@ $(BUILD)/src/%.o: src/%.c
 
 # --- tests -------------------------------------------------------------
 
+# The test binary defines its own main (tests/harness_main.c), so the
+# compiler entry point src/main.o must not be linked in.
+TEST_OBJ := $(filter-out $(BUILD)/src/main.o,$(SCSTD_OBJ) $(SRC_OBJ))
+
+# Sanitized test objects reuse the test flags; SANTEST injects the
+# sanitizer options into every test-object rule when set (make check).
+SANTEST ?=
+TEST_FLAGS := $(CSTD) -O1 -Wall -Wextra -Werror $(SANTEST) $(INCLUDE)
+
 $(BUILD)/%.t.o: tests/%.c
 	@mkdir -p $(dir $(BUILD)/$*)
-	$(CC) $(CSTD) -O1 -Wall -Wextra -Werror $(INCLUDE) -c $< -o $@
+	$(CC) $(TEST_FLAGS) -c $< -o $@
 
-$(TEST_BIN): $(SCSTD_OBJ) $(SRC_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
-	$(CC) $(CSTD) -O1 -Wall -Wextra -Werror $(INCLUDE) -o $@ $(SCSTD_OBJ) $(SRC_OBJ) $(filter %.t.o,$^)
+$(BUILD)/src/%.t.o: src/%.c
+	@mkdir -p $(BUILD)/src
+	$(CC) $(TEST_FLAGS) -c $< -o $@
+
+$(TEST_BIN): $(TEST_OBJ) $(TEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
+	$(CC) $(TEST_FLAGS) -o $@ $(TEST_OBJ) $(TEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
 
 test: $(TEST_BIN)
 	$(TEST_BIN)
 
 check:
 	$(MAKE) clean-build
-	$(MAKE) CFLAGS='$(CSTD) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer $(WARN) $(INCLUDE)' test
+	$(MAKE) CFLAGS='$(CSTD) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer $(WARN) $(INCLUDE)' SANTEST='-fsanitize=address,undefined -fno-omit-frame-pointer' test
 	$(MAKE) clean-build
 
 stack-report:
