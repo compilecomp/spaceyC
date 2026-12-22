@@ -10,7 +10,6 @@
 
 #include <errno.h>
 #include <stddef.h>
-#include <string.h>
 #include <unistd.h> /* write(2) */
 
 /*

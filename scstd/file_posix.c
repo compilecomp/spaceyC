@@ -1,3 +1,17 @@
+/*
+ * POSIX file layer (design section 4.9). No stdio anywhere: every
+ * operation is a direct POSIX call with partial-transfer and EINTR
+ * handling. File descriptors have explicit ownership through the
+ * valid flag; sc_file_close is idempotent. Paths arrive as
+ * SC_String slices and are converted through a bounded stack buffer
+ * because the kernel needs NUL-terminated names.
+ *
+ * Feature macros: O_CLOEXEC needs _GNU_SOURCE (or _POSIX_C_SOURCE
+ * 200809L with _XOPEN_SOURCE); pread/pwrite, mmap, and fsync need
+ * _POSIX_C_SOURCE >= 200112L. Define before any system include.
+ */
+#define _GNU_SOURCE
+
 #include "file.h"
 
 #include "memory.h"
@@ -26,6 +40,19 @@
 
 /* Bounded EEXIST retry count for temp file creation (documented). */
 #define SC_FILE_TEMP_ATTEMPTS 64u
+
+/*
+ * rename(2) is declared in <stdio.h>, which this module must not
+ * include (design section 4.9 audit rule). POSIX declares it as
+ * exactly this prototype; a local declaration keeps the audit clean
+ * without pulling in stdio.
+ */
+static int sc_posix_rename(const char *old_path, const char *new_path)
+{
+    extern int rename(const char *, const char *);
+
+    return rename(old_path, new_path);
+}
 
 /* Mode for deliberately created files; temp files stay private. */
 #define SC_FILE_CREATE_MODE 0644
@@ -416,11 +443,22 @@ SC_Status sc_file_size(const SC_File *file, uint64_t *size)
 SC_Status sc_file_map(SC_File *file, uint64_t offset, size_t length, bool writable,
                       const void **mapping)
 {
-    if (file == NULL || !file->valid || mapping == NULL || length == 0u) {
+    if (file == NULL || !file->valid || mapping == NULL) {
         return SC_INVALID_ARGUMENT;
     }
     if (!sc_file_offset_fits(offset)) {
         return SC_INVALID_ARGUMENT;
+    }
+
+    /*
+     * Length 0: mmap of a zero length is EINVAL on Linux, so the
+     * empty window is answered directly as a {NULL, 0} mapping with
+     * SC_OK and no mmap call at all (design 4.9: an empty mapping is
+     * valid, matching the zero-length mapping contract).
+     */
+    if (length == 0u) {
+        *mapping = NULL;
+        return SC_OK;
     }
 
     /*
@@ -490,7 +528,7 @@ SC_Status sc_file_rename(SC_String from, SC_String to)
         return status;
     }
 
-    if (rename(from_buf, to_buf) != 0) {
+    if (sc_posix_rename(from_buf, to_buf) != 0) {
         return SC_IO_ERROR;
     }
     return SC_OK;

@@ -28,15 +28,7 @@ static void keyword_range_outside_false(void)
     SC_TEST_ASSERT(!sc_token_is_keyword((uint16_t)SC_TOKEN_CHAR_CONST));
     SC_TEST_ASSERT(!sc_token_is_keyword((uint16_t)SC_TOKEN_STRING_CONST));
     SC_TEST_ASSERT(!sc_token_is_keyword((uint16_t)SC_TOKEN_IDENTIFIER));
-    SC_TEST_ASSERT(!sc_token_is_keyword((uint16_t)63)); /* gap 48..63 */
-    /*
-     * Note: the frozen enum declares more keywords than its comment
-     * range ("16..47") holds: KW_AUTO..KW_TYPEOF_UNQUAL enumerate to
-     * 18..75, which overlaps the punctuator block starting at
-     * PUNCT_FIRST=64. PUNCT_FIRST therefore also carries the numeric
-     * value of KW__THREAD_LOCAL, so is_keyword(PUNCT_FIRST) is true.
-     * Predicates follow actual enumerator values, not the comments.
-     */
+    SC_TEST_ASSERT(!sc_token_is_keyword((uint16_t)95)); /* gap 75..95 */
 }
 
 static void punctuator_range_all_true(void)
@@ -53,9 +45,10 @@ static void punctuator_range_outside_false(void)
     SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)SC_TOKEN_ERROR));
     SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)SC_TOKEN_IDENTIFIER));
     SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)SC_TOKEN_KEYWORD_FIRST));
-    SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)63));
-    /* KEYWORD_LAST(75) falls inside 64..112: enum overlap, see above. */
-    SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)128));
+    SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)95));
+    /* Just past the punctuator block (PUNCT_LAST=134). */
+    SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)SC_TOKEN_PUNCT_LAST + 1));
+    SC_TEST_ASSERT(!sc_token_is_punctuator((uint16_t)160));
 }
 
 /* Every keyword kind in the enum is inside the keyword range. */

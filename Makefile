@@ -8,7 +8,7 @@ OPT     ?= -O2
 WARN    := -Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow \
            -Wstrict-prototypes -Wmissing-prototypes -Wold-style-definition \
            -Wredundant-decls -Wcast-qual -Wwrite-strings
-INCLUDE := -Iscstd -Isrc
+INCLUDE := -I. -Iscstd -Isrc
 CFLAGS  ?= $(CSTD) $(OPT) $(WARN) $(INCLUDE)
 LDFLAGS ?=
 
@@ -82,7 +82,7 @@ audit: scripts/audit_allocations.sh
 smoke: $(BIN)
 	@echo 'int main(void) { return 0; }' > $(BUILD)/smoke.c
 	$(BIN) --version
-	$(BIN) -fsyntax-only $(BUILD)/smoke.c || test $$? -eq 2
+	$(BIN) -fsyntax-only $(BUILD)/smoke.c
 
 coverage:
 	$(MAKE) clean-build

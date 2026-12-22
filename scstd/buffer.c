@@ -1,4 +1,5 @@
 #include "buffer.h"
+#include "memory.h"
 
 #include <stdckdint.h>
 #include <stddef.h>
@@ -105,6 +106,10 @@ SC_Status sc_buffer_append(SC_Buffer *buffer, const void *data, size_t size)
             buffer->last = chunk;
             buffer->current = chunk;
             buffer->retained_capacity += chunk->capacity;
+            /* Fill the just-created first chunk on the next pass; do
+             * not fall through, which would allocate a second chunk
+             * and leave the first one permanently empty. */
+            continue;
         } else {
             size_t room = buffer->current->capacity - buffer->current->used;
             if (room > 0u) {

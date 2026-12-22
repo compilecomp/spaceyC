@@ -9,7 +9,7 @@
  * are branch-cheap.
  */
 typedef enum {
-    /* 0..63: end, whitespace-class, error */
+    /* 0..15: end, whitespace-class, error */
     SC_TOKEN_EOF = 0,
     SC_TOKEN_ERROR,
 
@@ -18,7 +18,7 @@ typedef enum {
     SC_TOKEN_CHAR_CONST,
     SC_TOKEN_STRING_CONST,
 
-    /* 16..47: identifiers and keywords */
+    /* 16..95: identifiers and keywords (58 keywords: 17..74) */
     SC_TOKEN_IDENTIFIER = 16,
     SC_TOKEN_KEYWORD_FIRST = 17,
     SC_TOKEN_KW_AUTO,
@@ -81,10 +81,10 @@ typedef enum {
     SC_TOKEN_KW_TYPEOF_UNQUAL,
     SC_TOKEN_KEYWORD_LAST = SC_TOKEN_KW_TYPEOF_UNQUAL,
 
-    /* 48..63: unused reserved range */
+    /* 48..95: unused reserved range */
 
-    /* 64..127: punctuators */
-    SC_TOKEN_PUNCT_FIRST = 64,
+    /* 96..159: punctuators */
+    SC_TOKEN_PUNCT_FIRST = 96,
     SC_TOKEN_LBRACKET,
     SC_TOKEN_RBRACKET,
     SC_TOKEN_LPAREN,
