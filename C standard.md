@@ -1,6 +1,6 @@
 # ACS: Extreme Memory and Execution Efficiency Standard
 
-**Controlling Amendment:** Sections 51–67 impose the mandatory whole-program storage-reuse model. Sections 68–77 impose the mandatory formal-verification regime and control verification requirements throughout this standard. Where wording conflicts, the later controlling amendment governs its subject. A project-specific exception must identify the exact correctness, concurrency, ABI, hardware, timing, proof-theoretic, or external-environment constraint that prevents compliance. Convenience, readability alone, development cost, or local ownership preference is not an acceptable exception.
+**Controlling Amendment:** Sections 51–67 impose the mandatory whole-program storage-reuse model. Sections 68–77 impose the mandatory formal-verification regime and control verification requirements throughout this standard. Section 78 imposes the controlling safety-critical engineering regime and takes precedence over optimization, performance, memory, schedule, and convenience requirements wherever they could weaken a safety obligation. Where wording conflicts, the later controlling amendment governs its subject. A project-specific exception must identify the exact correctness, concurrency, ABI, hardware, timing, proof-theoretic, safety, or external-environment constraint that prevents compliance. Convenience, readability alone, development cost, delivery pressure, or local ownership preference is not an acceptable exception.
 
 **Version:** 1.1 Draft  
 **Classification:** Mandatory Engineering Standard  
@@ -3529,6 +3529,299 @@ When an unbounded proof cannot be obtained, ACS SHALL establish the precise reas
 No test suite, benchmark, solver verdict, code review, or agreement between tools SHALL be presented as a substitute for a kernel-checked proof. No proof SHALL be accepted without a faithful model, audited assumptions, and traceability to the exact implementation.
 
 **The required standard is not “the program appears correct.” It is “every claimed property is proved over its stated domain, and every unproved part is named, bounded, and exposed.”**
+
+---
+
+# 78. Safety-Critical Engineering Requirements
+
+This section establishes the controlling ACS safety regime for any system, subsystem, component, software item, operation, or change whose failure, malfunction, misuse, compromise, or unintended behavior could contribute to death, serious injury, irreversible environmental harm, major infrastructure damage, or another consequence formally classified as unacceptable. It applies to the complete system and its lifecycle: requirements, architecture, hardware, C software, firmware, sensors, actuators, power, timing, communications, external services, operators, facilities, manufacturing, supply chain, deployment, maintenance, updates, recovery, and decommissioning.
+
+This section is mandatory whenever its applicability test is met. It supplements, and does not replace, applicable law, regulation, certification criteria, contracts, or domain-specific standards. The most stringent applicable obligation SHALL control. ACS conformance SHALL NOT be represented as regulatory certification, independent certification, or proof of overall system safety unless the corresponding authority has actually granted that status.
+
+**Controlling rule:** Safety requirements SHALL control over every optimization, cost, schedule, throughput, availability, convenience, and memory objective in ACS. Sections 15–67 SHALL be interpreted subject to this section whenever a resource optimization could affect a safety claim. Sections 68–77 SHALL be applied to safety obligations with the additional requirements below. No exception elsewhere in ACS may weaken this section.
+
+## 78.1 Applicability, Classification, and Criticality Allocation
+
+A documented safety applicability assessment SHALL be completed before architecture selection. It SHALL consider direct and indirect harms, foreseeable misuse, interactions with external systems, the maximum credible consequence, exposure, duration, reversibility, affected populations, and uncertainty. The assessment SHALL cover the complete system boundary, including items described as non-safety-related whose failure could defeat, corrupt, delay, or disable a safety function.
+
+Every safety-related function, requirement, component, interface, data source, tool, and operational procedure SHALL receive a safety classification. Classification SHALL be derived from the hazards the item can cause or control, not from its organizational ownership, software size, supplier label, or the developer's opinion. When an item supports multiple functions, it SHALL inherit the highest applicable criticality unless a verified partition prevents interference.
+
+The project SHALL establish a consequence classification and a safety-integrity allocation before detailed design. At minimum, the classification SHALL distinguish catastrophic, critical, serious, and lower-consequence hazards. For every class, the project SHALL define required independence, verification rigor, evidence, authority, and release criteria. A lower classification SHALL require a documented argument showing why higher-consequence outcomes are not credible within the approved system boundary.
+
+Quantitative risk targets SHALL be allocated from the system-level safety objectives and applicable external obligations. Targets SHALL identify the measure, operating mode, exposure basis, confidence level, time horizon, and assumptions. Where a probability cannot be credibly estimated, the project SHALL use conservative deterministic analysis and SHALL retain the uncertainty as an open safety obligation. A qualitative color, risk matrix cell, supplier SIL/DAL label, or unsupported numerical estimate SHALL NOT substitute for a complete risk argument.
+
+Risk calculations SHALL account for uncertainty, data quality, common-cause failure, dependent failures, latent faults, test intervals, environmental variation, human exposure, and model limitations. Probabilities SHALL NOT be multiplied as though events were independent unless the independence claim is demonstrated. Unknown likelihood SHALL NOT be recorded as zero or treated as evidence of acceptability.
+
+## 78.2 Independent Safety Authority and Stop-Work Power
+
+The project SHALL appoint a Safety Authority with demonstrable competence, sufficient resources, direct access to the governing decision body, and authority independent of schedule and delivery ownership. The Safety Authority SHALL have unrestricted access to requirements, source, models, test results, incidents, suppliers, configuration records, dissenting analyses, and operational data.
+
+The Safety Authority SHALL have explicit power to:
+
+- Reject a safety classification, hazard closure, safety argument, verification result, waiver, or release.
+- Stop development, testing, deployment, or operation when a credible uncontrolled hazard exists.
+- Require additional analysis, independent testing, redesign, containment, or withdrawal from service.
+- Escalate unresolved safety disagreements directly to the governing authority without approval from the delivery organization.
+- Preserve and publish dissenting technical opinions in the safety record.
+
+No manager, customer, developer, supplier, investor, operator, or schedule owner SHALL overrule a safety stop by informal direction. Only a documented decision by the formally designated governing authority, after an independent safety review, may change a stopped activity's status; such a decision SHALL NOT waive law, falsify evidence, or authorize operation with an uncontrolled catastrophic hazard.
+
+For the highest criticality class, the safety case SHALL be reviewed by an independent board whose members did not design, implement, sell, or receive delivery-based compensation for the item under review. No individual SHALL be the sole author, verifier, safety assessor, and release approver for the same safety function. Conflicts of interest SHALL be declared and recorded.
+
+Any worker SHALL be able to report a safety concern, near miss, assumption failure, or suspected hazard without retaliation. Reports SHALL be logged, triaged, investigated, and answered with a documented disposition. Silence, schedule pressure, or the absence of a formal defect ticket SHALL NOT be interpreted as acceptance.
+
+## 78.3 Hazard Discovery and System-Level Analysis
+
+Hazard analysis SHALL start before architecture selection and SHALL be updated at every major design, integration, test, deployment, and operational milestone. It SHALL be a living engineering activity, not a one-time document produced for approval.
+
+The analysis SHALL identify hazardous system states and causal scenarios across normal operation, abnormal operation, startup, shutdown, reset, maintenance, calibration, degraded modes, emergency response, update, rollback, recovery, foreseeable misuse, and end-of-life. It SHALL examine, at minimum:
+
+- Single-point failures, multiple failures, latent failures, cascading failures, common-cause failures, and dependent failures.
+- Incorrect, absent, delayed, duplicated, corrupted, stale, contradictory, spoofed, or out-of-range data and commands.
+- Loss, drift, saturation, or disagreement of sensors, clocks, power, communication, memory, storage, and actuators.
+- Race conditions, ordering errors, deadlock, starvation, overload, queue exhaustion, deadline misses, and resource exhaustion.
+- Partial initialization, interrupted writes, reset during state transition, brownout, watchdog activation, and recovery from corrupted state.
+- Hardware aging, manufacturing variation, component substitutions, environmental extremes, electromagnetic interference, and physical degradation.
+- Software defects, specification defects, compiler and toolchain faults, compromised dependencies, configuration errors, operator actions, maintenance actions, and external service failures.
+- Interactions among individually compliant subsystems that can create a system-level hazard.
+
+The project SHALL use multiple complementary analysis techniques appropriate to the system, such as functional hazard assessment, system-theoretic analysis, failure-mode and effects analysis, fault-tree analysis, event-tree analysis, dependent-failure analysis, interface analysis, and scenario-based analysis. No single method, spreadsheet, automated scan, or workshop SHALL be treated as exhaustive. At least one analysis SHALL be conducted by personnel independent of the design team for the highest criticality class.
+
+Each hazard SHALL have a unique identifier and a record containing the hazardous condition, initiating events, causal chain, affected operating modes, worst credible consequence, severity, likelihood basis or uncertainty, exposure, safety controls, verification obligations, accountable owner, status, and residual-risk decision. The register SHALL preserve rejected hypotheses and analysis disagreements where they materially affect the safety argument.
+
+The project SHALL search for hazards created by the safety controls themselves, including false trips, failure to trip, nuisance alarms, unsafe fallback, incorrect isolation, common power or clock dependencies, diagnostic overload, and hazards introduced by maintenance or test modes.
+
+A hazard SHALL NOT be closed because it has not occurred, is considered unlikely without evidence, is difficult to reproduce, belongs to a supplier, or is outside a software team's ownership. Closure requires objective evidence that the hazard has been eliminated or controlled to the pre-established acceptance criteria.
+
+## 78.4 Risk Reduction Hierarchy and Safety Architecture
+
+Risk reduction SHALL follow this order, with each higher-order measure evaluated and documented before relying on a lower-order measure:
+
+1. Eliminate the hazard or hazardous energy source.
+2. Reduce the hazard by inherently safer architecture, physical limits, passive behavior, or simplification.
+3. Prevent hazardous conditions through independent engineered safeguards and fault containment.
+4. Detect faults and force a hazard-appropriate safe response within the validated time budget.
+5. Use alarms, operator procedures, training, and personal protective measures only for risks that cannot reasonably be controlled by stronger measures.
+
+Warnings, operator vigilance, documentation, and training SHALL NOT be the sole control for a catastrophic hazard when an engineered control is reasonably available. A software interlock SHALL NOT be credited as the only barrier against catastrophic harm where an independent physical or hardware control is reasonably achievable.
+
+For every catastrophic hazard, the architecture SHALL demonstrate that no single credible failure, single erroneous command, single data corruption, single software execution path failure, or single operator omission can directly produce the catastrophic outcome. Where a single-point failure cannot be eliminated, the project SHALL provide an independently justified containment or mitigation path and obtain explicit approval from the independent safety authority before implementation is accepted. An unmitigated single-point catastrophic failure SHALL block release.
+
+Safety functions SHALL be separated from non-safety functions to the degree required by their criticality. The project SHALL demonstrate freedom from interference in memory, execution time, scheduling, interrupts, power, clocks, communications, storage, configuration, and update paths. A logical partition alone SHALL not prove physical or temporal independence.
+
+Where redundant channels are credited, the project SHALL demonstrate independence against common power, clocks, sensors, actuators, communication paths, memory, software defects, requirements errors, compilers, build systems, environmental conditions, maintenance actions, and systematic design faults. Diverse implementations SHALL be genuinely diverse in the failure mechanisms that matter; superficial differences in source code or programming language SHALL not establish independence.
+
+For catastrophic hazards, a safety function SHALL not rely exclusively on the same processor, memory, clock, power source, software image, communication path, or data source whose failure it is intended to control, unless an independent analysis demonstrates that the shared dependency cannot defeat the safety function. The evidence SHALL include dependent-failure analysis, not merely an architecture diagram.
+
+The project SHALL identify every single point of failure and every minimal cut set capable of producing a catastrophic or critical hazard. Each SHALL be eliminated, independently mitigated, or remain a release-blocking finding. Fault trees SHALL include the safety mechanisms and their failure modes, not only the primary function.
+
+## 78.5 Safety Requirements, Contracts, and Traceability
+
+Every hazard requiring control SHALL produce explicit, testable, and uniquely identified safety requirements. Requirements SHALL define the triggering conditions, required response, maximum response time, permitted states, prohibited states, input validity rules, fault behavior, resource bounds, and assumptions at each boundary.
+
+Safety requirements SHALL specify both required actions and forbidden outcomes. They SHALL include state invariants, temporal properties, ordering constraints, quantitative limits, fault-tolerance requirements, and recovery conditions where applicable. Words such as "fast," "robust," "reasonable," "normally," "as needed," and "gracefully" SHALL NOT appear as acceptance criteria unless accompanied by measurable definitions.
+
+The project SHALL maintain bidirectional, machine-checkable traceability from each hazard to its safety requirement, system architecture, subsystem allocation, source location or hardware element, interface, test, formal property, proof artifact, configuration item, operational procedure, and release claim. Every safety requirement SHALL have an owner, rationale, verification method, acceptance threshold, and evidence location.
+
+Requirements SHALL be reviewed for ambiguity, contradiction, missing cases, infeasible timing, hidden assumptions, unverifiable language, and unsafe interactions. Requirements SHALL be validated against system hazards before design freeze. A requirement SHALL not be marked verified merely because code or tests were written to match it; the requirement itself must be shown to be correct and complete with respect to the hazard.
+
+Assumptions SHALL be assigned identifiers, owners, expiration or review conditions, and closure evidence. Every assumption SHALL be converted into one of: a verified environmental constraint, an enforced interface contract, a monitored operational condition, or an explicitly open obligation. An assumption SHALL NOT disappear into a comment, proof precondition, supplier datasheet, test fixture, or operator procedure.
+
+Any requirement, assumption, allocation, or hazard reclassification change SHALL trigger impact analysis across all dependent artifacts and safety claims. A change SHALL not inherit prior approval merely because its source diff is small.
+
+## 78.6 Safe States, State Machines, and Transition Control
+
+Every safety-related subsystem SHALL define its operating modes, legal states, legal transitions, entry conditions, exit conditions, and prohibited transitions. State models SHALL cover startup, initialization, normal operation, degraded operation, fault response, shutdown, reset, update, maintenance, recovery, and unknown or contradictory status.
+
+For every hazardous scenario, the project SHALL specify the required safe response. A safe response MAY be a controlled shutdown, isolation, energy removal, restricted operation, continued fail-operational control, or another hazard-specific response. Immediate shutdown SHALL NOT be assumed safe without analysis. The selected response SHALL be justified against the physical process, stored energy, external dependencies, and timing constraints.
+
+Unknown, invalid, stale, contradictory, unauthenticated, or unavailable state information SHALL never be silently interpreted as permission to continue a hazardous action. Default initialization values SHALL not authorize safety-critical actuation. Loss of a required interlock, health signal, clock, monitor, or communication channel SHALL cause the explicitly specified response.
+
+State transitions SHALL be atomic with respect to safety invariants. Interrupted transitions SHALL leave the system in a defined, hazard-controlled state. Persistence, reset, brownout, recovery, and rollback logic SHALL be verified against torn writes, stale records, replayed commands, duplicate messages, and inconsistent subsystem state.
+
+Manual overrides, bypasses, test modes, maintenance modes, and degraded modes SHALL be treated as safety-critical functions. Each SHALL have controlled authorization, positive indication, time or condition limits, logged entry and exit, independent constraints, and a verified return-to-service procedure. No bypass SHALL silently disable another protection layer. A bypass affecting a catastrophic safety function SHALL require independent authorization and a compensating protection demonstrated before entry.
+
+## 78.7 Fault Tolerance, Diagnostics, and Recovery
+
+For each credited safety mechanism, the project SHALL analyze and verify its ability to detect, isolate, contain, report, and respond to the faults for which it is credited. The analysis SHALL include dangerous undetected failure, false detection, spurious activation, delayed detection, latent failure, overload, shared dependency, and failure of the diagnostic itself.
+
+Diagnostic coverage claims SHALL be supported by a defined fault model and representative fault-injection evidence. A percentage SHALL not be asserted without a denominator, fault assumptions, excluded modes, test method, and confidence statement. A diagnostic test SHALL not be counted as proof for faults it cannot observe.
+
+The project SHALL establish maximum fault-detection time, fault-reaction time, repair or proof-test interval, and maximum tolerable exposure to latent faults. These intervals SHALL be derived from the hazard analysis and validated against the system's actual operating conditions. Periodic self-tests SHALL not create unsafe transients or consume resources needed for the safety function.
+
+Recovery SHALL restore verified invariants before normal operation resumes. Automatic retry SHALL be bounded and shall not repeat an action that could accumulate energy, duplicate a transaction, or amplify a hazard. Rollback SHALL be used only when the rollback state is itself known safe. If recovery cannot be proven safe, the system SHALL remain in the specified restricted or safe condition and require authorized intervention.
+
+Redundancy, watchdogs, voting, monitors, and failover SHALL be tested under failures of the protection mechanism itself. The system SHALL demonstrate that faults are not merely transferred to a backup path that shares the same defect or dependency.
+
+## 78.8 Real-Time, Resource, and Numerical Safety
+
+Every safety function SHALL have a complete timing budget. Where a physical process has a fault-tolerant time interval or equivalent reaction deadline, the sum of detection latency, scheduling delay, computation, communication, actuation, and physical response SHALL remain below that deadline with an explicitly justified margin. The margin SHALL account for uncertainty, aging, temperature, load, clock drift, interference, and degraded operation.
+
+Worst-case execution time, interrupt latency, blocking time, jitter, end-to-end response time, and deadline behavior SHALL be established for the exact target hardware, compiler, build options, configuration, and credible workload. Average timing, desktop benchmarks, nominal operation, or unvalidated simulation SHALL not establish a safety timing claim.
+
+Every safety-critical execution path SHALL have bounded memory, stack, queue, thread, handle, and computational demand. Allocation, exhaustion, fragmentation, overflow, queue saturation, priority inversion, lock timeout, and diagnostic overload SHALL have explicit bounded responses. A safety function SHALL not depend on unbounded allocation, unbounded retries, unbounded waiting, or a best-effort scheduler.
+
+All arithmetic affecting control, limits, positions, timing, resource extents, sensor interpretation, actuator commands, or safety decisions SHALL have a proven valid domain and explicit handling for overflow, underflow, saturation, NaN, infinity, divide-by-zero, conversion, rounding, and invalid representation. Clamping SHALL not conceal an unsafe input or convert an invalid command into a plausible one.
+
+Numeric tolerances, sensor uncertainty, calibration drift, quantization, accumulated error, and worst-case error propagation SHALL be included in the safety budget. Boundary values SHALL be tested and proved. A nominal value SHALL never be substituted for a worst-case bound where safety depends on the bound.
+
+## 78.9 C Language, Software, Compiler, and Build Assurance
+
+Safety-critical C code SHALL conform to the exact ISO C version and target implementation documented by the project. Undefined behavior SHALL be absent from the safety case. Implementation-defined and unspecified behavior SHALL be enumerated and either prohibited or explicitly constrained and verified for the exact target. Compiler extensions SHALL be identified and covered by toolchain assurance.
+
+All safety-relevant pointer, length, lifetime, alignment, object representation, effective type, aliasing, integer conversion, arithmetic, concurrency, and error-path obligations SHALL be formally specified and verified to the maximum assurance level required by the safety classification. Passing tests or sanitizers SHALL not close an unresolved language-semantics obligation.
+
+Safety-critical functions SHALL not depend on unchecked dynamic allocation during operation. Any permitted dynamic allocation SHALL have bounded size, bounded execution time, validated arithmetic, deterministic exhaustion behavior, and evidence that fragmentation or allocator corruption cannot defeat the safety function. Static allocation SHALL also be bounded and proven sufficient for every permitted operating mode, including degraded and fault conditions.
+
+The project SHALL prohibit hidden failure behavior such as ignored return values, silent truncation, unchecked conversions, unbounded string operations, unspecified initialization, unvalidated external data, swallowed errors, and fallback values that authorize actuation. Assertions, logging, diagnostics, and debug-only checks SHALL not be the sole enforcement of a safety requirement. Safety controls SHALL remain active in the production build.
+
+Compiler, linker, assembler, code generator, proof tools, static analyzers, test harnesses, and build infrastructure SHALL be treated as safety-relevant when their output or verdict contributes to a safety claim. Versions, binaries, options, plugins, scripts, environments, and dependencies SHALL be pinned and hashed. Tool qualification or independent output verification SHALL be required according to the criticality of the claim. A tool report SHALL not be trusted solely because the tool is widely used.
+
+The exact production compiler output and linked executable SHALL be bound to the verified source, options, libraries, generated code, hardware, and configuration. Changes to optimization flags, link-time optimization, code generation, runtime libraries, linker scripts, or target features SHALL invalidate affected evidence until re-established. Hand-written assembly and architecture-specific code SHALL receive independent review and target-specific verification.
+
+## 78.10 Hardware, Physical, Environmental, and Manufacturing Assurance
+
+The safety case SHALL cover physical behavior, not merely the software representation of that behavior. Safety-related hardware, sensors, actuators, power sources, wiring, connectors, enclosures, mechanical restraints, and protective devices SHALL have documented requirements, tolerances, failure modes, and acceptance criteria.
+
+The approved operating envelope SHALL be derived from the intended environment and credible excursions over the full service life. It SHALL address applicable temperature, humidity, pressure, vibration, shock, electromagnetic compatibility, electrical transients, power interruption, contamination, corrosion, wear, radiation, altitude, aging, and storage conditions. Conditions deemed inapplicable SHALL have a recorded technical basis. Testing SHALL include margins beyond nominal limits where required to demonstrate robustness.
+
+Component ratings SHALL include derating and tolerance analysis. The project SHALL account for component aging, lot variation, supplier process changes, obsolescence, counterfeit or substituted parts, calibration drift, and maintenance variability. A component's data sheet or supplier safety label SHALL not by itself establish suitability for the assembled safety function.
+
+Every safety-critical manufactured unit SHALL be traceable to its approved design, bill of materials, component lots, production process, calibration records, acceptance tests, deviations, and rework history. Unapproved substitutions or undocumented process changes SHALL place affected units on hold until requalification is complete.
+
+Production acceptance tests SHALL verify safety-critical characteristics and detect manufacturing defects capable of defeating credited safeguards. Test equipment and calibration SHALL be controlled. Field-replaceable units SHALL have compatibility and configuration checks that prevent an unqualified component from being installed into a safety-critical path.
+
+Where physical testing cannot cover the entire service envelope, the project SHALL combine validated models, representative tests, conservative margins, and monitored operating limits. Model-to-test correlation SHALL be documented. A simulation SHALL not be treated as physical evidence unless its validity for the claimed behavior is established.
+
+## 78.11 Interface, Integration, and External Dependency Assurance
+
+Every interface SHALL specify data meaning, units, encoding, ranges, timing, freshness, ordering, integrity, authentication, ownership, failure semantics, and behavior on partial or missing communication. Units and reference frames SHALL be explicit. Interface compatibility SHALL be verified at integration, not inferred from matching type declarations.
+
+The project SHALL analyze end-to-end hazards across subsystem boundaries, including protocol state, clock synchronization, version mismatch, buffer ownership, queueing, backpressure, duplicate delivery, retries, stale data, partial results, and failover. A subsystem SHALL not assume that an upstream or downstream component is safe merely because it conforms to its own local contract.
+
+External services, libraries, operating systems, networks, operators, suppliers, and facilities SHALL be treated as fallible dependencies. Each dependency SHALL have an explicit safety contract, failure model, timeout, monitoring condition, and fallback behavior. A dependency with unknown behavior SHALL not be credited as a safety control.
+
+Integration SHALL include tests and analyses for incompatible but individually valid subsystem states, conflicting commands, timing mismatch, shared-resource contention, partial deployment, and mixed-version operation. The complete integrated system SHALL be requalified after changes that affect safety behavior.
+
+## 78.12 Verification, Validation, and Independent Challenge
+
+A safety verification and validation plan SHALL be approved before qualification begins. It SHALL map each safety requirement and hazard control to specific analyses, inspections, formal obligations, tests, acceptance criteria, target configurations, independence requirements, and retained evidence.
+
+Verification SHALL establish that the implementation satisfies its specified requirements. Validation SHALL establish that the requirements and resulting system are adequate for the intended use and foreseeable operating conditions. Neither activity SHALL be substituted for the other.
+
+The evidence set SHALL include, where applicable, requirements review, design analysis, code review, static analysis, formal proof, unit tests, integration tests, hardware-in-the-loop tests, system tests, environmental tests, stress tests, endurance tests, fault injection, robustness tests, misuse analysis, and operational rehearsal. The selected set SHALL be justified from the hazards. Source-line or branch coverage alone SHALL never establish safety coverage.
+
+For safety-critical decision logic, structural coverage SHALL include modified condition/decision coverage or a demonstrably stronger method where applicable and technically meaningful. Any uncovered code, dead code, deactivated code, defensive branch, exception path, or untested configuration SHALL be explained and dispositioned. Coverage metrics SHALL be generated from the exact release build and independently checked.
+
+Tests SHALL challenge the boundaries of the design, not only demonstrate nominal operation. They SHALL include valid extremes, invalid extremes, transitions, stale and contradictory inputs, concurrent events, overload, timing interference, resets, interrupted updates, fault combinations, recovery, and failure of safety mechanisms. Test oracles SHALL be independently justified; a test that compares two implementations with the same defect SHALL not be treated as conclusive.
+
+Fault injection SHALL exercise every credited safety mechanism and each failure mode in its approved fault model to the extent physically testable. Untestable failure modes SHALL have another justified verification method and SHALL remain visible in the safety case. Destructive or hazardous tests SHALL use a controlled facility, isolation, containment, and an approved test safety plan.
+
+For the highest criticality class, the verification team SHALL be organizationally independent of the implementation team and SHALL be able to reproduce the results from controlled artifacts. Independent reviewers SHALL actively seek counterexamples, challenge assumptions, inspect negative evidence, and attempt to falsify the safety argument. A checklist signature without substantive review SHALL not satisfy independence.
+
+## 78.13 Formal Methods, Model Fidelity, and Proof Limits
+
+Safety invariants, forbidden states, temporal properties, ordering rules, resource bounds, and fault-response guarantees SHALL be formalized whenever a sound method is available. The preferred claim is that no permitted execution within the justified system model can violate the stated safety property.
+
+Every proof SHALL be tied to the exact source, generated code, compiler, target, configuration, dependencies, and assumptions to which it applies. The source-to-model, model-to-machine, and environment-boundary relationships SHALL be justified. A proof about a simplified model SHALL not be promoted to a claim about the physical system without a validated refinement argument.
+
+All assumptions SHALL be explicit, individually owned, and discharged, enforced, monitored, or treated as unresolved. Proofs SHALL cover all permitted inputs, states, control-flow paths, task interleavings, interrupt interactions, resets, asynchronous completions, and timing bounds included in the claim. Bounded exploration SHALL be labeled bounded. Solver agreement SHALL not replace independent certificate checking where such checking is required.
+
+Formal proof SHALL not be credited for properties omitted from the model, including unmodeled hardware behavior, physical degradation, sensor error, actuator dynamics, operator response, electromagnetic effects, manufacturing defects, or external service behavior. Such properties SHALL be supported by appropriate independent evidence and incorporated into the system-level argument.
+
+A failed, incomplete, conditional, stale, or invalid proof SHALL remain an open obligation. A proof timeout SHALL not be converted into a pass. A proof of code correctness SHALL not by itself prove that the requirements are safe, complete, or appropriate.
+
+## 78.14 Cybersecurity as a Safety Discipline
+
+Cybersecurity threats SHALL be included in the hazard analysis whenever compromise could create, conceal, delay, or worsen a hazardous condition. Threat modeling SHALL cover malicious commands, unauthorized configuration, privilege escalation, data corruption, denial of service, replay, spoofing, supply-chain compromise, update compromise, credential loss, and abuse of maintenance interfaces.
+
+Security controls SHALL preserve safety function availability and deterministic fault response. A security mechanism that can block an emergency response, exhaust a critical resource, or disable a protective function SHALL itself be treated as safety-relevant. Emergency access SHALL be authenticated, controlled, logged, time-limited, and prevented from bypassing independent safety constraints.
+
+Updates and configuration changes SHALL authenticate origin and integrity, enforce compatibility and authorization, prevent unauthorized downgrade, and recover safely from interruption. Security patches SHALL undergo safety impact analysis and re-verification before deployment. Known exploitable vulnerabilities affecting a safety function SHALL block release or continued operation unless an independently approved containment demonstrably prevents the hazardous path.
+
+## 78.15 Human Factors, Competence, and Operational Control
+
+The safety analysis SHALL include operators, maintainers, installers, inspectors, emergency responders, and people exposed to the system. Procedures and interfaces SHALL be validated under realistic workload, stress, degraded visibility, noise, time pressure, fatigue, staffing, and environmental conditions as applicable.
+
+A safety function SHALL not rely on an operator detecting an ambiguous display, interpreting an undocumented code, remembering an exceptional sequence, or acting within an unvalidated response time. Alarms SHALL identify the actual state, urgency, required action, and uncertainty. Alarm overload, conflicting indications, nuisance alarms, mode confusion, automation surprise, and loss of situational awareness SHALL be analyzed and tested.
+
+Training and authorization SHALL be role-specific, current, and recorded. Safety-critical tasks SHALL require demonstrated competence. Staffing levels, shift handover, fatigue controls, maintenance windows, and supervision SHALL be treated as safety assumptions and verified in operation.
+
+Operating procedures SHALL define normal limits, stop conditions, degraded operation, emergency response, safe isolation, maintenance, and return-to-service checks. The operator SHALL receive positive confirmation when a commanded safety state has actually been achieved; command issuance alone SHALL not be represented as successful actuation.
+
+No human action SHALL be credited as the sole mitigation for a catastrophic hazard when a feasible independent engineered safeguard exists. Where human action is credited, the task, cue, available time, workload, training, probability basis, and failure consequences SHALL be explicitly justified and independently reviewed.
+
+## 78.16 Configuration, Supply Chain, and Change Control
+
+Every safety-relevant artifact SHALL be configuration-controlled and cryptographically identified, including requirements, source, generated code, models, proofs, test scripts, tools, build systems, dependencies, firmware, hardware revisions, component lots, calibration, parameters, deployment packages, and operating procedures.
+
+The deployed system SHALL be shown to match the exact approved configuration. A hash alone SHALL not prove that the artifact is safe; it SHALL establish identity so that the applicable safety evidence can be tied to it. Untracked binaries, undocumented manual changes, mutable production dependencies, and unknown build inputs SHALL be prohibited.
+
+Suppliers SHALL provide sufficient design, failure, change, test, and traceability information to substantiate every safety claim that depends on their product. Supplier audits and incoming verification SHALL be scaled to criticality. A supplier declaration SHALL not replace system-level assessment.
+
+Every change SHALL have a safety impact assessment before approval. Changes to source, requirements, compiler, build flags, tool versions, dependencies, hardware, wiring, calibration, environment, procedures, staffing assumptions, or operational limits SHALL be presumed safety-relevant until shown otherwise. The assessment SHALL identify affected hazards, proof obligations, tests, assumptions, safety margins, and approvals.
+
+No change SHALL enter a safety-critical deployment pipeline without required re-verification. Emergency patches SHALL use a controlled accelerated process with independent approval, explicit temporary risk controls, and a deadline for full qualification. Emergency status SHALL not become a permanent waiver.
+
+## 78.17 Safety Case and Evidence Dossier
+
+Before qualification or release, the project SHALL maintain a structured safety case consisting of explicit claims, subclaims, arguments, assumptions, and objective evidence. The top-level claim SHALL be scoped precisely to the system, configuration, environment, operating modes, service life, and hazards covered. The safety case SHALL identify what it does not establish.
+
+The dossier SHALL include, at minimum:
+
+- System boundary, intended use, foreseeable misuse, operating modes, lifecycle, and safety classification.
+- Hazard register, causal analyses, risk criteria, quantitative targets where required, uncertainty, and residual-risk records.
+- Safety requirements, architecture allocations, interface contracts, and bidirectional traceability.
+- Design rationale, hierarchy-of-controls analysis, fault containment, independence, common-cause, and dependent-failure evidence.
+- Safe-state definitions, state models, response-time budgets, resource bounds, and environmental operating envelope.
+- Hardware, software, manufacturing, supplier, cybersecurity, human-factors, and operational assurance evidence.
+- Formal specifications, proof results, proof limitations, model validation, toolchain assurance, and artifact hashes.
+- Test procedures, raw results, coverage reports, fault-injection results, anomalies, retests, and independent review records.
+- Known defects, waivers, deviations, unresolved assumptions, safety margins, residual risks, dissenting opinions, and operating restrictions.
+- Exact approved configuration, release identity, authority approvals, monitoring plan, and withdrawal or stop-use criteria.
+
+Each top-level claim SHALL be supported by a traceable argument and evidence. Compliance with a checklist, completion of a process, possession of a certificate, or agreement among team members SHALL not alone establish the claim. Evidence SHALL be current, reproducible, independently reviewable, and tied to the configuration actually deployed.
+
+Contradictory evidence, unexplained anomalies, missing data, and failed tests SHALL be included in the dossier. Selective reporting of successful evidence while omitting negative results SHALL constitute a safety-assurance defect.
+
+## 78.18 Qualification and Non-Waivable Release Gates
+
+No safety-critical system SHALL be released, activated, or returned to unrestricted service until all of the following conditions are satisfied:
+
+1. The system boundary, hazards, operating modes, criticality classifications, and risk acceptance criteria are approved.
+2. Every safety requirement is allocated, bidirectionally traceable, verified, and validated as appropriate.
+3. Every catastrophic and critical hazard is eliminated or controlled to its approved acceptance criteria with objective evidence.
+4. No unmitigated single-point failure can produce a catastrophic hazard.
+5. Credited independence, redundancy, diagnostics, safe states, and fault-containment claims are substantiated, including common-cause and dependent-failure analysis.
+6. Timing, numerical, memory, stack, concurrency, power, environmental, and service-life margins are demonstrated for the approved envelope.
+7. The exact production build, hardware, configuration, dependencies, tools, and deployment artifact match the approved evidence baseline.
+8. Required formal proofs, tests, inspections, physical qualification, fault injection, and independent reviews are complete; all limitations are explicit.
+9. No unresolved safety-critical defect, invalid proof, failed acceptance test, unvalidated assumption, or unapproved deviation remains.
+10. The safety case is complete and independently reviewed, and the Safety Authority has issued written acceptance.
+
+A catastrophic hazard with unknown or uncontrolled risk SHALL block release. An unproved safety property SHALL not be represented as proven. A residual risk may be accepted only after all feasible controls have been evaluated and implemented, the remaining risk is within pre-established criteria, uncertainty is disclosed, and the designated independent authority has approved the exact exposure and operating conditions. No waiver may authorize a violation of law, conceal an unresolved catastrophic hazard, or replace missing evidence with managerial approval.
+
+A conditional release SHALL be treated as a separate operating configuration with explicit restrictions, monitoring, expiry, personnel authorization, and stop conditions. Restrictions SHALL be technically enforced where possible and independently verified. An expired or violated restriction SHALL automatically invalidate the release authorization.
+
+## 78.19 In-Service Monitoring, Incident Response, and Withdrawal
+
+Safety assurance SHALL continue for the entire operational life. The project SHALL monitor safety indicators, fault precursors, near misses, out-of-envelope operation, unexpected state transitions, repeated resets, diagnostic coverage, component degradation, field modifications, and changes in external dependencies.
+
+The project SHALL define quantitative and qualitative stop-use thresholds before operation. Exceeding a threshold, discovering a new credible catastrophic scenario, invalidating a safety assumption, or losing a credited safeguard SHALL trigger a controlled safe response and a formal re-evaluation. The authority to quarantine, suspend, disable, recall, or withdraw affected units SHALL be assigned before release.
+
+Every incident, near miss, unexplained anomaly, safety-related customer report, and unexpected protective-system activation SHALL be recorded and investigated. The investigation SHALL preserve raw data and configuration evidence, identify root and contributing causes, assess fleet-wide exposure, and update the hazard analysis. A lack of injury SHALL not reduce the obligation to investigate a credible hazardous event.
+
+Corrective action SHALL be verified for the original failure and for regressions in other safety functions. Lessons learned SHALL be propagated to related products, versions, suppliers, and projects. Return to service SHALL require documented evidence that the hazard is controlled and renewed approval by the Safety Authority.
+
+## 78.20 Safety Assurance Metrics and Independent Reassessment
+
+The project SHALL maintain leading indicators in addition to incident counts. These SHALL include overdue hazard actions, unresolved assumptions, safety requirement defects, failed proof obligations, open safety anomalies, test escapes, repeated resets, bypass duration, diagnostic unavailability, configuration deviations, overdue maintenance, supplier changes, and safety-margin consumption.
+
+Metrics SHALL not be optimized by reclassifying defects, suppressing reports, changing denominators, excluding difficult operating periods, or redefining acceptance criteria after results are known. Metric definitions and changes SHALL be controlled and auditable.
+
+An independent safety reassessment SHALL occur at architecture freeze, qualification readiness, release, after any material safety change, after a significant incident, and at intervals defined by the hazard and service-life analysis. The reassessment SHALL examine whether the original assumptions remain true in actual operation and whether the controls remain effective as the system ages or its environment changes.
+
+**Governing safety principle:** A safety-critical system is not acceptable because its design is plausible, its tests pass, its proofs compile, its supplier is reputable, or its schedule is complete. It is acceptable only when every material hazard is identified, every credited control is substantiated, every assumption is controlled, the complete deployed configuration is traceable to current evidence, and an independent authority has accepted the bounded residual risk. Where that argument cannot be made, the system SHALL NOT be released or SHALL be withdrawn from the affected operation.
 
 ---
 
