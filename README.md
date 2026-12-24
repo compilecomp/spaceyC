@@ -36,6 +36,3 @@ make smoke          # end to end preprocessor checks
 | `scripts/` | Allocation audit |
 | `design.md`, `C standard.md`, `doc standards.md`, `plan.md`, `storage map.md` | Design specification, engineering standard, documentation standard, implementation plan, storage inventory |
 
-## Development method
-
-Each wave follows `plan.md`: contracts are frozen first, five agents implement in parallel against the frozen headers, the local gates run, a five agent review board reads the standards and the code and classifies every finding per the defect taxonomy, every finding is fixed, documentation is updated, and the wave is pushed with remote CI green.
