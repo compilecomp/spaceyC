@@ -19,5 +19,9 @@ extern const SC_Test *const sc_preprocessor_tests;
 extern size_t sc_preprocessor_tests_count;
 extern const SC_Test *const sc_types_tests;
 extern size_t sc_types_tests_count;
+extern const SC_Test *const sc_parser_tests;
+extern size_t sc_parser_tests_count;
+extern const SC_Test *const sc_ctest_tests;
+extern size_t sc_ctest_tests_count;
 
 #endif

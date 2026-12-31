@@ -1,9 +1,9 @@
 # spaceyC Storage Map
 
 **Document ID:** SMAP-001
-**Version:** 2.0
+**Version:** 2.1
 **Status:** Active
-**Applicability:** Wave 3 memory checkpoint repository state
+**Applicability:** Wave 4 checkpoint 1 repository state
 **Governing standards:** ACS (`C standard.md`) sections 16, 21, 34, 51 to 67, and 71.2, `design.md` sections 3 and 4, `doc standards.md`
 
 ## 1. Purpose
@@ -36,7 +36,9 @@ The driver modules are static singletons (one live instance per process; the cod
 | Macro expander state | `src/macro.c` | About 250 B | Includes the 64 entry blue paint array |
 | Preprocessor state | `src/preprocessor.c` | About 600 B | The fixed `relex_buf[4096]` and `desplice_buf[4096]` windows were eliminated (wave 3 memory checkpoint): relex consumes the paste slice directly and deslicing allocates exact size from the per line scratch |
 | Compiler options | `src/compiler.c` | About 3 KiB | Sixty four borrowed `-I` slices and one hundred twenty eight borrowed `-D` and `-U` slices; argv bytes, no copies |
-| Test registry | `tests/scstd/registry.c` | About 22 KiB | Fixed capacity tables: 256, 256, 128, 512, and 256 `SC_Test` entries |
+| Test registry | `tests/scstd/registry.c` | About 24 KiB | Fixed capacity tables: 256, 256, 128, 512, 256, and 256 `SC_Test` entries (the wave 4 parser suite added the sixth table) |
+| Declarator state | `src/declarator.c` | About 100 B | Pointers into its one arena; the op array is arena grown, never a fixed table |
+| Parser state | `src/parser.c` | About 150 B | Borrowed singletons plus pointers into its scratch arena; the frame stack is arena grown per design 3.6 |
 
 Remaining fixed path windows after the checkpoint. The scstd file layer keeps one 4096 byte conversion window per call in `sc_file_open`, `sc_file_open_temp`, and `sc_file_unlink`, because the kernel needs NUL terminated names; `sc_file_rename` keeps two such target property windows simultaneously (kernel path limit; ACS 21.2 and design section 4 fixed algorithmic windows), but it is no longer on the production path: the `-E` publication rename goes through `sc_file_rename_cstr`, which takes no conversion windows, and the `-E` driver's 4096 byte temporary path window now lives only in the finalization helper frame, so the token drain path holds no path sized windows.
 
@@ -60,6 +62,8 @@ Every arena below is initialized with zero hints and grows through checked doubl
 | `meta_arena` | Macro expander | One expansion chain | Block origin ledger for the expander spelling arena; reset together with `scratch` |
 | `arena` | Preprocessor | TU | Include path copies, CLI define queues, include records, conditional stack, `#line` records, pragma once paths |
 | `scratch` | Preprocessor | One directive line | `#if` and `#line` token buffers, CLI define token arrays; rewound after every directive line |
+| `arena` | Declarator stack | TU | Op array grown by doubling (initial 64), per apply depths and level buckets rewound to the mark at every apply |
+| `scratch` | Parser | TU (rewound per declaration) | Frame stack, paren group arrays, parameter type id arrays, composed diagnostic strings; the TU frame mark rewinds after every completed declaration, so peak use tracks the deepest single declarator, not the unit |
 
 ## 6. Mappings
 

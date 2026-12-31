@@ -66,6 +66,22 @@ extern const size_t sc_symbol_test_table_count;
 extern const SC_Test sc_semantic_test_table[];
 extern const size_t sc_semantic_test_table_count;
 
+extern const SC_Test sc_declarator_test_table[];
+extern const size_t sc_declarator_test_table_count;
+extern const SC_Test sc_parser_test_table[];
+extern const size_t sc_parser_test_table_count;
+
+extern const SC_Test sc_process_test_table[];
+extern const size_t sc_process_test_table_count;
+extern const SC_Test sc_manifest_test_table[];
+extern const size_t sc_manifest_test_table_count;
+extern const SC_Test sc_adapter_test_table[];
+extern const size_t sc_adapter_test_table_count;
+extern const SC_Test sc_differential_test_table[];
+extern const size_t sc_differential_test_table_count;
+extern const SC_Test sc_reduction_test_table[];
+extern const size_t sc_reduction_test_table_count;
+
 /* --- aggregate storage (the only definitions) ----------------------- */
 
 #define SC_STD_CAPACITY 256u
@@ -73,12 +89,16 @@ extern const size_t sc_semantic_test_table_count;
 #define SC_SOURCE_CAPACITY 128u
 #define SC_PREPROCESSOR_CAPACITY 512u
 #define SC_TYPES_CAPACITY 256u
+#define SC_PARSER_CAPACITY 256u
+#define SC_CTEST_CAPACITY 256u
 
 static SC_Test sc_std_storage[SC_STD_CAPACITY];
 static SC_Test sc_lexer_storage[SC_LEXER_CAPACITY];
 static SC_Test sc_source_storage[SC_SOURCE_CAPACITY];
 static SC_Test sc_preprocessor_storage[SC_PREPROCESSOR_CAPACITY];
 static SC_Test sc_types_storage[SC_TYPES_CAPACITY];
+static SC_Test sc_parser_storage[SC_PARSER_CAPACITY];
+static SC_Test sc_ctest_storage[SC_CTEST_CAPACITY];
 
 /* const view for harness_main.c / test_registry.h */
 const SC_Test *const sc_std_tests = sc_std_storage;
@@ -86,12 +106,16 @@ const SC_Test *const sc_lexer_tests = sc_lexer_storage;
 const SC_Test *const sc_source_tests = sc_source_storage;
 const SC_Test *const sc_preprocessor_tests = sc_preprocessor_storage;
 const SC_Test *const sc_types_tests = sc_types_storage;
+const SC_Test *const sc_parser_tests = sc_parser_storage;
+const SC_Test *const sc_ctest_tests = sc_ctest_storage;
 
 size_t sc_std_tests_count;
 size_t sc_lexer_tests_count;
 size_t sc_source_tests_count;
 size_t sc_preprocessor_tests_count;
 size_t sc_types_tests_count;
+size_t sc_parser_tests_count;
+size_t sc_ctest_tests_count;
 
 /* --- fill (runs once before main via constructor) ------------------- */
 
@@ -217,4 +241,33 @@ __attribute__((constructor)) static void sc_registry_fill(void)
     sc_registry_append(sc_types_storage, SC_TYPES_CAPACITY,
                        &sc_types_tests_count, "semantic",
                        sc_semantic_test_table, sc_semantic_test_table_count);
+
+    sc_registry_append(sc_parser_storage, SC_PARSER_CAPACITY,
+                       &sc_parser_tests_count, "declarator",
+                       sc_declarator_test_table,
+                       sc_declarator_test_table_count);
+    sc_registry_append(sc_parser_storage, SC_PARSER_CAPACITY,
+                       &sc_parser_tests_count, "parser",
+                       sc_parser_test_table, sc_parser_test_table_count);
+
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "process",
+                       sc_process_test_table,
+                       sc_process_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "manifest",
+                       sc_manifest_test_table,
+                       sc_manifest_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "adapter",
+                       sc_adapter_test_table,
+                       sc_adapter_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "differential",
+                       sc_differential_test_table,
+                       sc_differential_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "reduction",
+                       sc_reduction_test_table,
+                       sc_reduction_test_table_count);
 }

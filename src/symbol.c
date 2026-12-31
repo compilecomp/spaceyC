@@ -1042,3 +1042,25 @@ size_t sc_symbol_scope_count(const SC_SymbolTable *table)
     (void)table; /* single instance: the handle is not the state */
     return sc_symbol_live ? st->scope_count : 0u;
 }
+
+SC_Status sc_symbol_merge(SC_SymbolTable *table, uint32_t index,
+                          uint32_t type_id, uint16_t flags)
+{
+    SC_SymbolState *st = &sc_symbol_instance;
+
+    (void)table; /* single instance: the handle is not the state */
+    if (!sc_symbol_live) {
+        return SC_INVALID_ARGUMENT;
+    }
+    if (index == SC_SYMBOL_INDEX_NONE ||
+        (size_t)index >= st->symbol_count) {
+        return SC_INVALID_ARGUMENT;
+    }
+    /* In place merge of the record fields the parser owns: the type
+     * id (a compatible redeclaration adopts the more complete type)
+     * and the flag bits (the tentative bit accumulates). Name,
+     * namespace, scope, and stack offset never change here. */
+    st->symbols[index].type_id = type_id;
+    st->symbols[index].flags = flags;
+    return SC_OK;
+}

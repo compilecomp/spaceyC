@@ -195,6 +195,16 @@ uint32_t sc_symbol_lookup(const SC_SymbolTable *table,
 const SC_Symbol *sc_symbol_get(const SC_SymbolTable *table,
                                uint32_t index);
 
+/*
+ * Updates the type id and flag bits of one live symbol record in
+ * place. index must be a live record index. This is the parser's
+ * redeclaration merge path (a compatible redeclaration adopts the
+ * more complete type and accumulates the tentative bit); no other
+ * field changes. Contract extension recorded for milestone M4.
+ */
+SC_Status sc_symbol_merge(SC_SymbolTable *table, uint32_t index,
+                          uint32_t type_id, uint16_t flags);
+
 /* Number of live records (watermark of the symbol array). */
 size_t sc_symbol_count(const SC_SymbolTable *table);
 

@@ -51,6 +51,9 @@
 #include "scstd/file.h"
 #include "scstd/string.h"
 #include "preprocessor.h"
+#include "parser.h"
+#include "type.h"
+#include "symbol.h"
 #include "source.h"
 #include "token.h"
 
@@ -1002,7 +1005,10 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
     SC_Preprocessor *pp;
     SC_Bytes contents;
     uint32_t file_id;
-    SC_Token token;
+    uint32_t decl_count = 0u;
+    uint32_t rejected_count = 0u;
+    uint32_t symbol_count = 0u;
+    uint32_t type_count = 0u;
     SC_Status status = SC_OK;
     SC_ExitCode result = SC_EXIT_OK;
     SC_ExitCode setup;
@@ -1014,17 +1020,43 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
         return setup;
     }
 
-    /* Token loop: pulls to EOF; every diagnostic already streamed
-     * through the global diagnostic sink. Engine-diagnosed error
-     * tokens arrive with SC_OK (the frozen pp contract) and are
-     * ordinary tokens here: the loop keeps draining to EOF so the
-     * counters behind the exit code are final. */
-    do {
-        status = sc_pp_next(pp, &token);
-        if (status != SC_OK) {
-            break; /* sticky preprocessor resource failure */
+    /* M4: the token stream feeds the declaration parser (design
+     * section 2.3; src/parser.h). The parser consumes to EOF, binds
+     * symbols and types in the M3 tables, and emits its own
+     * diagnostics through the global sink. The interner is owned by
+     * the preprocessor; the type and symbol singletons are created
+     * here and destroyed in reverse order. */
+    {
+        SC_TypeTable *types = sc_type_table_create();
+        SC_SymbolTable *symbols = sc_symbol_table_create();
+        SC_Parser *parser;
+
+        if (types == NULL || symbols == NULL) {
+            sc_cli_error_literal("spaceyc: semantic table allocation failed");
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_RESOURCE_ERROR;
         }
-    } while (token.kind != SC_TOKEN_EOF);
+        parser = sc_parser_create(pp, types, symbols);
+        if (parser == NULL) {
+            sc_cli_error_literal("spaceyc: parser allocation failed");
+            sc_type_table_destroy(types);
+            sc_symbol_table_destroy(symbols);
+            sc_pp_destroy(pp);
+            sc_source_unmap(mgr, file_id);
+            sc_source_destroy(mgr);
+            return SC_EXIT_RESOURCE_ERROR;
+        }
+        status = sc_parser_run(parser);
+        decl_count = sc_parser_decl_count(parser);
+        rejected_count = sc_parser_rejected_count(parser);
+        symbol_count = (uint32_t)sc_symbol_count(symbols);
+        type_count = (uint32_t)sc_type_table_count(types);
+        sc_parser_destroy(parser);
+        sc_type_table_destroy(types);
+        sc_symbol_table_destroy(symbols);
+    }
 
     if (options->stats) {
         size_t arena_used = 0u;
@@ -1055,9 +1087,18 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
         sc_out_str("preprocessor errors:                 ");
         sc_out_u64((uint64_t)sc_pp_error_count(pp));
         sc_out_str("\n");
-        sc_out_str("symbol count:                        0 (parser not yet implemented)\n");
-        sc_out_str("type count:                          0 (parser not yet implemented)\n");
-        sc_out_str("function count:                      0 (parser not yet implemented)\n");
+        sc_out_str("declarations completed:               ");
+        sc_out_u64((uint64_t)decl_count);
+        sc_out_str("\n");
+        sc_out_str("declarations rejected (unsupported): ");
+        sc_out_u64((uint64_t)rejected_count);
+        sc_out_str("\n");
+        sc_out_str("symbols bound:                       ");
+        sc_out_u64((uint64_t)symbol_count);
+        sc_out_str("\n");
+        sc_out_str("types interned:                       ");
+        sc_out_u64((uint64_t)type_count);
+        sc_out_str("\n");
         if (have_pp) {
             sc_out_str("arena bytes used (preprocessor):     ");
             sc_out_u64((uint64_t)arena_used);
@@ -1079,7 +1120,10 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
                    "not applicable (optimizer not yet implemented)\n");
     }
 
-    if (status != SC_OK) {
+    if (status == SC_OUT_OF_MEMORY) {
+        /* sc_parser_run returns SC_OUT_OF_MEMORY only for resource
+         * failures; SC_ERROR means diagnosed syntax or conformance
+         * errors and falls through to the compile-error gate. */
         result = SC_EXIT_RESOURCE_ERROR;
     } else if (sc_pp_error_count(pp) != 0u || sc_diag_error_count() != 0u) {
         /* Engine-level errors flow through the global diagnostic

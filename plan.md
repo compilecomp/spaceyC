@@ -1,7 +1,7 @@
 # Implementation Plan
 
 **Document ID:** PLAN-001
-**Version:** 1.2
+**Version:** 1.3
 **Status:** Active
 **Applicability:** spaceyC development waves
 **Governing standards:** ACS (`C standard.md`), DOC-001 (`doc standards.md`), spaceyC Design Specification v0.5 (`design.md`)
@@ -92,6 +92,18 @@ ACS section 78 (added to `C standard.md` during wave 2) imposes a controlling sa
 5. Optimization precedence: per the section 78 controlling rule, no future optimization wave may trade a correctness or diagnostic obligation for a resource objective; the wave gates already encode this (`-Werror`, the allocation audit, and the review board are not relaxable by performance arguments).
 
 
+## 5.1.1 Wave 4 scope
+
+Wave 4 delivers milestone M4 (declarators and declarations) and the C23 testing infrastructure per `c23-compiler-testing-architecture.md`. The testing framework is implemented in `testing/` against the frozen contracts in `testing/include/`: ctest CLI, discovery, manifests, compiler adapters, process supervision, scheduler, differential engine, failure store, reduction, reporting, and the fuzz generators. Fuzz campaigns are local only (they are too heavy for CI); CI runs the harness self tests, the curated corpus, and regressions. Checkpoint 1 (M4) is recorded below; the testing infrastructure checkpoints follow in this wave.
+
+| Item | Deliverable | Acceptance condition |
+|---|---|---|
+| M4 | Declarator engine (`src/declarator.c`) | Pointer/array/function declarators bind in the C23 order; the op stack is watermark-reentrant without host recursion |
+| M4 | Declaration parser (`src/parser.c`) | Specifier collection and C23 combination rules, storage classes, typedefs, tag declarations, static_assert basic forms, symbol binding with linkage and redeclaration merging; unsupported constructs diagnosed by milestone |
+| INF | Type compatibility (`sc_type_compatible`), symbol merge (`sc_symbol_merge`), pp interner and decl stack accessors | Contract extensions recorded in the headers; suite green |
+| TST | Declarator and parser suites (`tests/parser/`) | 112 tests: binding-order battery, constraint taxonomy, positive and negative declaration forms, recovery, deep nesting |
+| DOC | `plan.md`, `storage map.md` | Wave 4 record; storage inventory updated |
+
 ## 5.2 Wave 3 record
 
 Wave 3 delivers milestone M3 (types and the symbol table) followed by checkpoint 3, a memory policy pass over the wave 1 and wave 2 storage decisions. Checkpoint 3 made four storage reductions:
@@ -108,6 +120,28 @@ One deferral is recorded with this checkpoint: the source manager register dedup
 The checkpoint 3 review board (five reviewers against the governing standards) reported 4 major and 28 minor findings (duplicates between reviewers counted once); every finding was fixed and the board also found one conformance defect the suite had missed (macro engine copy sites recorded the raw source span length for spliced non identifier tokens, so stored spellings over-read their payloads), which was fixed with a regression test proven to fail against the old code.
 
 Checkpoint 3 followed the section 3 five agent working method against frozen headers and reran all local gates with the new regression tests: strict build, unit suite, sanitizers, stack report, allocation audit, smoke, and coverage. `storage map.md` version 2.0 records the resulting inventory.
+## 5.4 Wave 4 checkpoint 1 record (M4)
+
+Checkpoint 1 delivers the declarator operation engine and the translation unit declaration parser. Every C23 acceptance and rejection rule in `src/parser.c` was probed against GCC 14.2 with `-std=c23 -pedantic-errors` during development (duplicate specifiers, specifier combination table, storage class rules, linkage rules, redeclaration compatibility, parameter adjustment, static_assert forms, literal suffix grammar including the `llu`/`lu` orders).
+
+Contract extensions recorded with this checkpoint, each documented in its header: `sc_pp_interner` (the parser borrows the preprocessor-owned interner; a second interner would recycle the process singleton and destroy live preprocessor state), `sc_decl_stack_singleton`/`sc_decl_stack_rewind` (borrow access and the watermark rewind step the banner protocol names), `sc_symbol_merge` (redeclaration merging: a compatible redeclaration adopts the more complete type and accumulates the tentative bit), and `sc_type_compatible` (C23 6.2.7 for the implemented kinds).
+
+Known deviations, each diagnosed explicitly (design 1.4; never silently accepted):
+
+1. Abstract function type declarators in parameter lists (`int (int)`) are diagnosed as unsupported until M5; the explicit pointer form is required. One lookahead token cannot distinguish the form from a grouping paren after an abstract base, and the C23 grammar needs the identifier namespace state M5 will add.
+2. Initializers, non-literal array bounds, and static_assert conditions beyond integer and character literals are diagnosed as unsupported until M5 (constant expressions).
+3. Function definitions are diagnosed as unsupported until M6; the braced body is skipped at the token level and parsing resumes after it.
+4. Variadic prototypes, `constexpr`, `thread_local`, `typeof`, `alignas`, `_BitInt`, decimal floating, `_Atomic`, `_Complex`, `nullptr`, attribute specifiers, and aggregate member lists are recognized and diagnosed by milestone.
+5. Multi-character constants and exotic escape forms in the M4 basic literal grammar are diagnosed rather than given implementation-defined values.
+
+## 5.5 Wave 4 checkpoint 2 record (testing infrastructure, first half)
+
+Checkpoint 2 lands the ctest framework's foundation layers against the frozen `testing/include/` contracts: the native platform boundary (`platform.c`, `filesystem_posix.c`, `clock_posix.c`, `process_posix.c`), process supervision with the bounded pool (`execution/`), compiler adapters (`candidate`, `gcc`, `clang`), the manifest and discovery layer with import provenance (`corpus/`), JSONL result and failure stores (`storage/`), the differential engine with the preprocessing normalizer and the oracle/classification rules (`differential/`), and the delta-debugging reducer (`reduction/`). Five harness self-test suites (process, manifest, adapter, differential, reduction) run in the main test binary through the same registry as the compiler suites.
+
+Integration findings fixed during this checkpoint (each found by a local gate, not by inspection): the INI splitter served the value starting at the separator when the key carried trailing blanks (every manifest parse failed; the full key set test caught it); three discovery growth allocations used alignment 1 for pointer-carrying records (UBSan); and a pool self-test shifted a 64-bit tag mask past the width (UBSan).
+
+Deferred to the next checkpoint of this wave (recorded, not silent): the `ctest` CLI, config, registry, scheduler, runner, and reporting layers (`testing/core/`, `testing/reporting/`), the fuzz generators and the curated corpus suites (`testing/fuzz/`, `testing/suites/`), the local fuzz campaign driver (`scripts/run_fuzz.sh`), and the `ctest` Makefile targets. The frozen `testing/include/` contracts for all of them are committed.
+
 ## 6. Verification level disclosure
 
 The wave 2 evidence level is unchanged from section 6 below: systematic empirical evidence (exhaustive unit suites, sanitizers, static analysis, allocation audit, GCC differential probes for preprocessor semantics) with no claim of formal proof. The Lean obligations remain planned for the proof stack installation wave.
@@ -121,3 +155,4 @@ The full ACS formal verification regime (Lean, Isabelle/HOL, cvc5, Z3) is not in
 | 1.0 | Initial publication; wave 1 scope and working method. |
 | 1.1 | Wave 2 record: M2 scope, deviations and deferrals, board outcome, gate table updates, and the ACS section 78 safety applicability assessment. |
 | 1.2 | Wave 3 record: M3 delivery and checkpoint 3 storage reductions, resolved deviations, the narrowed `sc_pp_spelling` despliced view contract, the dedup scan deferral, and the smoke gate row. |
+| 1.3 | Wave 4 scope and checkpoint 1 record: M4 declarator engine and declaration parser, contract extensions, probed conformance basis, and diagnosed deviations. Checkpoint 2 record: the ctest foundation layers, integration findings, and the deferred core, fuzz, and reporting halves. |

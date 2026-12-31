@@ -2,6 +2,7 @@
 #define SPACEYC_PREPROCESSOR_H
 
 #include "scstd/base.h"
+#include "interner.h"
 #include "token.h"
 
 /*
@@ -152,5 +153,21 @@ void sc_pp_arena_stats(const SC_Preprocessor *pp, size_t *used,
  * (for #error-suppression testing). Exposed for tests only.
  */
 bool sc_pp_in_skipped_group(const SC_Preprocessor *pp);
+
+/*
+ * Returns the borrowed identifier interner created by the
+ * preprocessor start sequence (the first sc_pp_next call), or NULL
+ * when pp is NULL, the preprocessor has not started, or the start
+ * sequence failed. The interner is OWNED by the preprocessor and
+ * dies with sc_pp_destroy; callers MUST NOT call sc_interner_create
+ * or sc_interner_destroy on it.
+ *
+ * Contract extension recorded for milestone M4: the parser needs the
+ * interned identifier ids' spelling service (src/interner.h) and
+ * must not create a second interner, because the interner recycles
+ * the process singleton and a create would destroy the live
+ * preprocessor state (macro names, pending identifier ids).
+ */
+SC_Interner *sc_pp_interner(SC_Preprocessor *pp);
 
 #endif

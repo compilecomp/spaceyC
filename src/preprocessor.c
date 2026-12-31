@@ -3545,3 +3545,19 @@ bool sc_pp_in_skipped_group(const SC_Preprocessor *handle)
     }
     return sc_pp_skipping(pp);
 }
+
+SC_Interner *sc_pp_interner(SC_Preprocessor *handle)
+{
+    SC_PpState *pp = &sc_pp_instance;
+
+    /*
+     * The documented M4 accessor (preprocessor.h contract extension):
+     * the borrowed interner created by the start sequence, never a
+     * fresh one. NULL pp is rejected; the handle is the singleton
+     * cast, so a live check plus the field read is the whole work.
+     */
+    if (handle == NULL || !pp->live) {
+        return NULL;
+    }
+    return pp->interner; /* NULL until the start sequence ran */
+}

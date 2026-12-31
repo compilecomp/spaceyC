@@ -33,7 +33,8 @@ SCSTD_SRC := scstd/arena.c scstd/memory.c scstd/string.c scstd/buffer.c \
              scstd/hash.c scstd/file_posix.c scstd/diagnostic.c
 SRC_SRC   := src/main.c src/compiler.c src/source.c src/lexer.c \
              src/lexer_kwtable.c src/interner.c src/macro.c \
-             src/preprocessor.c src/pp_expr.c src/type.c src/symbol.c
+             src/preprocessor.c src/pp_expr.c src/type.c src/symbol.c \
+             src/declarator.c src/parser.c
 
 SCSTD_OBJ := $(patsubst scstd/%.c,$(BUILD)/scstd/%.o,$(SCSTD_SRC))
 SRC_OBJ   := $(patsubst src/%.c,$(BUILD)/src/%.o,$(SRC_SRC))
@@ -51,10 +52,31 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/types/type_test.c \
             tests/types/symbol_test.c \
             tests/types/semantic_test.c \
+            tests/parser/declarator_test.c \
+            tests/parser/parser_test.c \
+            tests/unit/process_test.c \
+            tests/unit/manifest_test.c \
+            tests/unit/adapter_test.c \
+            tests/unit/differential_test.c \
+            tests/unit/reduction_test.c \
             tests/harness_main.c
 TEST_BIN := $(BUILD)/test_all
 TEST_LIB_SRC := src/test_harness.c
+CTEST_SRC := testing/core/test_types.c testing/platform/platform.c testing/platform/filesystem_posix.c \
+             testing/platform/clock_posix.c testing/platform/process_posix.c \
+             testing/execution/process.c testing/execution/capture.c \
+             testing/execution/timeout.c testing/compiler/compiler.c \
+             testing/compiler/flags.c testing/compiler/candidate.c \
+             testing/compiler/gcc.c testing/compiler/clang.c \
+             testing/corpus/manifest.c testing/corpus/import.c \
+             testing/corpus/tags.c testing/corpus/provenance.c \
+             testing/storage/jsonl.c testing/storage/result_store.c \
+             testing/storage/failure_store.c testing/differential/normalize.c \
+             testing/differential/compare.c testing/differential/oracle.c \
+             testing/reduction/reducer.c testing/reduction/predicates.c \
+             testing/reduction/minimize.c
 TEST_LIB_OBJ := $(patsubst src/%.c,$(BUILD)/src/%.t.o,$(TEST_LIB_SRC))
+CTEST_OBJ := $(patsubst testing/%.c,$(BUILD)/testing/%.t.o,$(CTEST_SRC))
 
 COVERAGE_DIR := coverage
 
@@ -91,12 +113,16 @@ $(BUILD)/%.t.o: tests/%.c
 	@mkdir -p $(dir $(BUILD)/$*)
 	$(CC) $(TEST_FLAGS) -c $< -o $@
 
+$(BUILD)/testing/%.t.o: testing/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TEST_FLAGS) -Itesting/include -c $< -o $@
+
 $(BUILD)/src/%.t.o: src/%.c
 	@mkdir -p $(BUILD)/src
 	$(CC) $(TEST_FLAGS) -c $< -o $@
 
-$(TEST_BIN): $(TEST_OBJ) $(TEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
-	$(CC) $(TEST_FLAGS) -o $@ $(TEST_OBJ) $(TEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
+$(TEST_BIN): $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
+	$(CC) $(TEST_FLAGS) -o $@ $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
 
 test: $(TEST_BIN)
 	$(TEST_BIN)

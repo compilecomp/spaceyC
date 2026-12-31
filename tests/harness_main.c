@@ -12,6 +12,8 @@ int main(void)
     failed += sc_test_run(sc_source_tests, sc_source_tests_count);
     failed += sc_test_run(sc_preprocessor_tests, sc_preprocessor_tests_count);
     failed += sc_test_run(sc_types_tests, sc_types_tests_count);
+    failed += sc_test_run(sc_parser_tests, sc_parser_tests_count);
+    failed += sc_test_run(sc_ctest_tests, sc_ctest_tests_count);
 
     return failed != 0;
 }

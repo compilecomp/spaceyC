@@ -1313,3 +1313,248 @@ size_t sc_type_table_count(const SC_TypeTable *table)
     (void)table; /* single instance: the handle is not the state */
     return sc_type_live ? st->record_count : 0u;
 }
+
+SC_TypeTable *sc_type_table_handle(void)
+{
+    /* The documented M4 accessor: the live handle or NULL. It does
+     * not create (create keeps its frozen reject-while-live rule). */
+    return sc_type_live ? (SC_TypeTable *)&sc_type_instance : NULL;
+}
+
+/* ---- compatibility (C23 6.2.7, the updated type.h contract) ------------- */
+
+/*
+ * Work stack entry for the iterative compatibility walk: one pair
+ * of ids still to compare. Pointer chains and nested arrays of any
+ * depth iterate through this stack; host recursion is forbidden per
+ * ACS 24.1 and design section 3.6.
+ */
+typedef struct {
+    uint32_t a;
+    uint32_t b;
+} SC_TypePair;
+
+/* Initial pair stack capacity; doubling growth with a copy. */
+#define SC_TYPE_COMPAT_INITIAL 8u
+
+/*
+ * Pushes one pair onto the work stack, growing it by checked
+ * doubling when full. The stack lives between a mark and a rewind
+ * of the aux arena (the caller owns that bracket), so the
+ * superseded arrays are reclaimed with the rewind and nothing
+ * survives the compatibility call. Worst case O(n) copy, amortized
+ * O(1) per push.
+ */
+static bool sc_type_compat_push(SC_TypePair **stack, size_t *count,
+                                 size_t *capacity, uint32_t a, uint32_t b,
+                                 SC_Arena *arena)
+{
+    if (*count == *capacity) {
+        size_t new_capacity;
+        size_t new_bytes;
+        SC_TypePair *new_stack;
+
+        if (*capacity > (SIZE_MAX >> 1u)) {
+            return false;
+        }
+        new_capacity = (*capacity == 0u) ? (size_t)SC_TYPE_COMPAT_INITIAL
+                                         : *capacity << 1u;
+        if (!sc_checked_mul(new_capacity, sizeof(SC_TypePair),
+                            &new_bytes)) {
+            return false;
+        }
+        new_stack = (SC_TypePair *)sc_arena_alloc(arena, new_bytes,
+                                                  _Alignof(SC_TypePair));
+        if (new_stack == NULL) {
+            return false;
+        }
+        if (*count != 0u) {
+            sc_memcpy(new_stack, *stack, *count * sizeof(SC_TypePair));
+        }
+        *stack = new_stack;
+        *capacity = new_capacity;
+    }
+    (*stack)[*count].a = a;
+    (*stack)[*count].b = b;
+    (*count)++;
+    return true;
+}
+
+/*
+ * C23 6.2.7 type compatibility for the implemented kinds (the
+ * updated type.h contract):
+ *   - scalars (VOID, BOOL, CHAR, INTEGER, FLOAT): identical kind,
+ *     qualifiers, size, and aux (the sign code, plus the rank bit
+ *     for INTEGER), so plain char, signed char, and unsigned char
+ *     stay distinct and long stays distinct from long long.
+ *   - POINTER: the pointer qualifiers are compared as part of the
+ *     record; the pointees must be compatible INCLUDING their
+ *     qualifiers (`int *const` vs `int *` and `const int *` vs
+ *     `int *` are both incompatible, C23 6.7.7 / 6.2.7).
+ *   - ARRAY: element types compatible plus the count rule (both
+ *     known and equal, or one unknown). Array record qualifiers are
+ *     compared as well: C23 6.7.3 makes array qualifiers qualify the
+ *     element, and the parser canonicalizes specifier qualifiers
+ *     into the element, so a qualified array record and an
+ *     unqualified one denote different element types.
+ *   - FUNCTION: compatible returns plus pairwise compatible
+ *     parameters; a lone void parameter list is the same prototype
+ *     as a zero parameter list (the table already normalizes both at
+ *     intern; the comparison normalizes defensively again).
+ *   - STRUCT, UNION, ENUM: compatible only with the same record id
+ *     (the header contract). All incomplete tag records of one kind
+ *     share one canonical record by the table design, so tag
+ *     identity itself lives in the symbol table; the consequence is
+ *     documented in the M4 report: two distinct incomplete tags
+ *     compare compatible here, and the parser layer owns tag names.
+ *
+ * Invalid ids (0, out of range) and a dead table are compatible
+ * with nothing. The walk is iterative through an explicit pair
+ * stack in a scratch bracket of the aux arena: worst case time
+ * O(total derived type size), auxiliary space O(depth) pairs,
+ * released by the rewind before returning. No recursion.
+ */
+bool sc_type_compatible(const SC_TypeTable *table, uint32_t a, uint32_t b)
+{
+    const SC_TypeState *st = &sc_type_instance;
+    SC_TypeState *mutable_state = &sc_type_instance;
+    SC_ArenaMark mark;
+    SC_TypePair *stack = NULL;
+    size_t stack_count = 0u;
+    size_t stack_capacity = 0u;
+    bool result = true;
+
+    (void)table; /* single instance: the handle is not the state */
+    if (!sc_type_live) {
+        return false;
+    }
+    if (a == 0u || b == 0u || (size_t)a > st->record_count ||
+        (size_t)b > st->record_count) {
+        return false; /* invalid ids: compatible with nothing */
+    }
+    if (a == b) {
+        return true; /* one id: one canonical record */
+    }
+
+    mark = sc_arena_mark(&mutable_state->aux_arena);
+    if (!sc_type_compat_push(&stack, &stack_count, &stack_capacity, a, b,
+                             &mutable_state->aux_arena)) {
+        (void)sc_arena_rewind(&mutable_state->aux_arena, mark);
+        return false; /* resource failure: conservatively incompatible */
+    }
+
+    while (stack_count != 0u && result) {
+        const SC_Type *ra;
+        const SC_Type *rb;
+        uint32_t id_a;
+        uint32_t id_b;
+
+        stack_count--;
+        id_a = stack[stack_count].a;
+        id_b = stack[stack_count].b;
+        if (id_a == id_b) {
+            continue; /* same record short circuits the comparison */
+        }
+        ra = &st->records[id_a - 1u].type;
+        rb = &st->records[id_b - 1u].type;
+        if (ra->kind != rb->kind || ra->qualifiers != rb->qualifiers) {
+            result = false;
+            break;
+        }
+        switch ((SC_TypeKind)ra->kind) {
+        case SC_TYPE_VOID:
+        case SC_TYPE_BOOL:
+        case SC_TYPE_CHAR:
+        case SC_TYPE_INTEGER:
+        case SC_TYPE_FLOAT:
+            /* Underlying scalar identity: size plus the semantic aux
+             * word (sign code, rank bit). */
+            result = ra->size == rb->size && ra->aux_id == rb->aux_id;
+            break;
+        case SC_TYPE_POINTER:
+            /* Pointee compatibility includes pointee qualifiers: the
+             * pointee pair is compared as a full record pair next.
+             */
+            if (!sc_type_compat_push(&stack, &stack_count,
+                                     &stack_capacity, ra->base_type,
+                                     rb->base_type,
+                                     &mutable_state->aux_arena)) {
+                result = false;
+            }
+            break;
+        case SC_TYPE_ARRAY: {
+            uint32_t count_a = st->array_counts[ra->aux_id];
+            uint32_t count_b = st->array_counts[rb->aux_id];
+
+            if (count_a != count_b &&
+                count_a != SC_TYPE_ARRAY_INCOMPLETE &&
+                count_b != SC_TYPE_ARRAY_INCOMPLETE) {
+                result = false; /* both counts known and different */
+                break;
+            }
+            if (!sc_type_compat_push(&stack, &stack_count,
+                                     &stack_capacity, ra->base_type,
+                                     rb->base_type,
+                                     &mutable_state->aux_arena)) {
+                result = false;
+            }
+            break;
+        }
+        case SC_TYPE_FUNCTION: {
+            SC_FunctionAux *aux_a = st->function_lists[ra->aux_id];
+            SC_FunctionAux *aux_b = st->function_lists[rb->aux_id];
+            uint32_t *params_a = sc_type_aux_params(aux_a);
+            uint32_t *params_b = sc_type_aux_params(aux_b);
+            size_t count_a = aux_a->param_count;
+            size_t count_b = aux_b->param_count;
+            size_t i;
+
+            /* Defensive lone void normalization: the intern path
+             * already produces zero parameter lists for f(void), so
+             * a raw [void] list cannot be interned; if one ever is,
+             * the comparison still follows the contract. */
+            if (count_a == 1u && params_a[0] == (uint32_t)SC_TYPE_ID_VOID) {
+                count_a = 0u;
+            }
+            if (count_b == 1u && params_b[0] == (uint32_t)SC_TYPE_ID_VOID) {
+                count_b = 0u;
+            }
+            if (count_a != count_b) {
+                result = false;
+                break;
+            }
+            /* Parameter pairs first, then the return pair; every
+             * pair is independent, so order does not matter. */
+            for (i = 0u; i < count_a && result; ++i) {
+                if (!sc_type_compat_push(&stack, &stack_count,
+                                         &stack_capacity, params_a[i],
+                                         params_b[i],
+                                         &mutable_state->aux_arena)) {
+                    result = false;
+                }
+            }
+            if (result &&
+                !sc_type_compat_push(&stack, &stack_count,
+                                     &stack_capacity, ra->base_type,
+                                     rb->base_type,
+                                     &mutable_state->aux_arena)) {
+                result = false;
+            }
+            break;
+        }
+        case SC_TYPE_STRUCT:
+        case SC_TYPE_UNION:
+        case SC_TYPE_ENUM:
+            /* The header contract: incomplete tag records are
+             * compatible only with the same record id. */
+            result = id_a == id_b;
+            break;
+        default:
+            result = false; /* unreachable: kind range checked at intern */
+            break;
+        }
+    }
+
+    (void)sc_arena_rewind(&mutable_state->aux_arena, mark);
+    return result;
+}

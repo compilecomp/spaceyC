@@ -245,7 +245,39 @@ uint16_t sc_type_qualifiers(const SC_TypeTable *table, uint32_t id);
  */
 bool sc_type_is_complete(const SC_TypeTable *table, uint32_t id);
 
+/*
+ * C23 6.2.7 type compatibility for the implemented kinds (M4
+ * contract extension, recorded in plan.md): two ids are compatible
+ * when their records are equal in kind, qualifiers, and underlying
+ * scalars; pointers are compatible when their pointees are
+ * compatible (pointee qualifiers are part of the comparison per
+ * C23 6.7.7); arrays are compatible when their element types are
+ * compatible and either both counts are known and equal or one count
+ * is unknown; functions are compatible when their return types are
+ * compatible and their parameter lists agree pairwise (a
+ * zero parameter list and a lone void parameter list are the same
+ * prototype per this table's normalization). Incomplete tag records
+ * are compatible only with the same record id. Invalid ids are
+ * compatible with nothing.
+ */
+bool sc_type_compatible(const SC_TypeTable *table, uint32_t a,
+                        uint32_t b);
+
 /* Number of interned records, builtins included. */
 size_t sc_type_table_count(const SC_TypeTable *table);
+
+/*
+ * Returns the live singleton table handle, or NULL when no table is
+ * live.
+ *
+ * Contract extension recorded for milestone M4: the frozen
+ * sc_declarator_apply signature has no table parameter, yet the
+ * declarator applier constructs types through this table (the
+ * declarator.h resource taxonomy names table rejections). A pure
+ * accessor is the minimal surface: create still rejects a second
+ * live table per its frozen contract, and borrowers that must not
+ * own the lifetime (src/declarator.c) can reach the live handle.
+ */
+SC_TypeTable *sc_type_table_handle(void);
 
 #endif
