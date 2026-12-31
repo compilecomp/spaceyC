@@ -4,5 +4,9 @@ build/
 *.s
 *.a
 coverage/
-core
-core.*
+# core dumps at the repository root ONLY: the bare 'core' pattern
+# silently excluded testing/core/ from the wave 4 checkpoint 2 push
+# (git add -A skipped it, the Makefile referenced it, and CI failed
+# on the missing file). Root-anchored patterns cannot match again.
+/core
+/core.*
