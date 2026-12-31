@@ -3,8 +3,9 @@
  *
  * This file is the ONLY definition site of the aggregate symbols
  * sc_std_tests / sc_std_tests_count, sc_lexer_tests /
- * sc_lexer_tests_count, sc_source_tests / sc_source_tests_count, and
- * sc_preprocessor_tests / sc_preprocessor_tests_count.
+ * sc_lexer_tests_count, sc_source_tests / sc_source_tests_count,
+ * sc_preprocessor_tests / sc_preprocessor_tests_count, and
+ * sc_types_tests / sc_types_tests_count.
  *
  * The module tables are extern objects from the other agents' test
  * files, so their contents are not compile-time constants and C23
@@ -58,28 +59,39 @@ extern const size_t sc_pp_expr_test_table_count;
 extern const SC_Test sc_preprocessor_test_table[];
 extern const size_t sc_preprocessor_test_table_count;
 
+extern const SC_Test sc_type_test_table[];
+extern const size_t sc_type_test_table_count;
+extern const SC_Test sc_symbol_test_table[];
+extern const size_t sc_symbol_test_table_count;
+extern const SC_Test sc_semantic_test_table[];
+extern const size_t sc_semantic_test_table_count;
+
 /* --- aggregate storage (the only definitions) ----------------------- */
 
 #define SC_STD_CAPACITY 256u
 #define SC_LEXER_CAPACITY 256u
 #define SC_SOURCE_CAPACITY 128u
 #define SC_PREPROCESSOR_CAPACITY 512u
+#define SC_TYPES_CAPACITY 256u
 
 static SC_Test sc_std_storage[SC_STD_CAPACITY];
 static SC_Test sc_lexer_storage[SC_LEXER_CAPACITY];
 static SC_Test sc_source_storage[SC_SOURCE_CAPACITY];
 static SC_Test sc_preprocessor_storage[SC_PREPROCESSOR_CAPACITY];
+static SC_Test sc_types_storage[SC_TYPES_CAPACITY];
 
 /* const view for harness_main.c / test_registry.h */
 const SC_Test *const sc_std_tests = sc_std_storage;
 const SC_Test *const sc_lexer_tests = sc_lexer_storage;
 const SC_Test *const sc_source_tests = sc_source_storage;
 const SC_Test *const sc_preprocessor_tests = sc_preprocessor_storage;
+const SC_Test *const sc_types_tests = sc_types_storage;
 
 size_t sc_std_tests_count;
 size_t sc_lexer_tests_count;
 size_t sc_source_tests_count;
 size_t sc_preprocessor_tests_count;
+size_t sc_types_tests_count;
 
 /* --- fill (runs once before main via constructor) ------------------- */
 
@@ -136,8 +148,9 @@ static void sc_registry_append(
              * array is full, so no sentinel fits — the stderr report
              * is the contract here, and the capacity constants are
              * sized with checked headroom (scstd 79/256, lexer 44/256,
-             * source 12/128, and the wave-2 preprocessor aggregate
-             * at 205/512 as of this writing) */
+             * source 12/128, the wave-2 preprocessor aggregate at
+             * 205/512, and the wave-3 types aggregate at 92/256 as of
+             * this writing) */
             return;
         }
         dst[*used] = table[i];
@@ -194,4 +207,14 @@ __attribute__((constructor)) static void sc_registry_fill(void)
                        &sc_preprocessor_tests_count, "preprocessor",
                        sc_preprocessor_test_table,
                        sc_preprocessor_test_table_count);
+
+    sc_registry_append(sc_types_storage, SC_TYPES_CAPACITY,
+                       &sc_types_tests_count, "type",
+                       sc_type_test_table, sc_type_test_table_count);
+    sc_registry_append(sc_types_storage, SC_TYPES_CAPACITY,
+                       &sc_types_tests_count, "symbol",
+                       sc_symbol_test_table, sc_symbol_test_table_count);
+    sc_registry_append(sc_types_storage, SC_TYPES_CAPACITY,
+                       &sc_types_tests_count, "semantic",
+                       sc_semantic_test_table, sc_semantic_test_table_count);
 }

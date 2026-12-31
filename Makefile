@@ -3,6 +3,8 @@
 # Wave 2: wave 1 plus the M2 preprocessor stack (interner, macro
 # engine, pp expression evaluator, preprocessor core) and its tests.
 # Wave 1 delivered the scstd arena/OS layer, source manager, lexer.
+# Wave 3 adds the M3 semantic tables (type and symbol modules) and
+# their tests.
 
 CC      ?= gcc
 GCOV    ?= gcov
@@ -31,7 +33,7 @@ SCSTD_SRC := scstd/arena.c scstd/memory.c scstd/string.c scstd/buffer.c \
              scstd/hash.c scstd/file_posix.c scstd/diagnostic.c
 SRC_SRC   := src/main.c src/compiler.c src/source.c src/lexer.c \
              src/lexer_kwtable.c src/interner.c src/macro.c \
-             src/preprocessor.c src/pp_expr.c
+             src/preprocessor.c src/pp_expr.c src/type.c src/symbol.c
 
 SCSTD_OBJ := $(patsubst scstd/%.c,$(BUILD)/scstd/%.o,$(SCSTD_SRC))
 SRC_OBJ   := $(patsubst src/%.c,$(BUILD)/src/%.o,$(SRC_SRC))
@@ -46,6 +48,9 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/preprocessor/macro_test.c \
             tests/preprocessor/pp_expr_test.c \
             tests/preprocessor/preprocessor_test.c \
+            tests/types/type_test.c \
+            tests/types/symbol_test.c \
+            tests/types/semantic_test.c \
             tests/harness_main.c
 TEST_BIN := $(BUILD)/test_all
 TEST_LIB_SRC := src/test_harness.c

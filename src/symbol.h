@@ -108,7 +108,13 @@ typedef struct SC_SymbolTable SC_SymbolTable;
  */
 SC_SymbolTable *sc_symbol_table_create(void);
 
-/* Releases every arena. A NULL table is a no operation. */
+/*
+ * Releases every arena of the live table and marks it dead, so a
+ * destroy and create sequence reuses clean state. When no table is
+ * live the call changes nothing. The handle follows the codebase
+ * singleton pattern documented in src/interner.c: one table may be
+ * live at a time, so the call releases the live table.
+ */
 void sc_symbol_table_destroy(SC_SymbolTable *table);
 
 /*
@@ -177,7 +183,7 @@ SC_Status sc_symbol_insert(SC_SymbolTable *table, SC_SymNamespace ns,
 /*
  * Returns the innermost visible record index for the key, or
  * SC_SYMBOL_INDEX_NONE when the name is unbound in every enclosing
- * scope. A NULL table returns the sentinel.
+ * scope or no table is live.
  */
 uint32_t sc_symbol_lookup(const SC_SymbolTable *table,
                           SC_SymNamespace ns, uint32_t name_id);
