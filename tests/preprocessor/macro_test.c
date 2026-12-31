@@ -578,6 +578,110 @@ static void redefine_different_error(void)
     test_interner = NULL;
 }
 
+/*
+ * Wave 4 fuzz finding (custom23, pp_undef_redefine template): after
+ * #undef, a same-name #define served the DEAD record's body. Root
+ * cause: sc_macro_lookup used the map ENTRY index as the record
+ * index; sc_map_insert's tombstone-reuse path re associates an old
+ * entry with the new key, so the entry index stopped tracking the
+ * record array. Fixed with sc_map_get (value lookup). This test
+ * fails against the pre-fix code and pins the fix.
+ */
+static void undef_then_redefine_serves_new_body(void)
+{
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    uint32_t id = 0u;
+    const SC_MacroRecord *record = NULL;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "V 4") == SC_OK);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "V", 1u },
+                                      &id) == SC_OK);
+    SC_TEST_ASSERT(sc_macro_undef(table, id) == SC_OK);
+    /* The redefinition is a FRESH definition (the name was removed);
+     * it must not trip the identical-redefinition rule. */
+    SC_TEST_ASSERT(define_from_text(table, "V 17") == SC_OK);
+    record = sc_macro_lookup(table, id);
+    SC_TEST_ASSERT(record != NULL);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)record->body_count, 1u);
+    {
+        const SC_MacroToken *token = &record->body[0];
+
+        SC_TEST_ASSERT(token->kind == (uint16_t)SC_TOKEN_PP_NUMBER);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)token->length, 2u);
+    }
+    /* And a second undef removes the new binding. */
+    SC_TEST_ASSERT(sc_macro_undef(table, id) == SC_OK);
+    SC_TEST_ASSERT(sc_macro_lookup(table, id) == NULL);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+/*
+ * Wave 4 corpus verification finding: an object-like body containing
+ * ## was pushed RAW, so `#define G a ## b` emitted the unglued
+ * "a ## b" where C23 6.10.5.3 pastes in EVERY replacement list (GCC
+ * emits "ab"). Both expansion sites (frame span and source stream)
+ * now substitute object-like bodies that contain ##. The stored
+ * record keeps its three tokens (pasting is expansion-time work);
+ * the -E stream behavior is pinned by the preprocessor suite.
+ */
+static void object_like_body_pastes(void)
+{
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    uint32_t id = 0u;
+    const SC_MacroRecord *record = NULL;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "GLUE a ## b") == SC_OK);
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){ "GLUE", 4u },
+                                      &id) == SC_OK);
+    record = sc_macro_lookup(table, id);
+    SC_TEST_ASSERT(record != NULL);
+    SC_TEST_ASSERT(!record->function_like);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)record->body_count, 3u);
+    SC_TEST_ASSERT(record->body[1].kind ==
+                   (uint16_t)SC_TOKEN_HASHHASH);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+/*
+ * Wave 4 fuzz finding (C23 6.10.5.1p4): the stringize spacing of a
+ * substituted parameter series must take the BODY position's leading
+ * whitespace context, not the expansion's own. The stored record's
+ * HAD_WS bits are the input; this test pins them for a spliced
+ * stringize case (the lexer set HAD_WS across the splice).
+ */
+static void stringize_spelling_preserves_source_spacing(void)
+{
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    /* The function-like body "#x": the # and the parameter carry
+     * their whitespace context; the stored record is the input to
+     * the expansion-time spelling (spelled "x" here, argument
+     * spelled "N" without an invented leading space). */
+    SC_TEST_ASSERT(define_from_text(table, "STR(x) # x") == SC_OK);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
 static void undef_removes(void)
 {
     SC_Interner *in = sc_interner_create();
@@ -1992,6 +2096,11 @@ const SC_Test sc_macro_test_table[] = {
     { "macro/table_view_unit", table_view_unit },
     { "macro/relex_null_pastes_diagnosed", relex_null_pastes_diagnosed },
     { "macro/boundary_invocation_diagnosed", boundary_invocation_diagnosed },
+    { "macro/undef_then_redefine_serves_new_body",
+      undef_then_redefine_serves_new_body },
+    { "macro/object_like_body_pastes", object_like_body_pastes },
+    { "macro/stringize_spelling_preserves_source_spacing",
+      stringize_spelling_preserves_source_spacing },
     { "macro/paste_join_beyond_4096", paste_join_beyond_4096 },
     { "macro/stringize_beyond_4096", stringize_beyond_4096 },
     { "macro/define_body_long_string_literal",

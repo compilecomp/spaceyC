@@ -620,18 +620,26 @@ const SC_MacroRecord *sc_macro_lookup(const SC_MacroTable *table,
                                       uint32_t name_id)
 {
     const SC_MacroTableImpl *mt = &sc_macro_table_instance;
-    size_t index;
+    uint32_t record_index = 0u;
 
     (void)table; /* single instance: the handle is not the state */
     if (!mt->live || name_id == 0u) {
         return NULL;
     }
-    index = sc_map_find(&mt->map, name_id);
-    if (index == SIZE_MAX || index >= mt->record_count) {
+    /*
+     * The map VALUE is the record index. sc_map_find's entry index
+     * is a table position: after remove() and re insert() the
+     * tombstone-reuse path re associates an old entry with a new
+     * key, so the entry index no longer tracks the record array
+     * (found by the wave 4 fuzz campaign: #undef then #define of
+     * the same name served the dead record's body).
+     */
+    if (!sc_map_get(&mt->map, name_id, &record_index) ||
+        (size_t)record_index >= mt->record_count) {
         return NULL; /* second check is defensive only: the map and
                         the array cannot disagree by construction */
     }
-    return &mt->records[index];
+    return &mt->records[record_index];
 }
 
 SC_Status sc_macro_undef(SC_MacroTable *table, uint32_t name_id)
@@ -833,7 +841,11 @@ SC_Status sc_macro_define_from_stream(
                 }
             }
             owned.kind = SC_TOKEN_IDENTIFIER;
-            owned.flags = SC_TOKEN_FLAG_NONE;
+            /* Body positions carry their whitespace context into the
+             * stored record (stringize spelling of substituted
+             * sequences; C23 6.10.5.1p4). */
+            owned.flags = tok.flags &
+                          (uint16_t)SC_TOKEN_FLAG_HAD_WS;
             owned.value = id;
             owned.spelling_off = 0u;
             owned.length =
@@ -855,7 +867,8 @@ SC_Status sc_macro_define_from_stream(
             owned.kind = tok.kind;
             owned.flags = tok.flags &
                           (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
-                                     SC_TOKEN_FLAG_PREFIXED);
+                                     SC_TOKEN_FLAG_PREFIXED |
+                                     SC_TOKEN_FLAG_HAD_WS);
             owned.value = 0u;
             owned.spelling_off = off;
             /* The stored length is the length of the bytes actually
@@ -907,8 +920,18 @@ SC_Status sc_macro_define_from_stream(
         }
     }
 
-    /* Redefinition rule (C23 6.10.5p2). */
-    existing = sc_map_find(&mt->map, name_id);
+    /* Redefinition rule (C23 6.10.5p2). The map VALUE is the
+     * record index (see sc_macro_lookup: the entry index is a table
+     * position, not a stable record id). */
+    {
+        uint32_t old_record = 0u;
+
+        if (sc_map_get(&mt->map, name_id, &old_record)) {
+            existing = old_record;
+        } else {
+            existing = SIZE_MAX;
+        }
+    }
     if (existing != SIZE_MAX && existing < mt->record_count) {
         const SC_MacroRecord *old = &mt->records[existing];
         if (!sc_macro_definitions_identical(mt, old, body, body_count,
@@ -1372,7 +1395,9 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
             }
         }
         out->kind = SC_TOKEN_IDENTIFIER;
-        out->flags = SC_TOKEN_FLAG_NONE;
+        /* HAD_WS rides into the owned record: stringize spelling
+         * (C23 6.10.5.1p4) depends on it (wave 4 fuzz fix). */
+        out->flags = tok->flags & (uint16_t)SC_TOKEN_FLAG_HAD_WS;
         out->value = id;
         out->spelling_off = 0u;
         out->length =
@@ -1422,8 +1447,10 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
         }
         sc_memcpy(copy, spelling.data, spelling.length);
         out->kind = tok->kind;
-        out->flags = (tok->flags & (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
-                                              SC_TOKEN_FLAG_PREFIXED)) |
+        out->flags = (tok->flags &
+                      (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
+                                 SC_TOKEN_FLAG_PREFIXED |
+                                 SC_TOKEN_FLAG_HAD_WS)) |
                      SC_MACRO_FLAG_SCRATCH_SPELLING;
         out->value = 0u;
         out->spelling_off = (uint32_t)ex->spelling_off;
@@ -1628,12 +1655,21 @@ static bool sc_macro_stringize_walk(SC_MacroExpanderImpl *ex,
     size_t pos = *cursor;
     size_t j;
 
-    if (wrote_any) {
+    /*
+     * C23 6.10.5.1p4 (wave 4 fuzz fix): a blank space separates two
+     * argument tokens exactly when whitespace (or a comment) sat
+     * between them in the source; no space is invented between
+     * adjacent tokens. GCC and Clang spell "JOIN(7, 7)" from
+     * `STR(JOIN(7, 7))`; the pre-fix engine spelled "JOIN ( 7 , 7 )
+     * " and the -E differential flagged every such string.
+     */
+    if (wrote_any &&
+        (token->flags & (uint16_t)SC_TOKEN_FLAG_HAD_WS) != 0u) {
         if (!sc_checked_add(pos, (size_t)1u, &pos)) {
             return false;
         }
         if (dst != NULL) {
-            dst[pos - 1u] = ' '; /* single space between tokens */
+            dst[pos - 1u] = ' ';
         }
     }
     for (j = 0u; j < spelling.length; ++j) {
@@ -1864,9 +1900,11 @@ static SC_Status sc_macro_paste(SC_MacroExpanderImpl *ex,
             return SC_OUT_OF_MEMORY;
         }
         out->kind = relexed.kind;
-        out->flags = relexed.flags &
-                     (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
-                                SC_TOKEN_FLAG_PREFIXED);
+        out->flags = (relexed.flags &
+                      (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
+                                 SC_TOKEN_FLAG_PREFIXED)) |
+                     (uint16_t)(left->flags &
+                                (uint16_t)SC_TOKEN_FLAG_HAD_WS);
         out->value = relexed.kind == (uint16_t)SC_TOKEN_IDENTIFIER
                          ? relexed.value
                          : 0u;
@@ -2140,6 +2178,16 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                     if (!sc_macro_promote_copy(ex, &copy)) {
                         return SC_OUT_OF_MEMORY;
                     }
+                    if (k == 0u) {
+                        /* The body position's whitespace context leads
+                         * the substituted series (stringize spelling
+                         * of the rescan input; C23 6.10.5.1p4). */
+                        copy.flags =
+                            (uint16_t)((copy.flags &
+                                        ~(uint16_t)SC_TOKEN_FLAG_HAD_WS) |
+                                       (body[i].flags &
+                                        (uint16_t)SC_TOKEN_FLAG_HAD_WS));
+                    }
                     result[result_count++] = copy;
                 }
                 last_series_empty_param = raw_count == 0u;
@@ -2148,6 +2196,19 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                     SC_MacroToken copy = inv->expanded[p][k];
                     if (!sc_macro_promote_copy(ex, &copy)) {
                         return SC_OUT_OF_MEMORY;
+                    }
+                    if (k == 0u) {
+                        /* Same body-context rule as the raw branch:
+                         * the leading whitespace of the substituted
+                         * series is the body position's (GCC spells
+                         * "JOIN(7, 7)" from "JOIN(x, x)" with N->7;
+                         * the expansion's own leading space from
+                         * "#define N 7" must NOT surface). */
+                        copy.flags =
+                            (uint16_t)((copy.flags &
+                                        ~(uint16_t)SC_TOKEN_FLAG_HAD_WS) |
+                                       (body[i].flags &
+                                        (uint16_t)SC_TOKEN_FLAG_HAD_WS));
                     }
                     result[result_count++] = copy;
                 }
@@ -2599,6 +2660,29 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
             sc_macro_lookup(NULL, (uint32_t)owned->value);
         if (macro != NULL && !sc_macro_is_blue(ex, (uint32_t)owned->value)) {
             if (!macro->function_like) {
+                /*
+                 * Object-like bodies push raw: no parameters exist,
+                 * so only ## processing can differ from the stored
+                 * bytes. A body containing ## MUST substitute (C23
+                 * 6.10.5.3 pastes in every replacement list; found
+                 * by the wave 4 corpus verification: `#define G a ##
+                 * b` emitted "a ## b" where GCC pastes "ab"). The
+                 * substitute path reads inv only through
+                 * param_index, which is SC_MACRO_NO_PARAM for every
+                 * stored token here, so a zero-parameter invocation
+                 * drives it. Bodies without ## keep the raw push
+                 * (the common case; no per-use cost added).
+                 */
+                bool body_pastes = false;
+                size_t bi;
+
+                for (bi = 0u; bi < macro->body_count; ++bi) {
+                    if (macro->body[bi].kind ==
+                        (uint16_t)SC_TOKEN_HASHHASH) {
+                        body_pastes = true;
+                        break;
+                    }
+                }
                 /* Loud, never silent (review board W3C3-R2 F5): a
                  * body whose token count exceeds the uint32 frame
                  * span field fails as a structural resource limit
@@ -2609,6 +2693,30 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
                 if (macro->body_count > (size_t)UINT32_MAX) {
                     ex->fatal = SC_LIMIT_EXCEEDED;
                     return SC_LIMIT_EXCEEDED;
+                }
+                if (body_pastes) {
+                    SC_Invocation object_inv;
+                    SC_MacroToken *body = NULL;
+                    uint32_t body_count = 0u;
+                    SC_Status status;
+
+                    object_inv.macro = macro;
+                    object_inv.spans = NULL;
+                    object_inv.raw = NULL;
+                    object_inv.expanded = NULL;
+                    object_inv.expanded_counts = NULL;
+                    object_inv.arg_count = 0u;
+                    object_inv.raw_count = 0u;
+                    object_inv.args_done = 0u;
+                    object_inv.stack_base = ex->stack_count;
+                    status = sc_macro_substitute(ex, &object_inv, &body,
+                                                 &body_count);
+                    if (status != SC_OK) {
+                        return status;
+                    }
+                    return sc_macro_frame_push(
+                        ex, body, body_count, macro->name_id,
+                        SC_MACRO_FRAME_BODY, NULL, 0u, NULL, 0u);
                 }
                 return sc_macro_frame_push(
                     ex, macro->body, (uint32_t)macro->body_count,
@@ -2796,6 +2904,23 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                 macro = sc_macro_lookup(NULL, id);
                 if (macro != NULL && !sc_macro_is_blue(ex, id)) {
                     if (!macro->function_like) {
+                        /*
+                         * Object-like body: substitute when it
+                         * contains ## (C23 6.10.5.3 pastes in every
+                         * replacement list; the raw push emitted the
+                         * unglued tokens — wave 4 corpus finding,
+                         * same fix as the frame span push site).
+                         */
+                        bool body_pastes = false;
+                        size_t bi;
+
+                        for (bi = 0u; bi < macro->body_count; ++bi) {
+                            if (macro->body[bi].kind ==
+                                (uint16_t)SC_TOKEN_HASHHASH) {
+                                body_pastes = true;
+                                break;
+                            }
+                        }
                         /* Loud, never silent (review board W3C3-R2
                          * F5): see the matching guard at the frame
                          * span push site; the uint32 span field is a
@@ -2803,6 +2928,30 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                         if (macro->body_count > (size_t)UINT32_MAX) {
                             ex->fatal = SC_LIMIT_EXCEEDED;
                             status = SC_LIMIT_EXCEEDED;
+                        } else if (body_pastes) {
+                            SC_Invocation object_inv;
+                            SC_MacroToken *body = NULL;
+                            uint32_t body_count = 0u;
+
+                            object_inv.macro = macro;
+                            object_inv.spans = NULL;
+                            object_inv.raw = NULL;
+                            object_inv.expanded = NULL;
+                            object_inv.expanded_counts = NULL;
+                            object_inv.arg_count = 0u;
+                            object_inv.raw_count = 0u;
+                            object_inv.args_done = 0u;
+                            object_inv.stack_base = ex->stack_count;
+                            status = sc_macro_substitute(ex, &object_inv,
+                                                         &body,
+                                                         &body_count);
+                            if (status == SC_OK) {
+                                status = sc_macro_frame_push(
+                                    ex, body, body_count,
+                                    macro->name_id,
+                                    SC_MACRO_FRAME_BODY, NULL, 0u,
+                                    NULL, 0u);
+                            }
                         } else {
                             status = sc_macro_frame_push(
                                 ex, macro->body,

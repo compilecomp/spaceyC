@@ -222,6 +222,19 @@ SC_Status sc_map_init(
     return SC_OK;
 }
 
+bool sc_map_get(const SC_Map *map, uint32_t key, uint32_t *value_out)
+{
+    size_t index = sc_map_find(map, key);
+
+    if (index == SIZE_MAX) {
+        return false;
+    }
+    if (value_out != NULL) {
+        *value_out = map->entries[index].value;
+    }
+    return true;
+}
+
 size_t sc_map_find(const SC_Map *map, uint32_t key)
 {
     uint64_t hash;

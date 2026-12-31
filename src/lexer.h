@@ -41,6 +41,9 @@ typedef struct {
     uint32_t token_count;
     uint32_t error_count;
     bool eof_emitted;
+    bool ws_pending;     /* whitespace or a comment was consumed
+                            before the next token (stringize spacing,
+                            C23 6.10.5.1p4; SC_TOKEN_FLAG_HAD_WS) */
     bool line_pending;   /* a newline was crossed before the current
                            token: becomes SC_TOKEN_FLAG_BOL on the
                            next token */

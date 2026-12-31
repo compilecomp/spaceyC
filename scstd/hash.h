@@ -51,6 +51,17 @@ SC_Status sc_map_init(
 size_t sc_map_find(const SC_Map *map, uint32_t key);
 
 /*
+ * Key lookup returning the stored VALUE. Returns false when the key
+ * is absent (or the map is NULL); on true, *value_out holds the
+ * value the key was last inserted with. This is the lookup callers
+ * use when they care about the value: the entry index that
+ * sc_map_find returns is a table-internal position that insert's
+ * tombstone-reuse path may re-associate with a different key, so it
+ * must never be stored as a stable meaning.
+ */
+bool sc_map_get(const SC_Map *map, uint32_t key, uint32_t *value_out);
+
+/*
  * Inserts or updates. On insertion the entry is allocated in the
  * entry arena. Returns SC_LIMIT_EXCEEDED when the key space of
  * uint32_t keys is exhausted; growth failures return a status.

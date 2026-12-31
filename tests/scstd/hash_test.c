@@ -202,6 +202,37 @@ static void sc_test_map_tombstone_probing_correctness(void)
     }
 }
 
+/*
+ * sc_map_get (wave 4 addition): the VALUE lookup callers must use.
+ * After remove+reinsert the entry index and the value decouple
+ * (insert's tombstone-reuse path rewrites an old entry in place), so
+ * a caller that stored the ENTRY index as a stable meaning reads the
+ * wrong record — the wave 4 fuzz finding behind the macro table fix.
+ * This test pins both the decoupling and sc_map_get's contract.
+ */
+static void sc_test_map_get_value_after_reinsert(void)
+{
+    uint32_t value = 0u;
+
+    sc_hash_setup();
+    SC_TEST_ASSERT(sc_map_init(&sc_hash_map, &sc_hash_arena_a,
+                               &sc_hash_arena_b, &sc_hash_arena_e,
+                               16u, 16u) == SC_OK);
+    SC_TEST_ASSERT(sc_map_insert(&sc_hash_map, 7u, 100u) == SC_OK);
+    SC_TEST_ASSERT(sc_map_remove(&sc_hash_map, 7u) == SC_OK);
+    SC_TEST_ASSERT(sc_map_insert(&sc_hash_map, 7u, 200u) == SC_OK);
+    /* sc_map_get returns the CURRENT value, not a stale one. */
+    SC_TEST_ASSERT(sc_map_get(&sc_hash_map, 7u, &value));
+    SC_TEST_ASSERT_EQ_U64((uint64_t)value, 200u);
+    /* The entry index the map reused is not a stable meaning: it may
+     * point at the rewritten old entry. The VALUE is authoritative. */
+    SC_TEST_ASSERT(sc_hash_map.entries[sc_map_find(&sc_hash_map, 7u)]
+                       .value == 200u);
+    /* Absent keys and NULL safety. */
+    SC_TEST_ASSERT(!sc_map_get(&sc_hash_map, 8u, &value));
+    SC_TEST_ASSERT(!sc_map_get(NULL, 7u, &value));
+}
+
 static void sc_test_map_growth_stress(void)
 {
     /* 1000 keys: bucket growth must trigger multiple times (16 → 2048),
@@ -335,6 +366,7 @@ const SC_Test sc_hash_test_table[] = {
      sc_test_map_remove_leaves_entries_stable},
     {"map_tombstone_probing_correctness",
      sc_test_map_tombstone_probing_correctness},
+    {"map_get_value_after_reinsert", sc_test_map_get_value_after_reinsert},
     {"map_growth_stress", sc_test_map_growth_stress},
     {"map_colliding_probe_chain", sc_test_map_colliding_probe_chain},
     {"map_update_after_growth", sc_test_map_update_after_growth},

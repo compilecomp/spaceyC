@@ -162,6 +162,17 @@ typedef struct {
  * detect directives and the end of a directive's logical line.
  */
 #define SC_TOKEN_FLAG_BOL        ((uint16_t)1u << 2)
+/*
+ * Whitespace (or a comment) preceded this token in its source line.
+ * Set by the lexer; preserved through the macro engine's token
+ * ownership copies. The stringize operator (#) uses it to spell the
+ * C23 6.10.5.1p4 rule: each inter-token whitespace OCCURRENCE in the
+ * raw argument becomes one blank space in the string, and no space
+ * is INVENTED between tokens that were adjacent (the wave 4 fuzz
+ * finding: spaceyc stringized "JOIN(7, 7)" as "JOIN ( 7 , 7 )",
+ * disagreeing with GCC and Clang).
+ */
+#define SC_TOKEN_FLAG_HAD_WS     ((uint16_t)1u << 3)
 
 /* Range predicates used by the parser and tests. */
 bool sc_token_is_keyword(uint16_t kind);

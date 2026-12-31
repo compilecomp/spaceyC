@@ -2400,8 +2400,139 @@ static void spliced_literal_macro_tokens(void)
 }
 
 /* ---- suite ------------------------------------------------------------------------------------ */
+/*
+ * Wave 4 fuzz finding (custom23, pp_undef_redefine template): after
+ * #undef and a same-name #define, the -E stream served the DEAD
+ * body (int b[V] expanded to the old 4; an #if on the new value
+ * skipped its group). The macro table fix (sc_map_get) is pinned by
+ * tests/preprocessor/macro_test.c; this end-to-end case pins the
+ * observable -E behavior and fails against the pre-fix compiler.
+ */
+static void undef_redefine_e_stream_serves_new_body(void)
+{
+    static const char source[] =
+        "#define V 4\n"
+        "int a[V];\n"
+        "#undef V\n"
+        "#define V 17\n"
+        "#if V > 9\n"
+        "int b[V];\n"
+        "#endif\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    SC_TEST_ASSERT(g_result.count >= 12u); /* both declarations */
+    {
+        size_t i;
+        bool saw4 = false;
+        bool saw17 = false;
+
+        for (i = 0u; i < g_result.count; ++i) {
+            if (g_result.tokens[i].kind == SC_TOKEN_PP_NUMBER &&
+                g_result.spelling_lengths[i] == 1u &&
+                g_result.spellings[i][0] == '4') {
+                saw4 = true;
+            }
+            if (g_result.tokens[i].kind == SC_TOKEN_PP_NUMBER &&
+                g_result.spelling_lengths[i] == 2u &&
+                g_result.spellings[i][0] == '1' &&
+                g_result.spellings[i][1] == '7') {
+                saw17 = true;
+            }
+        }
+        SC_TEST_ASSERT(saw4);
+        SC_TEST_ASSERT(saw17);
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)g_result.pp_error_count, 0u);
+}
+
+/*
+ * Wave 4 corpus finding, end to end: an object-like body with ##
+ * pastes in the -E stream (C23 6.10.5.3; GCC emits "ab").
+ */
+static void object_like_paste_e_stream(void)
+{
+    static const char source[] =
+        "#define GLUE a ## b\n"
+        "int GLUE;\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    {
+        size_t i;
+        bool saw_paste_token = false;
+        bool saw_ab = false;
+
+        for (i = 0u; i < g_result.count; ++i) {
+            if (g_result.tokens[i].kind == SC_TOKEN_HASHHASH) {
+                saw_paste_token = true;
+            }
+            if (g_result.tokens[i].kind == SC_TOKEN_IDENTIFIER &&
+                g_result.spelling_lengths[i] == 2u &&
+                g_result.spellings[i][0] == 'a' &&
+                g_result.spellings[i][1] == 'b') {
+                saw_ab = true;
+            }
+        }
+        SC_TEST_ASSERT(!saw_paste_token);
+        SC_TEST_ASSERT(saw_ab);
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)g_result.pp_error_count, 0u);
+}
+
+/*
+ * Wave 4 fuzz finding (C23 6.10.5.1p4): stringize spelling preserves
+ * the SOURCE spacing of the raw argument — a blank space appears
+ * exactly where whitespace sat between argument tokens, and none is
+ * invented between adjacent tokens. `PAIR(N)` expanding through
+ * `STR(JOIN(x, x))` must spell "JOIN(7, 7)" (GCC byte identical),
+ * not "JOIN ( 7 , 7 )".
+ */
+static void stringize_preserves_source_spacing_e_stream(void)
+{
+    static const char source[] =
+        "#define JOIN(a, b) a ## b\n"
+        "#define STR(x) #x\n"
+        "#define PAIR(x) STR(JOIN(x, x))\n"
+        "#define N 7\n"
+        "static_assert(1, PAIR(N));\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    {
+        size_t i;
+        bool saw_string = false;
+
+        for (i = 0u; i < g_result.count; ++i) {
+            if (g_result.tokens[i].kind == SC_TOKEN_STRING_CONST) {
+                const char *view = g_result.spellings[i];
+                size_t len = g_result.spelling_lengths[i];
+
+                saw_string = true;
+                /* "JOIN(7, 7)" with the quotes: 12 bytes, no space
+                 * after JOIN and single spaces at the source's two
+                 * whitespace occurrences. */
+                SC_TEST_ASSERT_EQ_U64((uint64_t)len, 12u);
+                SC_TEST_ASSERT(view[0] == '"');
+                SC_TEST_ASSERT(view[1] == 'J' && view[2] == 'O' &&
+                               view[3] == 'I' && view[4] == 'N');
+                SC_TEST_ASSERT(view[5] == '(' && view[6] == '7' &&
+                               view[7] == ',' && view[8] == ' ' &&
+                               view[9] == '7' && view[10] == ')');
+                SC_TEST_ASSERT(view[11] == '"');
+            }
+        }
+        SC_TEST_ASSERT(saw_string);
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)g_result.pp_error_count, 0u);
+}
+
+
 
 const SC_Test sc_preprocessor_test_table[] = {
+    {"preprocessor/undef_redefine_e_stream",
+      undef_redefine_e_stream_serves_new_body},
+    {"preprocessor/object_like_paste_e_stream",
+      object_like_paste_e_stream},
+    {"preprocessor/stringize_preserves_source_spacing_e_stream",
+      stringize_preserves_source_spacing_e_stream},
     { "pp/suite_setup", pp_suite_setup },
     { "pp/pass_through_plain_text", pass_through_plain_text },
     { "pp/object_macro_repeats_expansion", object_macro_repeats_expansion },

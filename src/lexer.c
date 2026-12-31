@@ -68,6 +68,7 @@ SC_Lexer *sc_lexer_create(const SC_LexerInput *input)
     sc_lexer_instance.token_count = 0u;
     sc_lexer_instance.error_count = 0u;
     sc_lexer_instance.eof_emitted = false;
+    sc_lexer_instance.ws_pending = false;
     sc_lexer_instance.line_pending = false;
     sc_lexer_live = true;
     return (SC_Lexer *)&sc_lexer_instance;
@@ -260,6 +261,13 @@ static void sc_lexer_make_token(SC_LexerState *lx, SC_Token *out,
     if (lx->token_count == 0u || lx->line_pending) {
         out->flags |= SC_TOKEN_FLAG_BOL;
         lx->line_pending = false;
+    }
+    /* Stringize spacing input (C23 6.10.5.1p4): the token was
+     * preceded by whitespace or a comment in the source. Cleared
+     * here so the flag describes THIS token only. */
+    if (lx->ws_pending) {
+        out->flags |= SC_TOKEN_FLAG_HAD_WS;
+        lx->ws_pending = false;
     }
 }
 
@@ -674,10 +682,12 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
         if (sc_lexer_is_newline_at(lx, pos)) {
             pos = sc_lexer_skip_newline(lx, pos);
             lx->line_pending = true; /* next token begins a logical line */
+            lx->ws_pending = true;
             continue;
         }
         if (sc_lexer_is_space(c)) {
             ++pos;
+            lx->ws_pending = true;
             continue;
         }
         if (c == (unsigned char)'/') {
@@ -697,8 +707,11 @@ static SC_Status sc_lexer_scan_impl(SC_LexerState *lx, SC_Token *out)
                     return SC_OK;
                 }
                 /* Comment replaced by one whitespace char: continue the
-                 * skip loop so the comment separates adjacent tokens. */
+                 * skip loop so the comment separates adjacent tokens;
+                 * a comment IS a whitespace occurrence for stringize
+                 * spacing (phase 3; C23 6.10.5.1p4). */
                 pos = after;
+                lx->ws_pending = true;
                 continue;
             }
         }
@@ -1050,6 +1063,7 @@ SC_Status sc_lexer_snapshot(const SC_Lexer *lexer, SC_LexerSnapshot *out)
     out->error_count = lx->error_count;
     out->eof_emitted = lx->eof_emitted;
     out->line_pending = lx->line_pending;
+    out->ws_pending = lx->ws_pending;
     return SC_OK;
 }
 
@@ -1076,6 +1090,7 @@ SC_Status sc_lexer_resume(SC_Lexer *lexer, const SC_LexerSnapshot *snapshot)
     lx->error_count = snapshot->error_count;
     lx->eof_emitted = snapshot->eof_emitted;
     lx->line_pending = snapshot->line_pending;
+    lx->ws_pending = snapshot->ws_pending;
     sc_lexer_live = true;
     return SC_OK;
 }

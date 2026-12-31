@@ -1,7 +1,7 @@
 # Implementation Plan
 
 **Document ID:** PLAN-001
-**Version:** 1.3
+**Version:** 1.4
 **Status:** Active
 **Applicability:** spaceyC development waves
 **Governing standards:** ACS (`C standard.md`), DOC-001 (`doc standards.md`), spaceyC Design Specification v0.5 (`design.md`)
@@ -142,6 +142,20 @@ Integration findings fixed during this checkpoint (each found by a local gate, n
 
 Deferred to the next checkpoint of this wave (recorded, not silent): the `ctest` CLI, config, registry, scheduler, runner, and reporting layers (`testing/core/`, `testing/reporting/`), the fuzz generators and the curated corpus suites (`testing/fuzz/`, `testing/suites/`), the local fuzz campaign driver (`scripts/run_fuzz.sh`), and the `ctest` Makefile targets. The frozen `testing/include/` contracts for all of them are committed.
 
+## 5.6 Wave 4 checkpoint 3 record (conformance fixes; CI repair)
+
+Checkpoint 3 repairs the checkpoint 2 push and lands the compiler conformance defects the wave 4 fuzz campaign and corpus verification found.
+
+CI repair: the `.gitignore` pattern `core` (core dumps) matched the `testing/core/` directory, so `git add -A` silently skipped it while the committed Makefile referenced `testing/core/test_types.c`; remote CI failed on the missing file. The patterns are root-anchored now (`/core`, `/core.*`) and the file is restored.
+
+Conformance defects fixed, each with a regression test proven to fail against the pre-fix code:
+
+1. `#undef` then a same-name `#define` served the dead record's body (macro table). Root cause: `sc_macro_lookup` and the redefinition check used the map ENTRY index as the record index; `sc_map_insert`'s tombstone-reuse path reassociates an old entry with the new key. The scstd map gained `sc_map_get` (value lookup; `sc_map_find`'s entry index is documented as an internal position), and both consumers read the value.
+2. An object-like body containing `##` pushed RAW, emitting the unglued tokens (`int a ## b ;`) where C23 6.10.5.3 pastes in every replacement list. Both expansion sites (frame span and source stream) substitute `##`-bearing object-like bodies through the zero-parameter invocation path; bodies without `##` keep the raw push.
+3. Stringize spelling invented spaces between adjacent tokens (`"JOIN ( 7 , 7 )"` for GCC's `"JOIN(7, 7)"`), violating C23 6.10.5.1p4. The lexer now records a `SC_TOKEN_FLAG_HAD_WS` bit per token (whitespace or a comment preceded it; snapshot and resume carry the pending bit), the macro engine's ownership copies preserve it (including the paste relex, which keeps the left operand's context), the stringize walker emits a blank exactly where the source had whitespace, and both substitution branches lead a parameter series with the body position's whitespace context instead of the expansion's own.
+
+The sandbox recycling during this checkpoint lost the pre-review working tree of the ctest core, reporting, and fuzz layers; they are rebuilt in the next checkpoint with the integration fixes already applied at the source (scheduler edge direction, adapter argv NULL sentinel, the tokenizing -E normalizer with digit separators, the summary-state initialization and test-level rate accounting).
+
 ## 6. Verification level disclosure
 
 The wave 2 evidence level is unchanged from section 6 below: systematic empirical evidence (exhaustive unit suites, sanitizers, static analysis, allocation audit, GCC differential probes for preprocessor semantics) with no claim of formal proof. The Lean obligations remain planned for the proof stack installation wave.
@@ -156,3 +170,4 @@ The full ACS formal verification regime (Lean, Isabelle/HOL, cvc5, Z3) is not in
 | 1.1 | Wave 2 record: M2 scope, deviations and deferrals, board outcome, gate table updates, and the ACS section 78 safety applicability assessment. |
 | 1.2 | Wave 3 record: M3 delivery and checkpoint 3 storage reductions, resolved deviations, the narrowed `sc_pp_spelling` despliced view contract, the dedup scan deferral, and the smoke gate row. |
 | 1.3 | Wave 4 scope and checkpoint 1 record: M4 declarator engine and declaration parser, contract extensions, probed conformance basis, and diagnosed deviations. Checkpoint 2 record: the ctest foundation layers, integration findings, and the deferred core, fuzz, and reporting halves. |
+| 1.4 | Wave 4 checkpoint 3 record: the .gitignore CI repair and the three fuzz-found conformance fixes (undef/redefine dead body via sc_map_get, object-like ## paste, stringize source spacing per C23 6.10.5.1p4) with regression tests. |
