@@ -14,7 +14,7 @@
  * development of src/parser.c (wave 4 record). Unsupported forms
  * that GCC accepts (initializers, function definitions, constexpr,
  * variadic prototypes, non literal array bounds) are expected to be
- * REJECTED here with exactly one error: the spaceyc0 profile
+ * REJECTED here with at least one error: the spaceyc0 profile
  * diagnoses recognized-but-unimplemented constructs (design 1.4).
  *
  * Fixed documented caps: 8 captured symbol records, 32 bound name

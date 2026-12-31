@@ -25,3 +25,7 @@ extern const SC_Test *const sc_ctest_tests;
 extern size_t sc_ctest_tests_count;
 
 #endif
+
+/* Overflow latch: > 0 when any aggregate exceeded capacity (the
+ * stderr report fired; the harness fails the run loudly). */
+size_t sc_registry_overflow_count(void);

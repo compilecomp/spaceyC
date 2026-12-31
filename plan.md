@@ -1,7 +1,7 @@
 # Implementation Plan
 
 **Document ID:** PLAN-001
-**Version:** 1.5
+**Version:** 1.6
 **Status:** Active
 **Applicability:** spaceyC development waves
 **Governing standards:** ACS (`C standard.md`), DOC-001 (`doc standards.md`), spaceyC Design Specification v0.5 (`design.md`)
@@ -72,6 +72,8 @@ Known wave 2 deviations (each diagnosed explicitly, never silent):
 | Allocation audit | `scripts/audit_allocations.sh` | No direct `malloc`, `calloc`, `realloc`, `free`, `alloca`, VLA, or stdio use in `scstd/` or `src/` |
 | Coverage | `make coverage` | Line coverage for `scstd` and `src` reported; no unexplained empty suite |
 | Smoke | `make smoke` | End to end CLI run matches the expected preprocessed output and exit codes, including the `-o` publication rename and a spliced literal through `-E` |
+| ctest | `make ctest` | The testing framework binary builds under the strict warning set |
+| Framework check | `make ctest-check` | The curated corpus and regressions run green through the real pipeline, plus a bounded fuzz smoke (the commit profile; real fuzz campaigns are local only) |
 
 ## 5. Wave boundaries
 
@@ -101,7 +103,7 @@ Wave 4 delivers milestone M4 (declarators and declarations) and the C23 testing 
 | M4 | Declarator engine (`src/declarator.c`) | Pointer/array/function declarators bind in the C23 order; the op stack is watermark-reentrant without host recursion |
 | M4 | Declaration parser (`src/parser.c`) | Specifier collection and C23 combination rules, storage classes, typedefs, tag declarations, static_assert basic forms, symbol binding with linkage and redeclaration merging; unsupported constructs diagnosed by milestone |
 | INF | Type compatibility (`sc_type_compatible`), symbol merge (`sc_symbol_merge`), pp interner and decl stack accessors | Contract extensions recorded in the headers; suite green |
-| TST | Declarator and parser suites (`tests/parser/`) | 112 tests: binding-order battery, constraint taxonomy, positive and negative declaration forms, recovery, deep nesting |
+| TST | Declarator and parser suites (`tests/parser/`) | 111 tests at publication (117 after the review board): binding-order battery, constraint taxonomy, positive and negative declaration forms, recovery, deep nesting |
 | DOC | `plan.md`, `storage map.md` | Wave 4 record; storage inventory updated |
 
 ## 5.2 Wave 3 record
@@ -120,7 +122,7 @@ One deferral is recorded with this checkpoint: the source manager register dedup
 The checkpoint 3 review board (five reviewers against the governing standards) reported 4 major and 28 minor findings (duplicates between reviewers counted once); every finding was fixed and the board also found one conformance defect the suite had missed (macro engine copy sites recorded the raw source span length for spliced non identifier tokens, so stored spellings over-read their payloads), which was fixed with a regression test proven to fail against the old code.
 
 Checkpoint 3 followed the section 3 five agent working method against frozen headers and reran all local gates with the new regression tests: strict build, unit suite, sanitizers, stack report, allocation audit, smoke, and coverage. `storage map.md` version 2.0 records the resulting inventory.
-## 5.4 Wave 4 checkpoint 1 record (M4)
+## 5.3 Wave 4 checkpoint 1 record (M4)
 
 Checkpoint 1 delivers the declarator operation engine and the translation unit declaration parser. Every C23 acceptance and rejection rule in `src/parser.c` was probed against GCC 14.2 with `-std=c23 -pedantic-errors` during development (duplicate specifiers, specifier combination table, storage class rules, linkage rules, redeclaration compatibility, parameter adjustment, static_assert forms, literal suffix grammar including the `llu`/`lu` orders).
 
@@ -134,7 +136,7 @@ Known deviations, each diagnosed explicitly (design 1.4; never silently accepted
 4. Variadic prototypes, `constexpr`, `thread_local`, `typeof`, `alignas`, `_BitInt`, decimal floating, `_Atomic`, `_Complex`, `nullptr`, attribute specifiers, and aggregate member lists are recognized and diagnosed by milestone.
 5. Multi-character constants and exotic escape forms in the M4 basic literal grammar are diagnosed rather than given implementation-defined values.
 
-## 5.5 Wave 4 checkpoint 2 record (testing infrastructure, first half)
+## 5.4 Wave 4 checkpoint 2 record (testing infrastructure, first half)
 
 Checkpoint 2 lands the ctest framework's foundation layers against the frozen `testing/include/` contracts: the native platform boundary (`platform.c`, `filesystem_posix.c`, `clock_posix.c`, `process_posix.c`), process supervision with the bounded pool (`execution/`), compiler adapters (`candidate`, `gcc`, `clang`), the manifest and discovery layer with import provenance (`corpus/`), JSONL result and failure stores (`storage/`), the differential engine with the preprocessing normalizer and the oracle/classification rules (`differential/`), and the delta-debugging reducer (`reduction/`). Five harness self-test suites (process, manifest, adapter, differential, reduction) run in the main test binary through the same registry as the compiler suites.
 
@@ -142,7 +144,7 @@ Integration findings fixed during this checkpoint (each found by a local gate, n
 
 Deferred to the next checkpoint of this wave (recorded, not silent): the `ctest` CLI, config, registry, scheduler, runner, and reporting layers (`testing/core/`, `testing/reporting/`), the fuzz generators and the curated corpus suites (`testing/fuzz/`, `testing/suites/`), the local fuzz campaign driver (`scripts/run_fuzz.sh`), and the `ctest` Makefile targets. The frozen `testing/include/` contracts for all of them are committed.
 
-## 5.6 Wave 4 checkpoint 3 record (conformance fixes; CI repair)
+## 5.5 Wave 4 checkpoint 3 record (conformance fixes; CI repair)
 
 Checkpoint 3 repairs the checkpoint 2 push and lands the compiler conformance defects the wave 4 fuzz campaign and corpus verification found.
 
@@ -156,21 +158,27 @@ Conformance defects fixed, each with a regression test proven to fail against th
 
 The sandbox recycling during this checkpoint lost the pre-review working tree of the ctest core, reporting, and fuzz layers; they are rebuilt in the next checkpoint with the integration fixes already applied at the source (scheduler edge direction, adapter argv NULL sentinel, the tokenizing -E normalizer with digit separators, the summary-state initialization and test-level rate accounting).
 
-## 5.7 Wave 4 checkpoint 4 record (ctest completion; fuzz campaigns)
+## 5.6 Wave 4 checkpoint 4 record (ctest completion; fuzz campaigns)
 
 Checkpoint 4 completes the testing infrastructure and runs the local fuzz campaigns.
 
-Completed layers, rebuilt after the sandbox recycling with every integration fix at the source: the orchestration core (`testing/core/`: helpers, config, registry, scheduler, runner, main), the reporting layer (`testing/reporting/`: summary fold + four renderers), and the fuzz layer (`testing/fuzz/`: the registry with mix64, custom23, rawbytes, emi, and the external csmith/yarpgen adapters with exact setup reasons; the local-only campaign driver `scripts/run_fuzz.sh` and the CI-profile `scripts/ctest_selfcheck.sh`). The curated corpus: 55 manifests across preprocessing (18 positive incl. the three wave 4 conformance-fix pins, 3 negative), declarations (11 positive, 13 negative incl. 4 tagged spaceyc0 profile rejections), types (6), lexical (4), and 4 regression manifests; every case verified against `spaceyc -fsyntax-only` and GCC 14.2 `-std=c23 -pedantic-errors` (the profile-rejection cases verified as GCC-accepted by design).
+Completed layers, rebuilt after the sandbox recycling with every integration fix at the source: the orchestration core (`testing/core/`: helpers, config, registry, scheduler, runner, main), the reporting layer (`testing/reporting/`: summary fold + four renderers), and the fuzz layer (`testing/fuzz/`: the registry with mix64, custom23, rawbytes, emi, and the external csmith/yarpgen adapters with exact setup reasons; the local-only campaign driver `scripts/run_fuzz.sh` and the CI-profile `scripts/ctest_selfcheck.sh`). The curated corpus after the review board: 61 manifests — preprocessing (18 positive incl. the three wave 4 conformance-fix pins, 3 negative), declarations (11 positive, 15 negative incl. 6 tagged spaceyc0 profile rejections: initializers, function definitions, variadic, constexpr, constant-expression bounds, long double), types (6), lexical (4), and 4 regression manifests; every case verified against `spaceyc -fsyntax-only` and GCC 14.2 `-std=c23 -pedantic-errors` (the profile-rejection cases verified as GCC-accepted by design).
 
-Integration fixes baked in at the source (each found by a gate or the campaign, pinned by a unit test): the scheduler's reverse edges name the dependent (the release test stalls forever against the swapped edge); the adapter version probe's argv NULL sentinel (every adapter reported EFAULT-unavailable without it); the -E normalizer is a pp-token tokenizer (whitespace collapsing flagged the same token sequence; digit separators keep 1'506 one token); the summary fold initializes `entry_capacity_hint` explicitly (a stale value writes through NULL entries — a SEGV only with dirty stack reuse) and counts test-level verdicts for the applicable rate; the runner keeps its CtReport internal (aliasing it to the caller's RunSummary pointer overflowed the caller's stack — the exit-path SEGV); rejection expectations are candidate-scoped; reference compilers run `-pedantic-errors`; the TEST_FUZZ verdict is the fuzz contract (clean or diagnosed exit in 0..2, never a signal — a diagnosed rejection of byte soup is a pass for every compiler) and rawbytes runs without the -E differential (byte soup has no -E oracle).
+Integration fixes baked in at the source (each found by a gate or the campaign; the scheduler, fold, adapter, normalizer, and generator layers are pinned by unit tests, and the runner-level rules are exercised end to end by `make ctest-check`): the scheduler's reverse edges name the dependent (the release test stalls forever against the swapped edge); the adapter version probe's argv NULL sentinel (every adapter reported EFAULT-unavailable without it); the -E normalizer is a pp-token tokenizer (whitespace collapsing flagged the same token sequence; digit separators keep 1'506 one token); the summary fold initializes `entry_capacity_hint` explicitly (a stale value writes through NULL entries — a SEGV only with dirty stack reuse) and counts test-level verdicts for the applicable rate; the runner keeps its CtReport internal (aliasing it to the caller's RunSummary pointer overflowed the caller's stack — the exit-path SEGV); rejection expectations are candidate-scoped; reference compilers run `-pedantic-errors`; the TEST_FUZZ verdict is the fuzz contract (clean or diagnosed exit in 0..2, never a signal — a diagnosed rejection of byte soup is a pass for every compiler) and rawbytes runs without the -E differential (byte soup has no -E oracle).
 
 Campaign findings, both fixed with regression tests: an erroneous token in a `#define` replacement list (unterminated character constant; wave 4 rawbytes seed 14/17) latched the sticky resource fatal and `-E` exited 3 instead of 2 — the directive-body token source now classifies erroneous tokens as diagnosed lexical errors in both the fresh-pull and the lookahead-pushback branches, and the recovery records the real token so the rest of the file is not swallowed; and a zero-length spelling captured into a macro argument took the zero-byte arena request (NULL by contract) as exhaustion and latched the resource fatal — the ownership copy stores the empty spelling.
 
 Campaign results on the ASan/UBSan-instrumented candidate (three seeds, 250 iterations each): custom23 250/250 with 0 crashes and 0 timeouts per seed and every -E differential matching GCC; rawbytes 250/250 per seed (the robustness invariant holds; both findings above were found and fixed this checkpoint); emi 250/250 per seed. csmith and yarpgen are absent from this sandbox; the adapters report the exact setup reasons (set CSMITH / YARPPATH). `make ctest-check` and `scripts/ctest_selfcheck.sh` are the CI profile; `scripts/run_fuzz.sh` drives the real campaigns locally.
 
+## 5.7 Wave 4 review board record
+
+The five-agent review board (five reviewers against the governing standards: `C standard.md`, `doc standards.md`, `c23-compiler-testing-architecture.md`, `design.md`) examined the full wave 4 surface: the compiler changes (reviewer 1: declarator, parser, macro engine wave 4 sites, lexer; 20 findings), the platform/execution/adapter layers (reviewer 2: 19 findings), the orchestration core and differential engine (reviewer 3: 17 findings), the fuzz generators and corpus (reviewer 4: 12 findings, with empirical verification of 943 archived outputs, all 59 then-current corpus sources against both compilers, and a 120-file -E differential sample), and the tests and documentation (reviewer 5: 14 findings with exact capacity arithmetic). Every finding was fixed in four follow-up checkpoints with regression tests; the round-2 verification of reviewer 2's workspace self tests additionally exposed and fixed a real `platform_remove_tree` bug (the natural loop-end rmdir targeted the last unlinked child path instead of the directory).
+
+Probed dispositions recorded during the fixes: GCC 14.2 accepts `const const int` (duplicate qualifiers are legal in C23 mode) and `int f(void x);` (a named void parameter in a declaration), and rejects `int f(); int f(int);` (an empty parameter list IS the void prototype, matching the design's choice); each ruling is encoded in the tests. The `()` prototype flattening and the design's M5/M6/M8 profile rejections stay recorded deviations.
+
 ## 6. Verification level disclosure
 
-The wave 2 evidence level is unchanged from section 6 below: systematic empirical evidence (exhaustive unit suites, sanitizers, static analysis, allocation audit, GCC differential probes for preprocessor semantics) with no claim of formal proof. The Lean obligations remain planned for the proof stack installation wave.
+The wave 2 evidence level is unchanged from the disclosure below: systematic empirical evidence (exhaustive unit suites, sanitizers, static analysis, allocation audit, GCC differential probes for preprocessor semantics) with no claim of formal proof. The Lean obligations remain planned for the proof stack installation wave.
 
 The full ACS formal verification regime (Lean, Isabelle/HOL, cvc5, Z3) is not installed in this environment. Wave 1 therefore provides the strongest locally available assurance per ACS section 72.2 rung 7: exhaustive unit tests, sanitizers, static analysis, and differential checks, recorded as systematic empirical evidence. No claim of formal proof is made for wave 1. Installing the proof stack and discharging the design specification's Lean obligations is planned for a later wave.
 
@@ -184,3 +192,4 @@ The full ACS formal verification regime (Lean, Isabelle/HOL, cvc5, Z3) is not in
 | 1.3 | Wave 4 scope and checkpoint 1 record: M4 declarator engine and declaration parser, contract extensions, probed conformance basis, and diagnosed deviations. Checkpoint 2 record: the ctest foundation layers, integration findings, and the deferred core, fuzz, and reporting halves. |
 | 1.4 | Wave 4 checkpoint 3 record: the .gitignore CI repair and the three fuzz-found conformance fixes (undef/redefine dead body via sc_map_get, object-like ## paste, stringize source spacing per C23 6.10.5.1p4) with regression tests. |
 | 1.5 | Wave 4 checkpoint 4 record: the ctest core, reporting, and fuzz layers rebuilt with the integration fixes at the source; the curated corpus; the campaign findings (define-body and captured-argument erroneous tokens misclassified as resource failures) fixed with regression tests; campaign results. |
+| 1.6 | Wave 4 review board record: 82 findings across five reviewers, every one fixed with regression tests in four follow-up checkpoints (including a real platform bug the new workspace self tests exposed); the CI profile extended with ctest-check; the corpus at 61 manifests. |

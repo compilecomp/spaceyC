@@ -92,6 +92,18 @@ extern const size_t sc_storage_test_table_count;
 extern const SC_Test sc_generator_test_table[];
 extern const size_t sc_generator_test_table_count;
 
+/* Overflow latch (review board W4-R5): the stderr report stays, and
+ * the count lets harness_main fail the run loudly. Prototype in
+ * tests/test_registry.h. */
+static size_t sc_registry_overflow_latch;
+
+size_t sc_registry_overflow_count(void); /* prototype first */
+
+size_t sc_registry_overflow_count(void)
+{
+    return sc_registry_overflow_latch;
+}
+
 /* --- aggregate storage (the only definitions) ----------------------- */
 
 #define SC_STD_CAPACITY 256u
@@ -181,10 +193,12 @@ static void sc_registry_append(
             /* The loud write(2) above is the primary signal; the
              * array is full, so no sentinel fits — the stderr report
              * is the contract here, and the capacity constants are
-             * sized with checked headroom (scstd 82/256, lexer 48/256,
-             * source 22/128, the wave-3 preprocessor aggregate at
-             * 250/512, and the wave-3 types aggregate at 92/256 as of
-             * this writing) */
+             * sized with checked headroom (scstd 83/256, lexer 48/256,
+             * source 22/128, the preprocessor aggregate at 259/512,
+             * the types aggregate at 92/256, the parser aggregate at
+             * 117/256, and the ctest aggregate at 100/256 as of the
+             * wave 4 review close) */
+            ++sc_registry_overflow_latch;
             return;
         }
         dst[*used] = table[i];

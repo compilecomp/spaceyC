@@ -68,3 +68,8 @@ jobs:
       # printed into the log for inspection.
       - name: Coverage
         run: make coverage
+
+      # Wave 4: the framework self check (corpus, regressions, and a
+      # bounded fuzz smoke) is part of the commit profile.
+      - name: Framework check
+        run: make ctest-check

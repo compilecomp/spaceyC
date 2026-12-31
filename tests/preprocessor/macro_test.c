@@ -659,9 +659,11 @@ static void object_like_body_pastes(void)
 /*
  * Wave 4 fuzz finding (C23 6.10.5.1p4): the stringize spacing of a
  * substituted parameter series must take the BODY position's leading
- * whitespace context, not the expansion's own. The stored record's
- * HAD_WS bits are the input; this test pins them for a spliced
- * stringize case (the lexer set HAD_WS across the splice).
+ * whitespace context, not the expansion's own. This table-level test
+ * pins only that the definition stores; the BYTE-EXACT spacing is
+ * pinned by preprocessor_test.c's
+ * stringize_preserves_source_spacing_e_stream (the -E drain) and by
+ * the regression corpus manifest regression_pp_stringize_spacing.
  */
 static void stringize_spelling_preserves_source_spacing(void)
 {
