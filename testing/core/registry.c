@@ -78,18 +78,32 @@ void ct_registry_sort(CtRegistry *registry)
             const char *b = key.id;
             size_t k = 0u;
 
-            /* lexicographic byte order; NULL ids sort first */
-            while (a != NULL && b != NULL && a[k] != '\0' &&
-                   b[k] != '\0' && a[k] == b[k]) {
-                ++k;
+            /*
+             * Byte-lexicographic order with the prefix rule matching
+             * ct_ids_find (review board W4-R3 F6: the previous
+             * comparator ordered a PREFIX id AFTER its extension —
+             * c23.preprocessing.paste after paste_object — breaking
+             * the file's own id-order guarantee). a sorts after b
+             * when a is longer with b as a prefix, or the first
+             * differing byte of a is greater.
+             */
+            if (a == NULL) {
+                break; /* NULL sorts first: key stays put */
             }
-            if (a == NULL || (b != NULL && b[k] != '\0' &&
-                              (a[k] == '\0' || a[k] > b[k]))) {
+            if (b == NULL) {
                 registry->items[j] = registry->items[j - 1u];
                 --j;
-            } else {
-                break;
+                continue;
             }
+            while (a[k] != '\0' && b[k] != '\0' && a[k] == b[k]) {
+                ++k;
+            }
+            if (b[k] == '\0' ||
+                (a[k] != '\0' && a[k] > b[k])) {
+                break; /* a <= b: insertion point found */
+            }
+            registry->items[j] = registry->items[j - 1u];
+            --j;
         }
         registry->items[j] = key;
     }

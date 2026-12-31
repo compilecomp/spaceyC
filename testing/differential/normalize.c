@@ -133,10 +133,19 @@ static size_t normalize_literal_length(const char *in, size_t n,
     size_t j = i;
     char quote = '\0';
 
-    /* Prefix letters directly before the quote. */
+    /*
+     * Prefix letters directly before the quote. The u8 spelling is
+     * ONE prefix token (C23 6.4.7; review board W4-R3 F7: excluding
+     * digits stopped the scan at the 'u', splitting u8"x" into the
+     * identifier u8 and a bare literal — identical on both sides,
+     * so it masked a real candidate split as false agreement).
+     * Other digits still end the scan (L8"x" is L8 then "x").
+     */
     while (j < n && in[j] != '"' && in[j] != '\'' &&
            normalize_is_ident_byte((unsigned char)in[j]) &&
-           !normalize_is_digit((unsigned char)in[j])) {
+           (!normalize_is_digit((unsigned char)in[j]) ||
+            (j == i && in[j] == 'u' && j + 1u < n &&
+             in[j + 1u] == '8'))) {
         ++j;
     }
     if (j >= n || (in[j] != '"' && in[j] != '\'')) {
@@ -186,8 +195,18 @@ static size_t normalize_ppnumber_length(const char *in, size_t n,
             }
             break;
         }
-        if (normalize_is_ident_byte(byte) || byte == '.' ||
-            byte == (unsigned char)'\'') {
+        if (normalize_is_ident_byte(byte) || byte == '.') {
+            ++j;
+            continue;
+        }
+        /*
+         * C23 6.4.8: a digit separator continues the pp-number only
+         * strictly between two digits (review board W4-R3 F7: the
+         * previous blanket acceptance made 1'x one token).
+         */
+        if (byte == (unsigned char)'\'' && j > i && j + 1u < n &&
+            normalize_is_digit((unsigned char)in[j + 1u]) &&
+            normalize_is_digit((unsigned char)in[j - 1u])) {
             ++j;
             continue;
         }

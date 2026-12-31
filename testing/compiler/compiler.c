@@ -483,6 +483,12 @@ static CompileResult compile_unavailable_result(void)
     result.timed_out = false;
     result.crashed = false;
     result.output_truncated = false;
+    result.spawn_error = 0; /* launched-field sentinel: 0 = no spawn
+                             * attempt failed (the extension's round-2
+                             * fix: the constructor is the init point
+                             * for every result path, and an
+                             * indeterminate value here classified
+                             * every clean compile as infrastructure) */
     return result;
 }
 
@@ -522,7 +528,9 @@ CompileResult adapter_compile_driver(Compiler *self,
     spec.argv = vector.argv;
     spec.envp = NULL;      /* inherit the harness environment */
     spec.working_directory = NULL; /* paths are harness-CWD relative */
-    spec.timeout_ms = compile_timeout_ms();
+    spec.timeout_ms = request->timeout_ms != 0u
+                         ? request->timeout_ms
+                         : compile_timeout_ms();
     spec.max_stdout_bytes = COMPILE_MAX_CAPTURE;
     spec.max_stderr_bytes = COMPILE_MAX_CAPTURE;
 

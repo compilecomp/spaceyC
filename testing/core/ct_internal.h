@@ -186,7 +186,7 @@ typedef struct {
     OptimizationLevel optimization;
 } CtResultEntry;
 
-typedef struct {
+typedef struct CtReport {
     RunSummary summary;      /* FIRST member: renderers upcast */
     uint64_t diff_compared;
     uint64_t diff_match;
@@ -231,12 +231,19 @@ bool ct_summary_rate(const RunSummary *summary, uint64_t *numerator,
                      uint64_t *denominator);
 bool ct_summary_append_rate(const RunSummary *summary, SC_Buffer *out);
 
-/* Renderers read the summary and write a buffer; they never print
- * and never execute tests. */
-void render_terminal(const RunSummary *summary, SC_Buffer *out);
-void render_json(const RunSummary *summary, SC_Buffer *out);
-void render_junit(const RunSummary *summary, SC_Buffer *out);
-void render_markdown(const RunSummary *summary, SC_Buffer *out);
+/*
+ * Renderers read the full report (summary + detail entries) and
+ * write a buffer; they never print and never execute tests. The
+ * wave 4 review signature change (review board W4-R3 F14): the
+ * per-result entries are rendered — junit gains one testcase per
+ * entry with unit-consistent attributes (job-level counts belong
+ * to testcase attributes only; testsuite carries the test-level
+ * totals), terminal lists failures/skips/unresolved with reasons.
+ */
+void render_terminal(const CtReport *report, SC_Buffer *out);
+void render_json(const CtReport *report, SC_Buffer *out);
+void render_junit(const CtReport *report, SC_Buffer *out);
+void render_markdown(const CtReport *report, SC_Buffer *out);
 
 /* Local cstr length (no <string.h> anywhere in testing/). */
 size_t ct_cstr_len(const char *s);

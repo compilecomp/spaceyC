@@ -299,14 +299,27 @@ bool ct_summary_fold(CtSummaryState *state, const TestResult *result,
     {
         CtResultEntry *entry =
             &state->report.entries[state->report.entry_count];
+        char *reason = result->skip_reason != NULL
+                           ? ct_strdup(ar, result->skip_reason)
+                           : NULL;
+        char *failure_id = result->failure_id != NULL
+                               ? ct_strdup(ar, result->failure_id)
+                               : NULL;
 
+        /*
+         * Review board W4-R3 F13: an exhausted arena silently
+         * dropped the skip reason while the fold returned true —
+         * exactly the "skips carry a reason by construction"
+         * invariant the architecture forbids violating. Fail the
+         * fold so the runner flags the infrastructure error.
+         */
+        if ((result->skip_reason != NULL && reason == NULL) ||
+            (result->failure_id != NULL && failure_id == NULL)) {
+            return false;
+        }
         entry->test_id = id_copy;
-        entry->reason = result->skip_reason != NULL
-                            ? ct_strdup(ar, result->skip_reason)
-                            : NULL;
-        entry->failure_id = result->failure_id != NULL
-                                ? ct_strdup(ar, result->failure_id)
-                                : NULL;
+        entry->reason = reason;
+        entry->failure_id = failure_id;
         entry->status = result->status;
         entry->failure_class = klass;
         entry->compiler = result->compiler;

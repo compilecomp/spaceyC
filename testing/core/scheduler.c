@@ -119,8 +119,18 @@ bool ct_schedule_expand(CtSchedule *schedule, const CtRegistry *registry,
             }
         }
         executes = manifest->requires_runtime ? compiles : 0u;
+        /*
+         * Review board W4-R3 F1 (blocker): pass 1 must apply the
+         * SAME gate rule as pass 2. A compare job exists exactly
+         * when the manifest is differential (or force_differential)
+         * AND at least one GATE compiler (candidate or gcc) is
+         * enabled — counting it on any-enabled-compiler left
+         * phantom zeroed slots when both gates were disabled
+         * (ctest diff --with clang): 40 phantom jobs "compiling"
+         * items[0], a guaranteed stall, and exit 3.
+         */
         compare = (manifest->differential || force_differential) &&
-                  compiles != 0u;
+                  level_count != 0u;
         if (compare) {
             size_t k;
 
@@ -132,6 +142,9 @@ bool ct_schedule_expand(CtSchedule *schedule, const CtRegistry *registry,
                     }
                 }
             }
+            /* The compare job exists exactly when it has
+             * prerequisites (pass 2's gate_count rule). */
+            compare = compare_prereqs != 0u;
         }
         job_total += compiles + executes + (compare ? 1u : 0u);
         edge_total += executes + compare_prereqs;

@@ -32,6 +32,14 @@ typedef struct {
                                        borrowed, NULL terminated or
                                        extra_count entries */
     size_t extra_count;
+    /*
+     * Wave 4 review extension: the per-test process deadline from
+     * the manifest (architecture sections 7 and 9; review board
+     * W4-R3 F3: the field was validated but never applied). 0
+     * selects the adapter default (CTEST_COMPILE_TIMEOUT_MS clamped
+     * to [1s, 600s], default 30s).
+     */
+    uint64_t timeout_ms;
 } CompileRequest;
 
 typedef struct {

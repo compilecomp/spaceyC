@@ -12,6 +12,8 @@
 
 #include "testing/core/ct_internal.h"
 
+#include "scstd/memory.h"
+
 #include "testing/include/platform.h"
 
 #include <stddef.h>
@@ -47,30 +49,35 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    code = runner_execute(&config, &summary);
-    if (config.command == CT_COMMAND_RUN ||
-        config.command == CT_COMMAND_DIFF ||
-        config.command == CT_COMMAND_FUZZ) {
-        SC_Buffer out;
+    {
+        CtReport report;
 
-        if (sc_buffer_init(&out, arena, 0u) == SC_OK) {
-            switch (config.report_format) {
-            case CT_REPORT_JSON:
-                render_json(&summary, &out);
-                break;
-            case CT_REPORT_JUNIT:
-                render_junit(&summary, &out);
-                break;
-            case CT_REPORT_MARKDOWN:
-                render_markdown(&summary, &out);
-                break;
-            default:
-                render_terminal(&summary, &out);
-                break;
+        sc_memset(&report, 0, sizeof(report));
+        code = runner_execute(&config, &summary, &report);
+        if (config.command == CT_COMMAND_RUN ||
+            config.command == CT_COMMAND_DIFF ||
+            config.command == CT_COMMAND_FUZZ) {
+            SC_Buffer out;
+
+            if (sc_buffer_init(&out, arena, 0u) == SC_OK) {
+                switch (config.report_format) {
+                case CT_REPORT_JSON:
+                    render_json(&report, &out);
+                    break;
+                case CT_REPORT_JUNIT:
+                    render_junit(&report, &out);
+                    break;
+                case CT_REPORT_MARKDOWN:
+                    render_markdown(&report, &out);
+                    break;
+                default:
+                    render_terminal(&report, &out);
+                    break;
+                }
+                (void)platform_write_stdout(
+                    (const char *)sc_buffer_bytes(&out).data,
+                    sc_buffer_bytes(&out).length);
             }
-            (void)platform_write_stdout(
-                (const char *)sc_buffer_bytes(&out).data,
-                sc_buffer_bytes(&out).length);
         }
     }
     return code;

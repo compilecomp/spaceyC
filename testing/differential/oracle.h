@@ -61,8 +61,15 @@ FailureClass classify_outcome(const TestResult *result, TestKind kind);
  * exposed for the differential self tests). Drops GCC/clang
  * preprocessor linemarkers (lines whose first three bytes are '#',
  * ' ', and a digit, e.g. `# 1 "file.c"` and `# 0 "<built-in>"`),
- * then folds the remainder into a whitespace-collapsed token stream:
- * every run of space/tab/CR/LF becomes ONE separator byte (' '),
+ * then re-lexes the remainder into a CANONICAL TOKEN STREAM (the
+ * wave 4 tokenizer): one preprocessing token per line, its exact
+ * bytes followed by '\n' (identifiers, pp-numbers with digit
+ * separators, prefixed literals with u8, punctuators via
+ * longest-match). Two -E outputs represent the same token sequence
+ * exactly when their canonical streams are byte equal; whitespace
+ * differences and adjacency differences ("( *" vs "(*") compare
+ * EQUAL, and genuinely different token sequences stay DIFFERENT
+ * ("+ +" vs "++").
  * with no leading or trailing separator, so a missing final newline
  * never fabricates a mismatch. Non-whitespace bytes are compared
  * verbatim downstream.

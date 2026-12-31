@@ -227,8 +227,11 @@ int config_load(int argc, char **argv, CtConfig *config_out,
         }
         if (ct_cstr_equal(opt, "--iterations")) {
             CT_NEED_VALUE("--iterations");
-            if (!ct_parse_u64(argv[i], &config.fuzz_iterations)) {
-                CT_USAGE_FAIL("ctest: --iterations needs a number");
+            if (!ct_parse_u64(argv[i], &config.fuzz_iterations) ||
+                config.fuzz_iterations == 0u) {
+                CT_USAGE_FAIL("ctest: --iterations needs a positive"
+                              " number (review board W4-R3 F5: a zero"
+                              " campaign was a vacuous success)");
             }
             continue;
         }

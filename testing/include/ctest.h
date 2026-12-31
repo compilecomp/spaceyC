@@ -152,13 +152,30 @@ typedef struct {
  * unresolved results present. The command layer adds: 2 for usage
  * errors before any run.
  */
-int runner_execute(const CtConfig *config, RunSummary *summary_out);
+/* File-scope tag declaration: a tag first mentioned inside a
+ * prototype has prototype scope (a distinct type from every later
+ * definition — the classic trap); declaring it here makes
+ * struct CtReport one type across the declaration and the
+ * definition in testing/core/ct_internal.h. */
+struct CtReport;
+
+/*
+ * report_out (optional, wave 4 review extension): receives the full
+ * report the run folded — summary plus the per-result detail entries
+ * (ids, reasons, failure ids, classes; strings owned by the harness
+ * arena, valid for the process lifetime) and the differential
+ * agreement counts. The renderers read this; summary_out alone
+ * carries no detail data.
+ */
+int runner_execute(const CtConfig *config, RunSummary *summary_out,
+                   struct CtReport *report_out);
 
 /*
  * The differential engine (architecture section 11), exposed for
  * self tests. Compares two captured -E outputs after normalization
- * (drop GCC linemarkers `# <n> "file"`, collapse blank runs) and
- * returns the oracle decision. compare never treats a reference
+ * (drop GCC linemarkers `# <n> "file"`, then re-lex to a canonical
+ * token stream: one token per line — see testing/differential/
+ * oracle.h) and returns the oracle decision. compare never treats a reference
  * compiler as an infallible oracle: a mismatch is ORACLE_MISMATCH,
  * and eligibility flags are supplied by the manifest.
  */

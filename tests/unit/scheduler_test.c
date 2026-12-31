@@ -237,8 +237,162 @@ static void filtered_manifest_yields_no_jobs(void)
     SC_TEST_ASSERT(!ct_schedule_pending(&schedule));
     sc_arena_destroy(&arena);
 }
+/* ---- review board W4-R3 F1/F15 regressions --------------------------- */
+
+/*
+ * The blocker: with BOTH gate compilers (candidate, gcc) disabled a
+ * differential manifest must produce compile jobs and NO compare job
+ * — pass 1 previously counted a compare pass 2 never created,
+ * leaving phantom zeroed READY slots that stalled the run and
+ * executed items[0] under foreign test ids.
+ */
+static void review_both_gates_disabled_no_phantom_compare(void)
+{
+    SC_Arena arena;
+    CtRegistry registry;
+    CtSchedule schedule;
+    CtConfig config = make_config(false, false, true);
+    TestManifest m = make_manifest(sc_sched_id_diff, true, false);
+    size_t i;
+    size_t compare_jobs = 0u;
+    size_t compile_jobs = 0u;
+
+    SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
+    SC_TEST_ASSERT(ct_registry_init(&registry, &arena));
+    SC_TEST_ASSERT(ct_registry_add(&registry, &m));
+    SC_TEST_ASSERT(ct_schedule_expand(&schedule, &registry, &config,
+                                      false, &arena));
+    /* clang-only: 1 compiler x 2 levels = 2 compiles, 0 compares,
+     * and count matches the CRE ated jobs exactly. */
+    for (i = 0u; i < schedule.count; ++i) {
+        if (schedule.jobs[i].kind == JOB_COMPARE) {
+            ++compare_jobs;
+        } else {
+            ++compile_jobs;
+        }
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)compare_jobs, 0u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)compile_jobs, 2u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)schedule.count, 2u);
+    /* The whole graph drains with no stall. */
+    while (ct_schedule_pending(&schedule)) {
+        TestJob *job = ct_schedule_acquire_ready(&schedule);
+
+        SC_TEST_ASSERT(job != NULL); /* no phantom, no stall */
+        ct_schedule_complete(&schedule, job->job_id, true);
+    }
+    sc_arena_destroy(&arena);
+}
+
+/* force_differential compares EVERY selected manifest (gated on the
+ * enabled gate compilers). */
+static void review_force_differential_every_test(void)
+{
+    SC_Arena arena;
+    CtRegistry registry;
+    CtSchedule schedule;
+    CtConfig config = make_config(true, true, false);
+    TestManifest one = make_manifest(sc_sched_id_one, false, false);
+    TestManifest diff = make_manifest(sc_sched_id_diff, true, false);
+    size_t i;
+    size_t compare_jobs = 0u;
+
+    SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
+    SC_TEST_ASSERT(ct_registry_init(&registry, &arena));
+    SC_TEST_ASSERT(ct_registry_add(&registry, &one));
+    SC_TEST_ASSERT(ct_registry_add(&registry, &diff));
+    SC_TEST_ASSERT(ct_schedule_expand(&schedule, &registry, &config,
+                                      true, &arena));
+    for (i = 0u; i < schedule.count; ++i) {
+        if (schedule.jobs[i].kind == JOB_COMPARE) {
+            ++compare_jobs;
+            /* Candidate+gcc only: 2 compilers x 2 levels = 4 gates. */
+            SC_TEST_ASSERT_EQ_U64(
+                (uint64_t)schedule.jobs[i].prerequisite_count, 4u);
+        }
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)compare_jobs, 2u);
+    sc_arena_destroy(&arena);
+}
+
+/* requires_runtime chains EXECUTE jobs onto their compiles (one
+ * dependency each) and the compare gates include them. */
+static void review_execute_chain_counts(void)
+{
+    SC_Arena arena;
+    CtRegistry registry;
+    CtSchedule schedule;
+    CtConfig config = make_config(true, true, false);
+    TestManifest m = make_manifest(sc_sched_id_rel, true, true);
+    size_t compiles = 0u;
+    size_t executes = 0u;
+    size_t compares = 0u;
+    size_t i;
+
+    SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
+    SC_TEST_ASSERT(ct_registry_init(&registry, &arena));
+    SC_TEST_ASSERT(ct_registry_add(&registry, &m));
+    SC_TEST_ASSERT(ct_schedule_expand(&schedule, &registry, &config,
+                                      false, &arena));
+    for (i = 0u; i < schedule.count; ++i) {
+        switch (schedule.jobs[i].kind) {
+        case JOB_COMPILE:
+            ++compiles;
+            break;
+        case JOB_EXECUTE:
+            ++executes;
+            SC_TEST_ASSERT_EQ_U64(
+                (uint64_t)schedule.jobs[i].prerequisite_count, 1u);
+            break;
+        default:
+            ++compares;
+            /* gates = candidate+gcc compiles AND executes = 8. */
+            SC_TEST_ASSERT_EQ_U64(
+                (uint64_t)schedule.jobs[i].prerequisite_count, 8u);
+            break;
+        }
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)compiles, 4u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)executes, 4u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)compares, 1u);
+    sc_arena_destroy(&arena);
+}
+
+/* --opt intersecting a manifest's explicit levels: only the shared
+ * level produces jobs. */
+static char sc_sched_opt1[] = "O1";
+
+static void review_opt_intersection(void)
+{
+    SC_Arena arena;
+    CtRegistry registry;
+    CtSchedule schedule;
+    CtConfig config = make_config(true, false, false);
+    TestManifest m = make_manifest(sc_sched_id_one, false, false);
+
+    m.optimization_count = 1u;
+    m.optimization_levels[0] = OPT_O1;
+    config.only_opt = OPT_O1;
+    SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
+    SC_TEST_ASSERT(ct_registry_init(&registry, &arena));
+    SC_TEST_ASSERT(ct_registry_add(&registry, &m));
+    SC_TEST_ASSERT(ct_schedule_expand(&schedule, &registry, &config,
+                                      false, &arena));
+    /* 1 compiler x the 1 shared level. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)schedule.count, 1u);
+    SC_TEST_ASSERT(schedule.jobs[0].optimization == OPT_O1);
+    (void)sc_sched_opt1;
+    sc_arena_destroy(&arena);
+}
+
+
 
 const SC_Test sc_scheduler_test_table[] = {
+    {"scheduler/review_both_gates_disabled",
+     review_both_gates_disabled_no_phantom_compare},
+    {"scheduler/review_force_differential", review_force_differential_every_test},
+    {"scheduler/review_execute_chain", review_execute_chain_counts},
+    {"scheduler/review_opt_intersection", review_opt_intersection},
     {"scheduler/expand_three_compilers", expand_counts_three_compilers},
     {"scheduler/compare_gates_candidate_gcc_only",
      compare_gates_candidate_and_gcc_only},

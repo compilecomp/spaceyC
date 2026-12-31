@@ -44,6 +44,8 @@
 bool ct_json_escape(SC_Buffer *buffer, const char *text);
 bool workspace_write_capture(const char *workspace_dir, const char *name,
                              const char *data, size_t size);
+/* The read-arena release channel (testing/platform/platform.c). */
+void platform_internal_read_release(char *data);
 
 /* ---- state ------------------------------------------------------------------ */
 
@@ -121,32 +123,74 @@ static char *ct_run_strdup(RunnerState *st, const char *text)
     return ct_strdup(&st->run_arena, text);
 }
 
-/* Best-effort commit provenance: reads .git/HEAD and the ref file it
- * names directly (no subprocess; detached/packed refs may miss —
- * recorded as null by the store). */
+/*
+ * Review board W4-R3 F10: sc_buffer_bytes exposes only the FIRST
+ * chunk and the payload is not NUL terminated, so printing it with a
+ * cstr-length helper reads past the written bytes. This variant
+ * terminates the buffer (one byte; the append may allocate a new
+ * chunk safely BEFORE the view is taken) and writes by length.
+ */
+static void ct_print_buf(SC_Buffer *buffer)
+{
+    SC_Bytes bytes;
+
+    if (buffer == NULL) {
+        return;
+    }
+    (void)ct_append_char(buffer, '\0');
+    bytes = sc_buffer_bytes(buffer);
+    if (bytes.data != NULL && bytes.length > 0u) {
+        (void)platform_write_stdout((const char *)bytes.data,
+                                    bytes.length - 1u);
+    }
+}
+
+/*
+ * Best-effort commit provenance (review board W4-R3 F9 hardened):
+ * reads .git/HEAD and the ref file it names directly under the
+ * configured root (no subprocess; detached and packed refs may
+ * miss — recorded as null by the store). Every buffer is bounds
+ * checked, the hash is hex validated, and both read buffers are
+ * released to the platform read arena.
+ */
 static const char *ct_repo_commit(RunnerState *st)
 {
+    static const char release_note[] = "(platform read release)";
     char head[256];
+    char head_path[CT_PATH_WINDOW];
     size_t size = 0u;
     char *data = NULL;
+    size_t used = 0u;
+    size_t i;
+    const char *root = st->config->repo_root;
 
-    if (!platform_read_file(".git/HEAD", &data, &size) ||
+    (void)release_note;
+    /* <root>/.git/HEAD with a bounds-checked join. */
+    for (i = 0u; root[i] != '\0' && used + 1u < sizeof(head_path);
+         ++i) {
+        head_path[used++] = root[i];
+    }
+    for (i = 0u; i < 10u && used + 1u < sizeof(head_path); ++i) {
+        head_path[used++] = "/.git/HEAD"[i];
+    }
+    head_path[used] = '\0';
+
+    if (!platform_read_file(head_path, &data, &size) ||
         data == NULL) {
         return NULL;
     }
-    if (size >= sizeof(head)) {
+    if (size == 0u || size >= sizeof(head)) {
+        platform_internal_read_release(data);
         return NULL;
     }
-    {
-        size_t i;
-
-        for (i = 0u; i < size; ++i) {
-            head[i] = data[i];
-        }
+    for (i = 0u; i < size; ++i) {
+        head[i] = data[i];
     }
     head[size] = '\0';
-    if (head[0] == 'r' && head[1] == 'e' && head[2] == 'f' &&
-        head[3] == ':' && head[4] == ' ') {
+    platform_internal_read_release(data);
+
+    if (size >= 5u && head[0] == 'r' && head[1] == 'e' &&
+        head[2] == 'f' && head[3] == ':' && head[4] == ' ') {
         char ref[256];
         char *ref_data = NULL;
         size_t ref_size = 0u;
@@ -160,15 +204,29 @@ static const char *ct_repo_commit(RunnerState *st)
         ref[j] = '\0';
         if (ref[0] != '\0' &&
             platform_read_file(ref, &ref_data, &ref_size) &&
-            ref_data != NULL && ref_size >= 7u) {
+            ref_data != NULL && ref_size >= 40u) {
             char *commit = ct_run_strdup(st, ref_data);
 
+            platform_internal_read_release(ref_data);
             if (commit != NULL) {
-                commit[40] = '\0'; /* SHA-1 hex; stop at the newline */
-                if (commit[0] >= '0' && commit[0] <= 'f') {
-                    return commit;
+                size_t k;
+
+                commit[40] = '\0';
+                for (k = 0u; k < 40u; ++k) {
+                    char c = commit[k];
+                    bool hex = (c >= '0' && c <= '9') ||
+                               (c >= 'a' && c <= 'f');
+
+                    if (!hex) {
+                        return NULL; /* not a hash: unknown */
+                    }
                 }
+                return commit;
             }
+            return NULL;
+        }
+        if (ref_data != NULL) {
+            platform_internal_read_release(ref_data);
         }
         return NULL; /* packed refs: honestly unknown */
     }
@@ -278,6 +336,8 @@ static CompileRequest ct_request_for(const TestManifest *manifest,
     request.preprocess_only = preprocess_only;
     request.extra_args = NULL;
     request.extra_count = 0u;
+    /* The manifest's per-test deadline (review board W4-R3 F3). */
+    request.timeout_ms = manifest->timeout_ms;
     return request;
 }
 
@@ -427,6 +487,53 @@ static void ct_run_compile_job(RunnerState *st, TestJob *job,
         return;
     }
 
+    /*
+     * A reference compiler REJECTING a compile_pass source is a
+     * disagreement to investigate (architecture section 11: no
+     * false oracle certainty), never a suite failure: the candidate
+     * verdict stands, the job records the disagreement. Review board
+     * W4-R3 F2 restored the pinned rule the wave 4 record states.
+     */
+    if (job->compiler != COMPILER_CANDIDATE &&
+        manifest->kind == TEST_COMPILE_PASS) {
+        CompileResult probe;
+        CompileRequest probe_request = ct_request_for(manifest, job,
+                                                      false);
+
+        probe = compiler_compile(compiler, &probe_request);
+        if (probe.timed_out || probe.crashed) {
+            /* The reference observation is a timeout or crash: a
+             * compiler-level contract violation that IS a real
+             * finding (architecture section 13), never a
+             * disagreement skip. */
+            result_out->duration_ms = probe.duration_ms;
+            if (probe.timed_out) {
+                result_out->status = TEST_STATUS_TIMEOUT;
+            } else {
+                result_out->status = TEST_STATUS_CRASH;
+            }
+            result_out->compiler_exit_code = -1;
+            compiler_result_destroy(&probe);
+            return;
+        }
+        if (!probe.success) {
+            result_out->status = TEST_STATUS_SKIP;
+            result_out->skip_reason =
+                "reference compiler rejected the source; candidate"
+                " verdict stands; investigate the disagreement";
+            result_out->compiler_exit_code = probe.exit_code;
+            result_out->duration_ms = probe.duration_ms;
+            compiler_result_destroy(&probe);
+            return;
+        }
+        /* The reference accepts: record the agreeing pass. */
+        result_out->status = TEST_STATUS_PASS;
+        result_out->compiler_exit_code = probe.exit_code;
+        result_out->duration_ms = probe.duration_ms;
+        compiler_result_destroy(&probe);
+        return;
+    }
+
     request = ct_request_for(manifest, job, false);
     compile = compiler_compile(compiler, &request);
     result_out->duration_ms = compile.duration_ms;
@@ -473,7 +580,13 @@ static void ct_run_compile_job(RunnerState *st, TestJob *job,
         status = ct_resolve_verdict(met, manifest->xfail);
     }
     result_out->status = status;
-    *sched_success = status == TEST_STATUS_PASS;
+    /*
+     * XPASS releases dependents (review board W4-R3 F12): a stale
+     * xfail now passing must not withhold the downstream evidence
+     * that would resolve it — execute and compare jobs still run.
+     */
+    *sched_success = status == TEST_STATUS_PASS ||
+                     status == TEST_STATUS_XPASS;
 
     if (status != TEST_STATUS_PASS && status != TEST_STATUS_SKIP &&
         status != TEST_STATUS_XFAIL && st->failures != NULL &&
@@ -646,6 +759,17 @@ static void ct_pipeline_run(RunnerState *st)
     }
 }
 
+/*
+ * Review board W4-R3 F4: synthetic records (discovery errors,
+ * validation errors, unavailable-generator skips) must never share
+ * job ids with real scheduler jobs. Real ids are 0..count-1; the
+ * synthetic space descends from UINT64_MAX.
+ */
+static uint64_t ct_synthetic_job_id(uint64_t *seq)
+{
+    return UINT64_MAX - (*seq)++;
+}
+
 /* ---- validation ------------------------------------------------------------------------------------- */
 
 static void ct_surface_discovery_errors(RunnerState *st)
@@ -661,8 +785,7 @@ static void ct_surface_discovery_errors(RunnerState *st)
         infra.optimization = OPT_O0;
         infra.status = TEST_STATUS_INFRA_ERROR;
         infra.skip_reason = st->registry.bad_messages[i];
-        ct_record(st, (uint64_t)st->schedule_job_count +
-                          (uint64_t)st->synthetic_seq++,
+        ct_record(st, ct_synthetic_job_id(&st->synthetic_seq),
                   &infra, FAIL_INFRA_MANIFEST);
     }
 }
@@ -693,7 +816,7 @@ static void ct_validate_registry(RunnerState *st)
             infra.optimization = OPT_O0;
             infra.status = TEST_STATUS_INFRA_ERROR;
             infra.skip_reason = ct_run_strdup(st, problem);
-            ct_record(st, (uint64_t)st->synthetic_seq++, &infra,
+            ct_record(st, ct_synthetic_job_id(&st->synthetic_seq), &infra,
                       FAIL_INFRA_MANIFEST);
             /* Exclude: compact down. */
             {
@@ -752,6 +875,19 @@ static int ct_command_corpus_run(RunnerState *st, bool discover_corpus,
         return ct_exit_code(st);
     }
     st->schedule_job_count = st->schedule.count;
+    /*
+     * Review board W4-R3 F5(b): a zero-job run (typo'd filter, a
+     * --opt intersection that selected nothing) must never read as a
+     * green build. The applicable-rate "n/a" is not loud enough for
+     * CI: record the condition and exit 4 (validation incomplete).
+     */
+    if (st->schedule.count == 0u) {
+        ct_print("ctest: no tests matched the filters under ",
+                 st->config->repo_root,
+                 " (nothing executed; exit 4 by policy)");
+        st->infra_failed = false;
+        return 4;
+    }
     ct_pipeline_run(st);
 
     if (force_differential) {
@@ -771,8 +907,7 @@ static int ct_command_corpus_run(RunnerState *st, bool discover_corpus,
             ct_append_str(&b,
                           " comparisons (counts, not a correctness"
                           " measure)")) {
-            ct_print((const char *)sc_buffer_bytes(&b).data, NULL,
-                     NULL);
+            ct_print_buf(&b);
         }
     }
     return ct_exit_code(st);
@@ -817,7 +952,7 @@ static int ct_command_fuzz(RunnerState *st)
         skip.skip_reason = info.unavailable_reason != NULL
                                ? info.unavailable_reason
                                : "generator unavailable";
-        ct_record(st, (uint64_t)st->synthetic_seq++, &skip,
+        ct_record(st, ct_synthetic_job_id(&st->synthetic_seq), &skip,
                   FAIL_CLASS_NONE);
         ct_print("fuzz: generator unavailable: ",
                  info.unavailable_reason, NULL);
@@ -920,7 +1055,7 @@ static int ct_command_fuzz(RunnerState *st)
                 " stopped)";
             infra.compiler = COMPILER_CANDIDATE;
             infra.optimization = OPT_O0;
-            ct_record(st, (uint64_t)st->synthetic_seq++, &infra,
+            ct_record(st, ct_synthetic_job_id(&st->synthetic_seq), &infra,
                       FAIL_INFRA_PROCESS);
             break;
         }
@@ -1056,9 +1191,22 @@ static int ct_command_replay(RunnerState *st)
          status == TEST_STATUS_TIMEOUT)
             ? "REPRODUCED"
             : "not reproduced";
-    ct_print("replay ", st->config->failure_id, ": ");
-    ct_print(reproduced, " (", test_status_name(status));
-    ct_print(")", NULL, NULL);
+    /* One line, one write (review board W4-R3 F11: three ct_print
+     * calls each appended a newline and garbled the output). */
+    {
+        SC_Buffer line;
+
+        if (sc_buffer_init(&line, &st->run_arena, 0u) == SC_OK &&
+            ct_append_str(&line, "replay ") &&
+            ct_append_str(&line, st->config->failure_id) &&
+            ct_append_str(&line, ": ") &&
+            ct_append_str(&line, reproduced) &&
+            ct_append_str(&line, " (") &&
+            ct_append_str(&line, test_status_name(status)) &&
+            ct_append_str(&line, ")")) {
+            ct_print_buf(&line);
+        }
+    }
     return status == TEST_STATUS_FAIL || status == TEST_STATUS_CRASH ||
                    status == TEST_STATUS_TIMEOUT
                ? 1
@@ -1157,8 +1305,7 @@ static int ct_command_list(RunnerState *st, bool run_discovery)
             ct_append_str(&b, "discovered ") &&
             ct_append_u64(&b, (uint64_t)st->registry.count) &&
             ct_append_str(&b, " tests")) {
-            ct_print((const char *)sc_buffer_bytes(&b).data, NULL,
-                     NULL);
+            ct_print_buf(&b);
         }
     }
     return 0;
@@ -1166,7 +1313,8 @@ static int ct_command_list(RunnerState *st, bool run_discovery)
 
 /* ---- runner_execute ------------------------------------------------------------------------------------------ */
 
-int runner_execute(const CtConfig *config, RunSummary *summary_out)
+int runner_execute(const CtConfig *config, RunSummary *summary_out,
+                   CtReport *report_out)
 {
     RunnerState st;
     SC_Arena *harness;
@@ -1226,6 +1374,10 @@ int runner_execute(const CtConfig *config, RunSummary *summary_out)
                  ++i) {
                 st.run_id[used++] = stamp[i];
             }
+        }
+        if (used + 1u >= sizeof(st.run_id)) {
+            sc_arena_destroy(&st.run_arena);
+            return 3;
         }
         st.run_id[used++] = '-';
         do {
@@ -1315,11 +1467,16 @@ int runner_execute(const CtConfig *config, RunSummary *summary_out)
     }
 
     ct_adapters_destroy(&st);
-    /* Publish the folded summary to the caller (exact-size copy;
-     * never alias the internal report storage). */
+    /* Publish the folded summary (exact-size copy; never alias the
+     * internal report storage) and, when asked, the full report
+     * (detail entries included: their strings live in the harness
+     * arena, valid for the process lifetime). */
     st.report->summary = st.fold.report.summary;
     if (summary_out != NULL) {
         *summary_out = st.report->summary;
+    }
+    if (report_out != NULL) {
+        *report_out = st.fold.report;
     }
     sc_arena_destroy(&st.run_arena);
     return result;

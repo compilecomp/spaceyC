@@ -30,8 +30,8 @@ static TestResult make_result(const char *id, TestStatus status)
     return r;
 }
 
-static int render_contains(void (*fn)(const RunSummary *, SC_Buffer *),
-                           const RunSummary *summary,
+static int render_contains(void (*fn)(const CtReport *, SC_Buffer *),
+                           const CtReport *report,
                            const char *needle)
 {
     SC_Arena arena;
@@ -44,7 +44,10 @@ static int render_contains(void (*fn)(const RunSummary *, SC_Buffer *),
         sc_buffer_init(&buffer, &arena, 0u) != SC_OK) {
         return -1;
     }
-    fn(summary, &buffer);
+    fn(report, &buffer);
+    /* Terminate before the byte scan (render payloads are not NUL
+     * terminated; review board W4-R3 F10c). */
+    (void)ct_append_char(&buffer, '\0');
     bytes = sc_buffer_bytes(&buffer);
     for (i = 0u; i + needle_len <= bytes.length; ++i) {
         const char *text = (const char *)bytes.data;
@@ -235,13 +238,13 @@ static void terminal_render_content(void)
     r = make_result("render.one", TEST_STATUS_PASS);
     SC_TEST_ASSERT(ct_summary_fold(&state, &r, FAIL_CLASS_NONE));
     {
-        const RunSummary *s = &state.report.summary;
+        const CtReport *rep = &state.report;
 
-        SC_TEST_ASSERT(render_contains(render_terminal, s,
+        SC_TEST_ASSERT(render_contains(render_terminal, rep,
                                        "applicable pass rate") == 1);
-        SC_TEST_ASSERT(render_contains(render_terminal, s,
+        SC_TEST_ASSERT(render_contains(render_terminal, rep,
                                        "passed:") == 1);
-        SC_TEST_ASSERT(render_contains(render_terminal, s, "1/1") == 1);
+        SC_TEST_ASSERT(render_contains(render_terminal, rep, "1/1") == 1);
     }
     sc_arena_destroy(&arena);
 }
@@ -257,14 +260,14 @@ static void json_render_well_formed(void)
     r = make_result("render.json", TEST_STATUS_PASS);
     SC_TEST_ASSERT(ct_summary_fold(&state, &r, FAIL_CLASS_NONE));
     {
-        const RunSummary *s = &state.report.summary;
+        const CtReport *rep = &state.report;
 
-        SC_TEST_ASSERT(render_contains(render_json, s,
+        SC_TEST_ASSERT(render_contains(render_json, rep,
                                        "\"tests_total\"") == 1);
-        SC_TEST_ASSERT(render_contains(render_json, s,
+        SC_TEST_ASSERT(render_contains(render_json, rep,
                                        "\"passed\"") == 1);
-        SC_TEST_ASSERT(render_contains(render_json, s, "{") == 1);
-        SC_TEST_ASSERT(render_contains(render_json, s, "}") == 1);
+        SC_TEST_ASSERT(render_contains(render_json, rep, "{") == 1);
+        SC_TEST_ASSERT(render_contains(render_json, rep, "}") == 1);
     }
     sc_arena_destroy(&arena);
 }
@@ -280,12 +283,14 @@ static void junit_render_structure(void)
     r = make_result("render.junit", TEST_STATUS_PASS);
     SC_TEST_ASSERT(ct_summary_fold(&state, &r, FAIL_CLASS_NONE));
     {
-        const RunSummary *s = &state.report.summary;
+        const CtReport *rep = &state.report;
 
-        SC_TEST_ASSERT(render_contains(render_junit, s,
+        SC_TEST_ASSERT(render_contains(render_junit, rep,
                                        "<testsuites") == 1);
-        SC_TEST_ASSERT(render_contains(render_junit, s,
+        SC_TEST_ASSERT(render_contains(render_junit, rep,
                                        "<testsuite") == 1);
+        SC_TEST_ASSERT(render_contains(render_junit, rep,
+                                       "<testcase") == 1);
     }
     sc_arena_destroy(&arena);
 }
@@ -301,12 +306,12 @@ static void markdown_render_table(void)
     r = make_result("render.md", TEST_STATUS_FAIL);
     SC_TEST_ASSERT(ct_summary_fold(&state, &r, FAIL_FRONTEND));
     {
-        const RunSummary *s = &state.report.summary;
+        const CtReport *rep = &state.report;
 
-        SC_TEST_ASSERT(render_contains(render_markdown, s, "|") == 1);
-        SC_TEST_ASSERT(render_contains(render_markdown, s,
+        SC_TEST_ASSERT(render_contains(render_markdown, rep, "|") == 1);
+        SC_TEST_ASSERT(render_contains(render_markdown, rep,
                                        "passed") == 1);
-        SC_TEST_ASSERT(render_contains(render_markdown, s,
+        SC_TEST_ASSERT(render_contains(render_markdown, rep,
                                        "failed") == 1);
     }
     sc_arena_destroy(&arena);
