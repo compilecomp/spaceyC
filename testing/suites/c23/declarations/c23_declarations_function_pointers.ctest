@@ -1,0 +1,9 @@
+id = c23.declarations.function_pointers
+standard = c23
+category = declarations
+kind = compile_pass
+source = fn_pointers.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = decl

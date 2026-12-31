@@ -1,0 +1,6 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-189.c:1:14: error: stray ‘#’ in program
+    1 | extern int sh#endifared_counter;
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-189.c:1:15: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘endifared_counter’
+    1 | extern int sh#endifared_counter;
+      |               ^~~~~~~~~~~~~~~~~

@@ -1,0 +1,9 @@
+id = c23.types.builtin_acceptance
+standard = c23
+category = types
+kind = compile_pass
+source = builtin_acceptance.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = types

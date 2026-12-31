@@ -1,0 +1,9 @@
+id = c23.declarations.void_char
+standard = c23
+category = declarations
+kind = compile_fail
+source = void_char.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = decl,negative

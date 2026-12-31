@@ -1,0 +1,10 @@
+id = c23.preprocessing.spliced_literal
+standard = c23
+category = preprocessing
+kind = compile_pass
+source = spliced_literal.c
+expected_compile = success
+differential = true
+requires_runtime = false
+timeout_ms = 10000
+tags = pp,splice

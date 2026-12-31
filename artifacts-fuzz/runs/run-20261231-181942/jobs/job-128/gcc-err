@@ -1,0 +1,6 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-18.c:5:1: error: missing terminating " character
+    5 | "unterminatedint joined[J##OIN(LIMIT, ##2)];
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-18.c:5:1: error: missing terminating " character
+    5 | "unterminatedint joined[J##OIN(LIMIT, ##2)];
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

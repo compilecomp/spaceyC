@@ -1,0 +1,9 @@
+id = c23.types.enum_forward_rejected
+standard = c23
+category = types
+kind = compile_fail
+source = enum_forward.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = types,negative

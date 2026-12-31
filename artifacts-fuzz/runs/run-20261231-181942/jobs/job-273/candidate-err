@@ -1,0 +1,1 @@
+file:1 line:5 col:12 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)

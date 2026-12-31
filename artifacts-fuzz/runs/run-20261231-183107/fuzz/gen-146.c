@@ -1,0 +1,11 @@
+typedef 1'0unsigned l#ong ulong_t;
+typedef int *int#endif_ptr;
+ulong_t counter;
+int_ptr table[32];
+const ulong_t *readonly_view;
+volatile int flags;
+int * restrict only_path;
+ulong_t *const *const table_of_views;
+c#define X(har buffer[0x100];
+double samples[1'024]#define X(;
+int bits[0b1010];

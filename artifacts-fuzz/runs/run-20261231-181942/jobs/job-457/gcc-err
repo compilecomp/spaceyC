@@ -1,0 +1,31 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:1:11: error: stray ‘##’ in program
+    1 | static_ass##ert(1);
+      |           ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:1:1: error: unknown type name ‘static_ass’
+    1 | static_ass##ert(1);
+      | ^~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:1:17: error: expected declaration specifiers or ‘...’ before numeric constant
+    1 | static_ass##ert(1);
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:3:5: error: stray ‘#’ in program
+    3 | st0b#if 0atic_assert(42, "the answer");
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:3:6: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘if’
+    3 | st0b#if 0atic_assert(42, "the answer");
+      |      ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:3:9: error: invalid suffix "atic_assert" on integer constant
+    3 | st0b#if 0atic_assert(42, "the answer");
+      |         ^~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:4:9: error: stray ‘#’ in program
+    4 | struct n#ode;
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:8:6: error: empty character constant
+    8 | stati''c_assert(7, "l#define X(ucky");
+      |      ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:8:6: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before '\x0'
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum status;
+      |      ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-65.c:4:10: error: storage size of ‘ode’ isn’t known
+    4 | struct n#ode;
+      |          ^~~

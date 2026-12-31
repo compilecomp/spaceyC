@@ -1,0 +1,9 @@
+id = c23.declarations.missing_type
+standard = c23
+category = declarations
+kind = compile_fail
+source = missing_type.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = decl,negative

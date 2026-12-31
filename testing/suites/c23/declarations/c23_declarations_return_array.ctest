@@ -1,0 +1,9 @@
+id = c23.declarations.return_array
+standard = c23
+category = declarations
+kind = compile_fail
+source = return_array.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = decl,negative

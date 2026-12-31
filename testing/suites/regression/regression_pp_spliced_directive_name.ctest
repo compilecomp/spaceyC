@@ -1,0 +1,12 @@
+id = regression.pp.spliced_directive_name
+standard = c23
+category = regression
+kind = regression
+source = regression_pp_spliced_directive_name.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = regression
+# # Wave 2 conformance defect: spliced directive names were
+# # compared unjoined, so '#de<newline>fine' was rejected.
+# 

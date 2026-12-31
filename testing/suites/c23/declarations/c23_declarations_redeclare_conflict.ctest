@@ -1,0 +1,9 @@
+id = c23.declarations.redeclare_conflict
+standard = c23
+category = declarations
+kind = compile_fail
+source = redecl_conflict.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = decl,negative

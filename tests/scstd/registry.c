@@ -81,6 +81,16 @@ extern const SC_Test sc_differential_test_table[];
 extern const size_t sc_differential_test_table_count;
 extern const SC_Test sc_reduction_test_table[];
 extern const size_t sc_reduction_test_table_count;
+extern const SC_Test sc_config_test_table[];
+extern const size_t sc_config_test_table_count;
+extern const SC_Test sc_scheduler_test_table[];
+extern const size_t sc_scheduler_test_table_count;
+extern const SC_Test sc_reporting_test_table[];
+extern const size_t sc_reporting_test_table_count;
+extern const SC_Test sc_storage_test_table[];
+extern const size_t sc_storage_test_table_count;
+extern const SC_Test sc_generator_test_table[];
+extern const size_t sc_generator_test_table_count;
 
 /* --- aggregate storage (the only definitions) ----------------------- */
 
@@ -270,4 +280,24 @@ __attribute__((constructor)) static void sc_registry_fill(void)
                        &sc_ctest_tests_count, "reduction",
                        sc_reduction_test_table,
                        sc_reduction_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "config",
+                       sc_config_test_table,
+                       sc_config_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "scheduler",
+                       sc_scheduler_test_table,
+                       sc_scheduler_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "reporting",
+                       sc_reporting_test_table,
+                       sc_reporting_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "storage",
+                       sc_storage_test_table,
+                       sc_storage_test_table_count);
+    sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
+                       &sc_ctest_tests_count, "generator",
+                       sc_generator_test_table,
+                       sc_generator_test_table_count);
 }

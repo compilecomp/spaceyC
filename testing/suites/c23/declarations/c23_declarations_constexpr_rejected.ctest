@@ -1,0 +1,9 @@
+id = c23.declarations.constexpr_rejected
+standard = c23
+category = declarations
+kind = compile_fail
+source = constexpr.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = profile-rejection,decl

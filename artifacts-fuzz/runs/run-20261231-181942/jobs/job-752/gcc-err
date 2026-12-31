@@ -1,0 +1,25 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:2:1: error: data definition has no type or storage class
+    2 | tyint_ptr;
+      | ^~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:2:1: error: type defaults to ‘int’ in declaration of ‘tyint_ptr’ [-Wimplicit-int]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:4:1: error: unknown type name ‘int_ptr’
+    4 | int_ptr table[32];
+      | ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:5:25: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘}’ token
+    5 | const ulong_t *readonly_}view;
+      |                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:5:26: error: data definition has no type or storage class
+    5 | const ulong_t *readonly_}view;
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:5:26: error: type defaults to ‘int’ in declaration of ‘view’ [-Wimplicit-int]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:8:30: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘]’ token
+    8 | ulong_t *const *const table_o]f_vvews;
+      |                              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:9:14: error: expected ‘]’ before ‘)’ token
+    9 | char buffer[0)x100];
+      |              ^
+      |              ]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:11:1: error: data definition has no type or storage class
+   11 | in;
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-107.c:11:1: error: type defaults to ‘int’ in declaration of ‘in’ [-Wimplicit-int]

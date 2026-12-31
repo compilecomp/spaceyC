@@ -1,0 +1,15 @@
+#define LIMIT 64
+#define WIDE(x) xOIN(a, b) a ## b
+#definex
+int joined[JOIN(LIMIT, 2)];
+st
+atic_assert(1, TEXT(LIMIT is fine));
+#if LIMIT > 32
+int big_enough;
+#elif LIMIT > 16
+int medium;
+#else
+int small;
+#endif
+#undef WIfine WIDE(x) W x
+int after_redefine;

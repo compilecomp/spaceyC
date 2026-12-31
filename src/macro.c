@@ -1410,6 +1410,29 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
         SC_String spelling = ex->spell(ex->spell_user, tok);
         char *copy;
         const SC_MacroOrigin *last;
+        /*
+         * A zero length spelling is a LEGAL token (the synthetic
+         * ERROR token carries no bytes; found by the wave 4 rawbytes
+         * campaign: an unterminated literal inside a macro argument
+         * captured here, and the zero byte arena request — which
+         * returns NULL by contract — was misread as exhaustion and
+         * latched the sticky resource fatal, turning a diagnosed
+         * compile error into exit 3). Store it as the empty spelling
+         * instead of copying.
+         */
+        if (spelling.length == 0u) {
+            out->kind = tok->kind;
+            out->flags = (tok->flags &
+                          (uint16_t)(SC_TOKEN_FLAG_DIGRAPH |
+                                     SC_TOKEN_FLAG_PREFIXED |
+                                     SC_TOKEN_FLAG_HAD_WS)) |
+                         SC_MACRO_FLAG_SCRATCH_SPELLING;
+            out->value = 0u;
+            out->spelling_off = (uint32_t)ex->spelling_off;
+            out->length = 0u;
+            out->param_index = SC_MACRO_NO_PARAM;
+            return SC_OK;
+        }
         /* Offset space guard (ACS 20.6: allocation arithmetic is
          * checked before storage is touched): the handed out offset
          * and the post copy cursor must both stay inside the uint32

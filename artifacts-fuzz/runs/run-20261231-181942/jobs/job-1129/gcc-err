@@ -1,0 +1,16 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-161.c:4:1: error: unknown type name ‘st’
+    4 | st*tic const int constants[4];
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-161.c:4:7: error: expected ‘;’ before ‘const’
+    4 | st*tic const int constants[4];
+      |       ^~~~~~
+      |       ;
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-161.c:6:12: error: stray ‘\23’ in program
+    6 | static long<U+0013>another, *pointer_to_long;
+      |            ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-161.c:7:25: error: invalid suffix "module_" on integer constant
+    7 | extern char name_buffer[64module_];
+      |                         ^~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-161.c:8:21: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘{’ token
+    8 | int (nested), *also_{nested, (*function_style)(int);
+      |                     ^

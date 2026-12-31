@@ -146,6 +146,25 @@ void flags_build(FlagVector *vector, CaptureOwner *owner,
             }
             stage[count++] = no_color;
         }
+        /*
+         * Strict conformance mode for the reference compilers: the
+         * conformance corpus records C23 constraint violations that
+         * GCC accepts as EXTENSIONS or pedantic warnings by default
+         * (a forward enum reference, a lone # in an object-like
+         * macro, a macro redefined with a different body all pass
+         * plain -std=c23). -pedantic-errors makes the reference
+         * reject exactly what the standard rejects, so reference
+         * agreement is meaningful evidence (wave 4 corpus run: 6
+         * reference jobs failed on cases GCC only warned about).
+         */
+        if (count < FLAGS_STAGE_MAX) {
+            char *pedantic = flags_dup(owner, "-pedantic-errors");
+
+            if (pedantic == NULL) {
+                return;
+            }
+            stage[count++] = pedantic;
+        }
         if (request->warnings_as_errors && count < FLAGS_STAGE_MAX) {
             char *werror = flags_dup(owner, "-Werror");
 

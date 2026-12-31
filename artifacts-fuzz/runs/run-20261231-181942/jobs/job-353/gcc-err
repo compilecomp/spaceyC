@@ -1,0 +1,21 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:5:7: error: unknown type name ‘u’
+    5 | const u *readonly_view;int flags;
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:6:23: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘)’ token
+    6 | int * restrict only_pa)th;
+      |                       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:7:2: error: stray ‘#’ in program
+    7 | u#ong_t *const *const table_of_viewsffer[0x100];
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:7:1: error: unknown type name ‘u’
+    7 | u#ong_t *const *const table_of_viewsffer[0x100];
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:7:9: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘*’ token
+    7 | u#ong_t *const *const table_of_viewsffer[0x100];
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:8:22: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘pedef’
+    8 | double samples[1'024]pedef unsigned ;
+      |                      ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-50.c:9:10: error: ‘don0b1010’ undeclared here (not in a function)
+    9 | int bits[don0b1010];
+      |          ^~~~~~~~~

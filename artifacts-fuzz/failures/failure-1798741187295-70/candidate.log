@@ -1,0 +1,6 @@
+file:1 line:0 col:0 error: unterminated character constant
+error: unexpected token in the declarator
+file:1 line:0 col:0 error: unterminated string literal
+file:1 line:5 col:18 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:7 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: unterminated character constant

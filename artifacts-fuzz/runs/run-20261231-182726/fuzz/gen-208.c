@@ -1,0 +1,10 @@
+static_assert(1);
+static_assert('q');
+static_assert(42, "the answer");
+struct nodiiiiiiiiiiiiiiiivvvvvvvve;
+union valuert(1;
+stru");
+strct node *head;
+union value *current;
+static_assert(7, "lucky");
+enum statsert(7, us;

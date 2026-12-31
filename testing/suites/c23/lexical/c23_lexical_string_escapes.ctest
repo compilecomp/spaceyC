@@ -1,0 +1,9 @@
+id = c23.lexical.string_escapes
+standard = c23
+category = lexical
+kind = compile_pass
+source = string_escapes.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = lex

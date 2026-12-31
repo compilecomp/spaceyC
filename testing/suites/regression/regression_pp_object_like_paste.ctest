@@ -1,0 +1,14 @@
+id = regression.pp.object_like_paste
+standard = c23
+category = regression
+kind = regression
+source = regression_pp_object_like_paste.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = regression
+# # Wave 4 corpus verification finding: an object-like body with
+# # ## pushed raw and emitted the unglued tokens (int a ## b;)
+# # where C23 6.10.5.3 pastes in every replacement list (GCC emits
+# # int ab;). Both expansion sites substitute ##-bearing bodies.
+# 

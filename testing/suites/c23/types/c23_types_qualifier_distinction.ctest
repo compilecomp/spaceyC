@@ -1,0 +1,9 @@
+id = c23.types.qualifier_distinction
+standard = c23
+category = types
+kind = compile_pass
+source = qualifier_distinction.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = types

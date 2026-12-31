@@ -59,24 +59,48 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/unit/adapter_test.c \
             tests/unit/differential_test.c \
             tests/unit/reduction_test.c \
+            tests/unit/config_test.c \
+            tests/unit/scheduler_test.c \
+            tests/unit/reporting_test.c \
+            tests/unit/storage_test.c \
+            tests/unit/generator_test.c \
             tests/harness_main.c
 TEST_BIN := $(BUILD)/test_all
 TEST_LIB_SRC := src/test_harness.c
-CTEST_SRC := testing/core/test_types.c testing/platform/platform.c testing/platform/filesystem_posix.c \
-             testing/platform/clock_posix.c testing/platform/process_posix.c \
+TEST_LIB_OBJ := $(patsubst src/%.c,$(BUILD)/src/%.t.o,$(TEST_LIB_SRC))
+
+# ctest: the C23 testing framework (wave 4). The ctest BINARY links
+# every framework source; the TEST binary links every source except
+# main.c (its own main) and runner.c (its suites arrive with the core
+# unit tests). Same strict flag set as the compiler.
+CTEST_BIN := $(BUILD)/ctest
+CTEST_COMPILE_SRC := testing/core/test_types.c testing/core/helpers.c \
+             testing/core/config.c testing/core/registry.c \
+             testing/core/scheduler.c testing/core/runner.c \
+             testing/core/main.c \
+             testing/reporting/summary.c testing/reporting/render.c \
+             testing/compiler/compiler.c testing/compiler/flags.c \
+             testing/compiler/candidate.c testing/compiler/gcc.c \
+             testing/compiler/clang.c \
              testing/execution/process.c testing/execution/capture.c \
-             testing/execution/timeout.c testing/compiler/compiler.c \
-             testing/compiler/flags.c testing/compiler/candidate.c \
-             testing/compiler/gcc.c testing/compiler/clang.c \
+             testing/execution/timeout.c testing/execution/workspace.c \
+             testing/platform/platform.c testing/platform/filesystem_posix.c \
+             testing/platform/clock_posix.c testing/platform/process_posix.c \
              testing/corpus/manifest.c testing/corpus/import.c \
              testing/corpus/tags.c testing/corpus/provenance.c \
              testing/storage/jsonl.c testing/storage/result_store.c \
-             testing/storage/failure_store.c testing/differential/normalize.c \
-             testing/differential/compare.c testing/differential/oracle.c \
+             testing/storage/failure_store.c \
+             testing/differential/normalize.c testing/differential/compare.c \
+             testing/differential/oracle.c \
              testing/reduction/reducer.c testing/reduction/predicates.c \
-             testing/reduction/minimize.c
-TEST_LIB_OBJ := $(patsubst src/%.c,$(BUILD)/src/%.t.o,$(TEST_LIB_SRC))
-CTEST_OBJ := $(patsubst testing/%.c,$(BUILD)/testing/%.t.o,$(CTEST_SRC))
+             testing/reduction/minimize.c \
+             testing/fuzz/generator.c testing/fuzz/custom23.c \
+             testing/fuzz/rawbytes.c testing/fuzz/emi.c \
+             testing/fuzz/csmith_adapter.c testing/fuzz/yarpgen_adapter.c \
+             testing/fuzz/replay.c
+CTEST_COMPILE_OBJ := $(patsubst testing/%.c,$(BUILD)/ct/%.o,$(CTEST_COMPILE_SRC))
+CTEST_LIB_SRC := $(filter-out testing/core/main.c testing/core/runner.c,$(CTEST_COMPILE_SRC))
+CTEST_LIB_OBJ := $(patsubst testing/%.c,$(BUILD)/testing/%.t.o,$(CTEST_LIB_SRC))
 
 COVERAGE_DIR := coverage
 
@@ -121,11 +145,31 @@ $(BUILD)/src/%.t.o: src/%.c
 	@mkdir -p $(BUILD)/src
 	$(CC) $(TEST_FLAGS) -c $< -o $@
 
-$(TEST_BIN): $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
-	$(CC) $(TEST_FLAGS) -o $@ $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
+$(TEST_BIN): $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
+	$(CC) $(TEST_FLAGS) -Itesting/include -o $@ $(TEST_OBJ) $(TEST_LIB_OBJ) $(CTEST_LIB_OBJ) $(patsubst tests/%.c,$(BUILD)/%.t.o,$(TEST_SRC))
 
 test: $(TEST_BIN)
 	$(TEST_BIN)
+
+$(BUILD)/ct/%.o: testing/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CSTD) $(OPT) $(WARN) $(INCLUDE) -Itesting/include -c $< -o $@
+
+$(CTEST_BIN): $(SCSTD_OBJ) $(CTEST_COMPILE_OBJ)
+	$(CC) $(CSTD) $(OPT) $(WARN) $(INCLUDE) -Itesting/include -o $@ $(SCSTD_OBJ) $(CTEST_COMPILE_OBJ)
+
+ctest: $(CTEST_BIN)
+
+# The commit-profile framework self check: harness suites, the curated
+# corpus, and regressions through the real pipeline, plus a bounded
+# fuzz smoke. REAL fuzz campaigns are LOCAL ONLY (scripts/run_fuzz.sh;
+# too heavy for CI by design).
+ctest-check: $(BIN) $(CTEST_BIN)
+	$(CTEST_BIN) run --suite c23 --root . --jobs 4
+	$(CTEST_BIN) run --suite regression --root . --jobs 4
+	$(CTEST_BIN) fuzz --generator custom23 --iterations 20 --seed 1 --jobs 2
+
+.PHONY: ctest ctest-check
 
 check:
 	$(MAKE) clean-build

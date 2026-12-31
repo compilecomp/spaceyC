@@ -130,13 +130,17 @@ FlagProfile adapter_flag_profile(CompilerKind kind)
 static void adapter_probe(AdapterImpl *impl)
 {
     char flag_version[] = "--version";
-    char *argv[2];
+    char *argv[3];
     ProcessSpec spec;
     ProcessOutput out;
     size_t size = 0u;
 
     argv[0] = impl->executable;
     argv[1] = flag_version;
+    argv[2] = NULL; /* argv is NULL terminated (process.h contract);
+                       the missing sentinel made every probe exec
+                       fail with EFAULT and every adapter report
+                       unavailable (wave 4 integration finding). */
 
     spec.executable = impl->executable;
     spec.argv = argv;

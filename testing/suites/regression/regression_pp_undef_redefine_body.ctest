@@ -1,0 +1,16 @@
+id = regression.pp.undef_redefine_body
+standard = c23
+category = regression
+kind = regression
+source = regression_pp_undef_redefine_body.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = regression
+# # Wave 4 fuzz finding: after #undef and a same-name #define, the
+# # -E stream served the dead body (b expanded to 4 and the #if
+# # group was skipped). Root cause: the macro table read the map
+# # entry index as the record index; insert's tombstone-reuse path
+# # reassociates an old entry with the new key. Fixed with
+# # sc_map_get; macro_test.c pins the table, this pins the CLI.
+# 

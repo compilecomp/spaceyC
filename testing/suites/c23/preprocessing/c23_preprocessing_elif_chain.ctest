@@ -1,0 +1,9 @@
+id = c23.preprocessing.elif_chain
+standard = c23
+category = preprocessing
+kind = compile_pass
+source = elif_chain.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = pp,conditional

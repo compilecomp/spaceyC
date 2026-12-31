@@ -2525,8 +2525,67 @@ static void stringize_preserves_source_spacing_e_stream(void)
 }
 
 
+/*
+ * Wave 4 rawbytes campaign finding: an erroneous token (unterminated
+ * character constant) in a #define replacement list latched the
+ * sticky resource fatal and -E exited 3 (resource) instead of 2
+ * (diagnosed). The lexer-source pull (both the fresh and the
+ * function-like-lookahead pushback branches) now classifies the
+ * erroneous token as a diagnosed lexical error.
+ */
+static void define_body_error_token_is_diagnosed(void)
+{
+    static const char source[] =
+        "#define T'EXT(x) # x\n"
+        "int y;\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    /* One lexical diagnostic; the resource path never engaged. */
+    SC_TEST_ASSERT(g_result.pp_error_count >= 1u);
+    /* The stream still drains to EOF (the drain contract). */
+    {
+        size_t i;
+        bool saw_y = false;
+
+        for (i = 0u; i < g_result.count; ++i) {
+            if (g_result.tokens[i].kind == SC_TOKEN_IDENTIFIER &&
+                g_result.spelling_lengths[i] == 1u &&
+                g_result.spellings[i][0] == 'y') {
+                saw_y = true;
+            }
+        }
+        SC_TEST_ASSERT(saw_y);
+    }
+}
+
+/*
+ * Wave 4 rawbytes campaign finding: an erroneous token CAPTURED into
+ * a macro argument (an unterminated u8" literal spliced mid
+ * invocation) took the zero-length-spelling path in the ownership
+ * copy; the zero-byte arena request (NULL by contract) was misread
+ * as exhaustion and latched the resource fatal. The capture now
+ * stores the empty spelling.
+ */
+static void argument_error_token_captures_cleanly(void)
+{
+    static const char source[] =
+        "#define JOIN(a, b) a ## b\n"
+        "int joined[JOIN(LIu8\"MIT, 2)];\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    /* Diagnosed (the unterminated literal), never a resource latch:
+     * the drain completed, so pp_error_count reflects the lexical
+     * diagnostic and the run did not abort. */
+    SC_TEST_ASSERT(g_result.pp_error_count >= 1u);
+}
+
+
 
 const SC_Test sc_preprocessor_test_table[] = {
+    {"preprocessor/define_body_error_token_diagnosed",
+      define_body_error_token_is_diagnosed},
+    {"preprocessor/argument_error_token_captures_cleanly",
+      argument_error_token_captures_cleanly},
     {"preprocessor/undef_redefine_e_stream",
       undef_redefine_e_stream_serves_new_body},
     {"preprocessor/object_like_paste_e_stream",

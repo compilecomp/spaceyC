@@ -1,0 +1,19 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:3:22: error: missing terminating ' character
+    3 | #define JOIN(a, b) a1'0 ## b
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:3:22: error: missing terminating ' character
+    3 | #define JOIN(a, b) a1'0 ## b
+      |                      ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:5:12: note: in expansion of macro ‘JOIN’
+    5 | int joined[JOIN(LIMIT, 2)];
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:3:20: error: ‘a1’ undeclared here (not in a function)
+    3 | #define JOIN(a, b) a1'0 ## b
+      |                    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:5:12: note: in expansion of macro ‘JOIN’
+    5 | int joined[JOIN(LIMIT, 2)];
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:15:2: error: style of line directive is a GCC extension
+   15 | #0bdefine WIDE(x) W x
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-162.c:15:2: error: "0bdefine" after # is not a positive integer

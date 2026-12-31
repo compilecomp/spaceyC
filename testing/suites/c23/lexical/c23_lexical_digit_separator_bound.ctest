@@ -1,0 +1,9 @@
+id = c23.lexical.digit_separator_bound
+standard = c23
+category = lexical
+kind = compile_pass
+source = digit_separator.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = lex

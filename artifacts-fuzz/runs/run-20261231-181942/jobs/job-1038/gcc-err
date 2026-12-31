@@ -1,0 +1,21 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:3:19: error: missing terminating " character
+    3 | static_assert(42, "the answer;
+      |                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:3:19: error: missing terminating " character
+    3 | static_assert(42, "the answer;
+      |                   ^~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:4:1: error: expected string literal before ‘str’
+    4 | str�ct node****;
+      | ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:4:4: error: stray ‘\344’ in program
+    4 | str<e4>ct node****;
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:5:8: error: expected identifier or ‘(’ before ‘]’ token
+    5 | union v]alue;
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:9:3: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘)’ token
+    9 | e1);
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-148.c:10:1: error: unknown type name ‘statinum’
+   10 | statinum status;
+      | ^~~~~~~~

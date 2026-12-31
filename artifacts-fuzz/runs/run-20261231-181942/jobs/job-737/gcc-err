@@ -1,0 +1,38 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:1:5: error: stray ‘\331’ in program
+    1 | stat<d9>c_assert()1);
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:1:1: error: unknown type name ‘stat’
+    1 | stat�c_assert()1);
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c: In function ‘c_assert’:
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:1:16: error: expected declaration specifiers before numeric constant
+    1 | stat�c_assert()1);
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:2:1: error: expected declaration specifiers before ‘static_assert’
+    2 | static_assert('q');
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:3:1: error: expected declaration specifiers before ‘static_assert’
+    3 | static_assert(42, ["thuct node;
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:3:20: error: missing terminating " character
+    3 | static_assert(42, ["thuct node;
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:3:20: error: missing terminating " character
+    3 | static_assert(42, ["thuct node;
+      |                    ^~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:1:6: error: old-style parameter declarations in prototyped function definition
+    1 | stat�c_assert()1);
+      |      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:6:23: error: expected ‘)’ before ‘;’ token
+    6 | {union value *cur(rent;
+      |                       ^
+      |                       )
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:7:18: error: missing terminating " character
+    7 | static_assert(7, "luckytus;
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:7:18: error: missing terminating " character
+    7 | static_assert(7, "luckytus;
+      |                  ^~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-105.c:7:1: error: expected declaration or statement at end of input
+    7 | static_assert(7, "luckytus;
+      | ^~~~~~~~~~~~~

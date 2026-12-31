@@ -1,0 +1,9 @@
+id = c23.preprocessing.paste
+standard = c23
+category = preprocessing
+kind = compile_pass
+source = paste.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = pp,macro

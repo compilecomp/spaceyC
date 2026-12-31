@@ -1,0 +1,9 @@
+id = c23.declarations.function_body_rejected
+standard = c23
+category = declarations
+kind = compile_fail
+source = fn_body.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = profile-rejection,decl

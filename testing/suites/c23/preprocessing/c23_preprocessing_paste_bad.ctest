@@ -1,0 +1,9 @@
+id = c23.preprocessing.paste_bad
+standard = c23
+category = preprocessing
+kind = compile_fail
+source = paste_bad.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = pp,negative

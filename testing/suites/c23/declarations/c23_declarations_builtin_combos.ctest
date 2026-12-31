@@ -1,0 +1,9 @@
+id = c23.declarations.builtin_combos
+standard = c23
+category = declarations
+kind = compile_pass
+source = builtin_combos.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = decl

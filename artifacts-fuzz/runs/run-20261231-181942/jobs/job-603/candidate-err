@@ -1,0 +1,6 @@
+file:1 line:6 col:2 error: invalid preprocessing directive
+file:1 line:0 col:0 error: unterminated string literal
+file:1 line:8 col:19 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:11 col:8 error: unexpected token in the declarator
+file:1 line:0 col:0 error: unterminated string literal
+error: unexpected token in the declarator

@@ -118,6 +118,16 @@ typedef struct {
 typedef struct {
     size_t tests_total;
     size_t tests_executed;
+    /*
+     * Test-level verdict counts (wave 4 extension, recorded here):
+     * tests_passed counts distinct ids whose results include a PASS
+     * and no FAIL, XPASS, CRASH, or TIMEOUT; tests_failed counts
+     * distinct ids with at least one such bad result. The applicable
+     * pass rate is tests_passed / (tests_passed + tests_failed); ids
+     * whose results are all skips are excluded (nothing applicable).
+     */
+    size_t tests_passed;
+    size_t tests_failed;
     size_t jobs_executed;
     size_t passed;
     size_t failed;

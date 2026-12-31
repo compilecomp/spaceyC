@@ -1044,12 +1044,47 @@ static SC_Status sc_pp_lexer_source(void *user, SC_Token *out)
     if (pp->define_pushback_valid) {
         pp->define_pushback_valid = false;
         *out = pp->define_pushback;
+        if (out->kind == (uint16_t)SC_TOKEN_ERROR) {
+            /* Same rule as the fresh-pull branch below: a pushed-back
+             * erroneous token is a diagnosed lexical error (the wave
+             * 4 rawbytes finding reached this branch through the
+             * function-like lookahead pushback), never a resource
+             * condition. define_last records the REAL token so the
+             * handle_define recovery consumes the line instead of
+             * mistaking a stale token for the terminator and
+             * swallowing the rest of the file. */
+            pp->error_count++;
+            pp->define_last = *out;
+            sc_pp_diag_token(pp, out,
+                             "replacement list contains an erroneous"
+                             " token");
+            return SC_ERROR;
+        }
         pp->define_last = *out;
         return SC_OK;
     }
     status = sc_lexer_next(pp->lexer, out);
     if (status != SC_OK) {
         return status;
+    }
+    if (out->kind == (uint16_t)SC_TOKEN_ERROR) {
+        /*
+         * An erroneous token in a directive body (found by the wave 4
+         * rawbytes campaign: an unterminated character constant in a
+         * #define replacement list) is a DIAGNOSED lexical error,
+         * not a resource condition: the define is rejected here with
+         * its own diagnostic and the line is consumed by the caller's
+         * SC_ERROR recovery. Letting the token reach the engine's
+         * spelling copy latched the sticky resource fatal and the -E
+         * drain misclassified a compile error as exit 3. define_last
+         * records the real token for that recovery.
+         */
+        pp->error_count++;
+        pp->define_last = *out;
+        sc_pp_diag_token(pp, out,
+                         "replacement list contains an erroneous"
+                         " token");
+        return SC_ERROR;
     }
     pp->define_last = *out;
     return SC_OK;

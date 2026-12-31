@@ -1,0 +1,14 @@
+id = regression.pp.stringize_spacing
+standard = c23
+category = regression
+kind = regression
+source = regression_pp_stringize_spacing.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = regression
+# # Wave 4 fuzz finding (C23 6.10.5.1p4): stringize invented spaces
+# # between adjacent tokens (JOIN ( 7 , 7 ) for GCC's JOIN(7, 7)).
+# # SC_TOKEN_FLAG_HAD_WS records source whitespace per token; the
+# # walker emits a blank exactly where the source had one.
+# 

@@ -1,0 +1,21 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:1:11: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘}’ token
+    1 | static_ass}ert(1);
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:1:16: error: expected declaration specifiers or ‘...’ before numeric constant
+    1 | static_ass}ert(1);
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:3:5: error: stray ‘\235’ in program
+    3 | stat<9d>c_assert(42, "the answer");
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:3:1: error: unknown type name ‘stat’
+    3 | stat�c_assert(42, "the answer");
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:3:15: error: expected declaration specifiers or ‘...’ before numeric constant
+    3 | stat�c_assert(42, "the answer");
+      |               ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:3:19: error: expected declaration specifiers or ‘...’ before string constant
+    3 | stat�c_assert(42, "the answer");
+      |                   ^~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-110.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum status;
+      |      ^~~~~~

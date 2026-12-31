@@ -1,0 +1,146 @@
+file:1 line:1 col:2 error: expected a declaration
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:45 col:6 error: expected a declaration
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:52 col:8 error: expected a declaration
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:56 col:15 error: expected a declaration
+file:1 line:57 col:60 error: declaration requires at least one type specifier
+file:1 line:100 col:4 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:196 col:7 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:286 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:309 col:4 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:337 col:8 error: expected a declaration
+file:1 line:344 col:2 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:404 col:8 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:628 col:46 error: declaration requires at least one type specifier
+file:1 line:632 col:42 error: expected a declaration
+file:1 line:633 col:31 error: expected a declaration
+file:1 line:647 col:2 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:676 col:13 error: expected a declaration
+file:1 line:692 col:1 error: expected a declaration
+file:1 line:759 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:895 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:914 col:5 error: declaration requires at least one type specifier
+file:1 line:914 col:7 error: declaration requires at least one type specifier
+file:1 line:930 col:10 error: expected a declaration
+file:1 line:935 col:4 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:998 col:5 error: declaration requires at least one type specifier
+file:1 line:998 col:49 error: expected a declaration
+file:1 line:1013 col:4 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:1062 col:44 error: expected a declaration
+file:1 line:1112 col:1 error: expected a declaration
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:1253 col:18 error: expected a declaration
+file:1 line:1256 col:2 error: expected a declaration
+file:1 line:1258 col:11 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:1335 col:43 error: declaration requires at least one type specifier
+file:1 line:1357 col:2 error: invalid preprocessing directive
+file:1 line:1368 col:23 error: declaration requires at least one type specifier
+file:1 line:1369 col:8 error: expected a declaration
+file:1 line:1369 col:21 error: expected a declaration
+file:1 line:1375 col:2 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:0 col:0 error: multi-character constant unsupported
+file:1 line:1630 col:7 error: declaration requires at least one type specifier
+file:1 line:1637 col:2 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:1651 col:2 error: invalid preprocessing directive
+file:1 line:1686 col:9 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:1756 col:2 error: declaration requires at least one type specifier
+file:1 line:1758 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: invalid escape sequence in character constant
+file:1 line:1777 col:3 error: invalid preprocessing directive
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:1851 col:5 error: declaration requires at least one type specifier
+file:1 line:1851 col:8 error: expected a declaration
+file:1 line:0 col:0 error: invalid escape sequence in string literal
+file:1 line:1876 col:21 error: declaration requires at least one type specifier
+file:1 line:1959 col:9 error: declaration requires at least one type specifier
+file:1 line:1974 col:6 error: expected a declaration
+file:1 line:2016 col:3 error: declaration requires at least one type specifier
+file:1 line:2043 col:3 error: expected a declaration

@@ -1,0 +1,4 @@
+file:1 line:2 col:2 error: invalid preprocessing directive
+file:1 line:4 col:12 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:5 col:15 error: static_assert conditions beyond integer and character literals are unsupported until milestone M5
+file:1 line:6 col:2 error: unterminated conditional group

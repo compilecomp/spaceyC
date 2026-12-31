@@ -1,0 +1,16 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-21.c:5:17: error: ‘LIMIT2’ undeclared here (not in a function); did you mean ‘LIMIT’?
+    5 | int joined[JOIN(LIMIT, 2)];
+      |                 ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-21.c:3:20: note: in definition of macro ‘JOIN’
+    3 | #define JOIN(a, b) a ## b
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-21.c:14:2: error: invalid preprocessing directive #unde; did you mean #undef?
+   14 | #unde#define X(f WIDE
+      |  ^~~~
+      |  undef
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-21.c:15:9: error: "WIDE" redefined
+   15 | #define WIDE(x) W x
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-21.c:2:9: note: this is the location of the previous definition
+    2 | #define WIDE(x) x
+      |         ^~~~

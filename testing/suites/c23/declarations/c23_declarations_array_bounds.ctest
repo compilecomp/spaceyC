@@ -1,0 +1,9 @@
+id = c23.declarations.array_bounds
+standard = c23
+category = declarations
+kind = compile_pass
+source = array_bounds.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = decl

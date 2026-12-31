@@ -1,0 +1,13 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-73.c:2:2: error: invalid preprocessing directive #defineeee; did you mean #define?
+    2 | #defineeee WIDE(
+      |  ^~~~~~~~~
+      |  define
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-73.c:14:2: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘)’ token
+   14 | x) x
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-73.c:19:4: error: #if with no expression
+   19 | #if
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-73.c:27:16: error: expected ',' or ')', found "W"
+   27 | #define WIDE(x W x
+      |                ^

@@ -1,0 +1,8 @@
+file:1 line:1 col:41 error: declaration requires at least one type specifier
+file:1 line:1 col:53 error: expected ',' or ';' in the declaration
+file:1 line:3 col:24 error: an array of functions is not permitted
+file:1 line:4 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:5 col:12 error: unexpected token in the declarator
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:6 col:37 error: expected a declaration

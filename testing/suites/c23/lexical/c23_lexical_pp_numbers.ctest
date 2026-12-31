@@ -1,0 +1,9 @@
+id = c23.lexical.pp_numbers
+standard = c23
+category = lexical
+kind = compile_pass
+source = pp_numbers.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = lex

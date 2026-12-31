@@ -1,0 +1,33 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:2:15: error: expected ',' or ')', found "�"
+    2 | #define WIDE(x� x
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:5:17: error: ‘LIMIT2’ undeclared here (not in a function); did you mean ‘LIMI’?
+    5 | int joined[JOIN(LIMIT, 2)];
+      |                 ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:3:20: note: in definition of macro ‘JOIN’
+    3 | #define JOIN(a, b) a ## b
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:6:10: error: expected declaration specifiers or ‘...’ before numeric constant
+    6 | s_assert(1, TEXT(LIMIT is fine));
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:6:31: error: expected declaration specifiers or ‘...’ before string constant
+    6 | s_assert(1, TEXT(LIMIT is fine));
+      |                               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:4:19: note: in definition of macro ‘TEXT’
+    4 | #define TEXT(x) # x
+      |                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:15:1: error: unknown type name ‘xdefine’
+   15 | xdefine WIDE(x) W x
+      | ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c: In function ‘WIDE’:
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:15:17: error: unknown type name ‘W’
+   15 | xdefine WIDE(x) W x
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:16:1: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘int’
+   16 | int after_redefine;
+      | ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:15:9: error: old-style function definition [-Wold-style-definition]
+   15 | xdefine WIDE(x) W x
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:15:9: error: type of ‘x’ defaults to ‘int’ [-Wimplicit-int]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-61.c:17: error: expected ‘{’ at end of input

@@ -1,0 +1,9 @@
+id = c23.declarations.variadic_rejected
+standard = c23
+category = declarations
+kind = compile_fail
+source = variadic.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = profile-rejection,decl

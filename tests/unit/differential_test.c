@@ -122,21 +122,21 @@ static void normalize_drops_linemarkers(void)
     SC_TEST_ASSERT(diff_expect_normalized(
         &arena,
         "# 1 \"f.c\"\nint x;\n# 2 \"f.c\" 2\nint y;\n# 0 \"<built-in>\"\n",
-        "int x; int y;"));
+        "int\nx\n;\nint\ny\n;\n"));
     SC_TEST_ASSERT(diff_expect_normalized(
         &arena, "# 0 \"a.c\"\n# 1 \"b.h\" 1 3 4\n", ""));
     /* The rule is mechanical: '#', ' ', DIGIT. "# 1x" still matches
      * (the digit is what matters), "# x1" does not. */
     SC_TEST_ASSERT(diff_expect_normalized(&arena,
                                           "# 1x dropped anyway\nz\n",
-                                          "z"));
+                                          "z\n"));
     SC_TEST_ASSERT(diff_expect_normalized(&arena,
                                           "# x1 stays\nz\n",
-                                          "# x1 stays z"));
+                                          "#\nx1\nstays\nz\n"));
     /* '#pragma'/'#line' style directives have no '# ' prefix. */
     SC_TEST_ASSERT(diff_expect_normalized(&arena,
                                           "#pragma once\nx\n",
-                                          "#pragma once x"));
+                                          "#\npragma\nonce\nx\n"));
 
     sc_arena_destroy(&arena);
 }
@@ -147,15 +147,27 @@ static void normalize_collapses_whitespace(void)
 
     SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
 
-    /* Runs of space/tab/CR/LF collapse to one separator. */
+    /*
+     * Whitespace separates tokens and is dropped; the canonical form
+     * is one token per line (token bytes then '\n'), so adjacency
+     * differences ("( *" vs "(*") compare equal and a missing final
+     * newline cannot fabricate a mismatch (wave 4 tokenizer).
+     */
     SC_TEST_ASSERT(diff_expect_normalized(&arena, "int\tx  \r\n y;\n",
-                                          "int x y;"));
-    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a\n\n\nb", "a b"));
-    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a \t + \t b", "a + b"));
-    /* No leading/trailing separator, so a missing final newline on
-     * either side of a comparison cannot fabricate a mismatch. */
+                                          "int\nx\ny\n;\n"));
+    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a\n\n\nb", "a\nb\n"));
+    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a \t + \t b", "a\n+\nb\n"));
+    /* Token boundaries are REAL boundaries: "+ +" and "++" stay
+     * different tokens (a whitespace strip would merge them). */
+    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a + + b",
+                                          "a\n+\n+\nb\n"));
+    SC_TEST_ASSERT(diff_expect_normalized(&arena, "a ++ b", "a\n++\nb\n"));
+    /* C23 digit separators keep a pp-number ONE token (wave 4 fuzz
+     * finding: 1'506 split and the differential flagged it). */
+    SC_TEST_ASSERT(diff_expect_normalized(&arena, "int a[1'506];",
+                                          "int\na\n[\n1'506\n]\n;\n"));
     SC_TEST_ASSERT(diff_expect_normalized(&arena, "  \n\t int x; \n\n",
-                                          "int x;"));
+                                          "int\nx\n;\n"));
     SC_TEST_ASSERT(diff_expect_normalized(&arena, "", ""));
     SC_TEST_ASSERT(diff_expect_normalized(&arena, "\n \n", ""));
 

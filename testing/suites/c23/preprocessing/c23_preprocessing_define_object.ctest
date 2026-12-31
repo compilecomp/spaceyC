@@ -1,0 +1,9 @@
+id = c23.preprocessing.define.object
+standard = c23
+category = preprocessing
+kind = compile_pass
+source = define_object.c
+expected_compile = success
+requires_runtime = false
+timeout_ms = 10000
+tags = pp,macro

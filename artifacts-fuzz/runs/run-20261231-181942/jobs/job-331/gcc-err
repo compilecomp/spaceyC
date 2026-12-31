@@ -1,0 +1,24 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:2:14: error: stray ‘##’ in program
+    2 | void log_mess##age(const ch#define X(ar *text);
+      |              ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:2:16: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘age’
+    2 | void log_mess##age(const ch#define X(ar *text);
+      |                ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:2:28: error: stray ‘#’ in program
+    2 | void log_mess##age(const ch#define X(ar *text);
+      |                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:3:4: error: missing terminating " character
+    3 | du8"ouble compute(int, double, long);
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:3:4: error: missing terminating " character
+    3 | du8"ouble compute(int, double, long);
+      |    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:3:4: error: expected ‘;’ before ‘int’
+    3 | du8"ouble compute(int, double, long);
+      |    ^
+      |    ;
+    4 | int (*step)(int);
+      | ~~~ 
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-47.c:8:22: error: stray ‘#’ in program
+    8 | long reduce(int count#, int *values);
+      |                      ^
