@@ -132,10 +132,18 @@ size_t clk_format_utc_stamp(uint64_t epoch_ms, char *buffer,
     clk_two_digits(text + 11, minute);
     clk_two_digits(text + 13, second);
 
-    if (buffer == NULL || capacity == 0u) {
+    if (buffer == NULL || capacity < needed) {
+        /*
+         * The stamp needs 15 text bytes plus the terminator = 16
+         * (review board W4-R2 F3: the previous loop wrote the NUL at
+         * index capacity, one past any buffer smaller than 16 — the
+         * header's "12 needed" invited exactly that). A too small
+         * buffer writes nothing; the needed size is still returned
+         * so callers can size and retry.
+         */
         return needed;
     }
-    for (i = 0u; i + 1u < needed && i < capacity; ++i) {
+    for (i = 0u; i + 1u < needed; ++i) {
         buffer[i] = text[i];
     }
     buffer[i] = '\0';

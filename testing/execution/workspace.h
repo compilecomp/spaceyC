@@ -30,7 +30,13 @@ bool workspace_create(const char *artifacts_root, const char *run_id,
                       uint64_t job_id, char *dir_out,
                       size_t dir_capacity);
 
-/* Appends the argument vector to command.txt (newline separated). */
+/*
+ * Writes (overwrites) the argv as newline-separated lines. One
+ * command per workspace: a second call replaces the first (review
+ * board W4-R2 F10: the previous "Appends" contract did not match
+ * the implementation). The format is diagnostic metadata, not a
+ * machine-parsing contract.
+ */
 bool workspace_write_command(const char *workspace_dir,
                              const char *const *argv, size_t argc);
 

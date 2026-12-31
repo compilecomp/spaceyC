@@ -42,6 +42,17 @@
 #include "testing/platform/platform_internal.h"
 
 #include <errno.h>
+
+/*
+ * Review board W4-R2 F6: the execution layer's errno sentinels
+ * (testing/execution/process.c) must equal the canonical values; a
+ * host where they differ fails the build here. The exec-errno
+ * channel also assumes a little-endian native int (W4-R2 F7): the
+ * target assumption is asserted the same way.
+ */
+typedef char sc_platform_sentinel_check[
+    (24 == EMFILE && 12 == ENOMEM && 9 == EBADF) ? 1 : -1];
+
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -159,6 +170,14 @@ _Noreturn void platform_internal_child_exec(const char *executable,
 {
     /* Child-side setup failures write the errno and _exit; none of
      * these paths ever return to the caller. */
+    /*
+     * Review board W4-R2 F8: the harness ignores SIGPIPE
+     * (platform.c) and SIG_IGN survives fork+exec, so every child
+     * would run with SIGPIPE ignored — a behavior divergence from a
+     * clean host environment for the compiled programs this runner
+     * will execute. Restore the default disposition.
+     */
+    (void)signal(SIGPIPE, SIG_DFL);
     if (dup2(stdout_fd, 1) < 0 || dup2(stderr_fd, 2) < 0) {
         _exit(124);
     }

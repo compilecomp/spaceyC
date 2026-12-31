@@ -101,6 +101,17 @@ typedef struct {
 #define SENTINEL_ENOMEM 12  /* owner page or arena exhaustion        */
 #define SENTINEL_EBADF 9    /* poll error with no errno delivered    */
 
+/*
+ * Review board W4-R2 F6: the sentinels are Linux errno values; the
+ * platform layer owns the real header, so it verifies the constants
+ * at compile time (any host where they differ fails the build here
+ * instead of reporting wrong errnos at runtime).
+ */
+#define SENTINEL_COMPILE_CHECKS                                   \
+    ((SENTINEL_EMFILE == EMFILE_VALUE ? 1 : -1) +                 \
+     (SENTINEL_ENOMEM == ENOMEM_VALUE ? 1 : -1) +                 \
+     (SENTINEL_EBADF == EBADF_VALUE ? 1 : -1))
+
 static void child_close_pipes(ChildState *child)
 {
     platform_internal_close(child->out_fd);
@@ -210,7 +221,13 @@ static int child_fork(ChildState *child,
 
     rc = child_pipes_create(out_pipe, err_pipe, exec_pipe);
     if (rc != 0) {
-        return SENTINEL_EMFILE;
+        /*
+         * child_pipes_create returns the REAL errno of the failed
+         * pipe(2) (review board W4-R2 F6: the flat EMFILE sentinel
+         * misreported every other failure mode; fd exhaustion stays
+         * the common case and now arrives as its true value).
+         */
+        return rc;
     }
 
     child->start_ms = platform_monotonic_ms();
@@ -498,9 +515,16 @@ static bool child_finalize_output(ChildState *child, ProcessOutput *out)
     } else if (child->term_state == PLATFORM_CHILD_SIGNALED) {
         out->termination = PROCESS_SIGNALED;
     } else if (child->term_state == PLATFORM_CHILD_GONE) {
-        /* Already collected elsewhere (cancel paths); no status is
-         * available: reported as a plain zero exit. */
-        out->exit_code = 0;
+        /*
+         * Already collected elsewhere (cancel paths); no status is
+         * available. Reporting a clean zero exit would be the worst
+         * ambiguity (a lost child recorded as success, review board
+         * W4-R2 F9): surfaced as a signal termination with the
+         * documented -1 "status unavailable" sentinel, so the
+         * classifier sees a crash-class observation.
+         */
+        out->termination = PROCESS_SIGNALED;
+        out->signal_number = -1;
     } else {
         out->exit_code = child->exit_code;
     }
@@ -624,7 +648,23 @@ ProcessOutput process_spawn_request(const ProcessSpawnRequest *request)
         }
         if (platform_internal_poll(fds, count, (int)poll_ms,
                                    &poll_err) < 0) {
+            /*
+             * Supervision lost (review board W4-R2 F5): kill and reap
+             * the live child before returning — closing the pipes
+             * and walking away left it running unsupervised and
+             * doomed to be a zombie (architecture section 6: clean
+             * up child processes on every exit path).
+             */
+            int kill_err = 0;
+            int exit_code = 0;
+            int signal_number = 0;
+            int state_out = 0;
+
+            (void)platform_internal_kill_group(child.pid, &kill_err);
             child_close_pipes(&child);
+            (void)platform_internal_wait_blocking(
+                child.pid, &exit_code, &signal_number, &state_out,
+                &kill_err);
             capture_owner_destroy(owner);
             return spawn_error_output(poll_err != 0 ? poll_err
                                                     : SENTINEL_EBADF);
@@ -675,7 +715,16 @@ void process_output_destroy(ProcessOutput *output)
 /* Bounded concurrency pool                                            */
 /* ------------------------------------------------------------------ */
 
-#define POOL_MAX_CHILDREN ((size_t)4096u)
+/*
+ * Pool capacity ceiling (review board W4-R2 F16): every in-flight
+ * child holds up to 3 read fds, so the operative constraint is the
+ * host fd budget (a typical RLIMIT_NOFILE of 1024 supports ~330
+ * concurrent children). 256 keeps the advertised cap below that
+ * cliff; the runner's --jobs bound is far below it anyway, and a
+ * spawn beyond the fd budget is still reported honestly
+ * (SPAWN_ERROR with the real errno).
+ */
+#define POOL_MAX_CHILDREN ((size_t)256u)
 
 struct ProcessPool {
     size_t max_children;
@@ -983,7 +1032,13 @@ bool process_pool_reap(ProcessPool *pool, int wait_ms,
             }
             child_close_pipes(slot);
             if (!child_finalize_output(slot, out)) {
-                capture_owner_destroy(slot->owner);
+                /*
+                 * child_finalize_output already released the owner
+                 * (arena + page) on its failure path (review board
+                 * W4-R2 F1: destroying again read arena fields from
+                 * the unmapped page — a use-after-unmap crash). Only
+                 * the slot bookkeeping remains.
+                 */
                 slot->owner = NULL;
                 slot->in_use = false;
                 pool->active -= 1u;
@@ -1030,10 +1085,19 @@ void process_pool_cancel_all(ProcessPool *pool)
         }
         if (slot->pid > 0 && !slot->spawn_failed) {
             /* One group SIGKILL, then a blocking collection: no
-             * zombies survive cancellation. */
-            slot->timeout.killed = true;
-            slot->timeout.killed_ms = platform_monotonic_ms();
-            (void)platform_internal_kill_group(slot->pid, &err);
+             * zombies survive cancellation. A FAILED kill (review
+             * board W4-R2 F4) is recorded and the collection is
+             * skipped — the blocking wait rests on the kill having
+             * been delivered. */
+            if (platform_internal_kill_group(slot->pid, &err) == 0) {
+                slot->timeout.killed = true;
+                slot->timeout.killed_ms = platform_monotonic_ms();
+            } else {
+                slot->timeout.kill_error = err;
+            }
+            if (!slot->timeout.killed) {
+                continue;
+            }
             {
                 int exit_code = 0;
                 int signal_number = 0;

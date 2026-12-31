@@ -19,6 +19,7 @@ void timeout_init(TimeoutState *state, uint64_t timeout_ms,
     }
     state->killed = false;
     state->killed_ms = 0u;
+    state->kill_error = 0;
 }
 
 bool timeout_should_kill(const TimeoutState *state, uint64_t now_ms)
@@ -67,16 +68,20 @@ bool timeout_escalate(TimeoutState *state, int pid, uint64_t now_ms,
     if (!timeout_should_kill(state, now_ms)) {
         return false;
     }
-    /* One SIGKILL to the whole group; the result is recorded but the
-     * shot is never retried (killed is set before the call so an
-     * EINTR-ish repeat cannot double-fire). */
-    state->killed = true;
-    state->killed_ms = now_ms;
+    /* One SIGKILL to the whole group; the shot is never retried.
+     * A FAILED kill (review board W4-R2 F4: e.g. EPERM after a
+     * setuid exec) is recorded in kill_error and killed stays false,
+     * so the collect path never rests on "SIGKILL guarantees the
+     * child terminates" for a child that was never signalled. */
     if (platform_internal_kill_group(pid, &local_err) != 0) {
+        state->kill_error = local_err;
         if (err != NULL) {
             *err = local_err;
         }
+        return false;
     }
+    state->killed = true;
+    state->killed_ms = now_ms;
     return true;
 }
 
@@ -110,8 +115,20 @@ int timeout_collect_killed(TimeoutState *state, int pid, int *exit_code,
         waited_ms += TIMEOUT_POLL_SLEEP_MS;
     }
 
-    /* Grace elapsed: one blocking waitpid (SIGKILL guarantees the
-     * child terminates). */
+    /*
+     * Grace elapsed: one blocking waitpid. Safe ONLY because the
+     * caller reaches here with killed == true (the escalate path now
+     * refuses to claim a kill that failed; review board W4-R2 F4).
+     */
+    if (!state->killed) {
+        /* The kill failed (escalate recorded the errno): classify
+         * the loss of supervision honestly instead of hanging on a
+         * child that was never signalled. */
+        if (err != NULL) {
+            *err = state->kill_error;
+        }
+        return -1;
+    }
     rc = platform_internal_wait_blocking(pid, exit_code, signal_number,
                                          state_out, &local_err);
     if (rc != 0) {

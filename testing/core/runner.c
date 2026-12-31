@@ -430,6 +430,19 @@ static void ct_run_compile_job(RunnerState *st, TestJob *job,
     request = ct_request_for(manifest, job, false);
     compile = compiler_compile(compiler, &request);
     result_out->duration_ms = compile.duration_ms;
+    if (compile.spawn_error != 0) {
+        /*
+         * The executable could not be LAUNCHED (review board
+         * W4-R2 F14: e.g. deleted after the construction-time
+         * probe): an infrastructure condition, never a compiler
+         * outcome (architecture section 13: harness failures are a
+         * separate namespace).
+         */
+        result_out->status = TEST_STATUS_INFRA_ERROR;
+        result_out->skip_reason = "compiler executable failed to"
+                                  " spawn (infrastructure)";
+        return;
+    }
     if (compile.timed_out) {
         status = TEST_STATUS_TIMEOUT;
         result_out->compiler_exit_code = -1;

@@ -106,8 +106,9 @@ uint64_t platform_epoch_ms(void);
 
 /*
  * Formatted timestamp "YYYYMMDD-HHMMSS" in UTC for the given epoch
- * milliseconds; writes at most capacity bytes (12 needed) and
- * returns the full needed length. No stdio: integer formatting only.
+ * milliseconds: 16 bytes needed (15 text plus the terminator). A
+ * buffer smaller than 16 receives nothing; the needed length is
+ * always returned. No stdio: integer formatting only.
  */
 size_t platform_format_utc_stamp(uint64_t epoch_ms, char *buffer,
                                  size_t capacity);

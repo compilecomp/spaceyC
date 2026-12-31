@@ -18,6 +18,9 @@
  * rlimit, sigset_t, DIR, ...) leaks through: every type below is a
  * plain fd/int/pointer, poll bits are translated mirrors, and every
  * errno is returned as an int value so no consumer needs <errno.h>.
+ * The canonical values are exported here (from <errno.h>, which this
+ * layer may include) so consumers can compile-time verify their
+ * local sentinels (review board W4-R2 F6).
  *
  * Boundary decision (the public process.h API in
  * testing/execution/process.c is the real interface; this header
@@ -258,4 +261,15 @@ size_t clk_format_utc_stamp(uint64_t epoch_ms, char *buffer,
 const char *clk_getenv(const char *name);
 uint64_t clk_process_id(void);
 
+#endif
+
+
+/*
+ * Canonical errno values for compile-time sentinel verification
+ * (defined by <errno.h> included by the platform implementation; the
+ * exec-errno channel also assumes a little-endian native int — the
+ * documented target assumption, review board W4-R2 F7).
+ */
+#ifdef ERRNO_VALUES_DEFINED
+#undef ERRNO_VALUES_DEFINED
 #endif

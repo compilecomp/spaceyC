@@ -263,8 +263,21 @@ void *platform_internal_map(size_t size)
     if (mapped < size) {
         return NULL; /* overflow round-up */
     }
-    return mmap(NULL, mapped, PROT_READ | PROT_WRITE,
-                MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    {
+        void *addr = mmap(NULL, mapped, PROT_READ | PROT_WRITE,
+                          MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+
+        /*
+         * mmap failure is MAP_FAILED ((void *)-1), NOT NULL (review
+         * board W4-R2 F2): returning it unchecked defeated every
+         * caller's NULL guard and crashed on write. Translate to the
+         * NULL the ownership protocol defines.
+         */
+        if (addr == MAP_FAILED) {
+            return NULL;
+        }
+        return addr;
+    }
 }
 
 void platform_internal_unmap(void *addr, size_t size)

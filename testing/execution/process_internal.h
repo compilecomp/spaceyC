@@ -20,6 +20,13 @@
  * RLIMIT_NOFILE 256, and RLIMIT_AS 2 GiB. Compile children receive
  * no RLIMIT_AS because compilers legitimately map large arenas (see
  * process_posix.c for the full documented policy).
+ *
+ * WAVE 4 STATUS (review board W4-R2 F12): the runner does not use
+ * the request forms yet — EXECUTE jobs are honest skips until code
+ * generation arrives (M6) — so the rlimit path is implemented but
+ * exercised by no production caller and no self test. It becomes
+ * load-bearing with the M6 wiring, which must land together with an
+ * EXECUTE-rlimit test.
  */
 
 typedef struct {

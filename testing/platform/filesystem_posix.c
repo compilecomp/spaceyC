@@ -359,6 +359,16 @@ bool fsp_remove_tree(const char *path)
         if (descended) {
             continue;
         }
+        /*
+         * Reset window to the DIRECTORY path before the rmdir (the
+         * workspace self test found the bug, review board W4-R2
+         * round 2): the unlink loop leaves window holding the LAST
+         * CHILD path, so the rmdir targeted an already-unlinked file
+         * (ENOENT was tolerated and the directory survived; ENOTDIR
+         * surfaced as a false failure) instead of the directory
+         * itself.
+         */
+        window[length] = '\0';
         if (rmdir(window) != 0 && errno != ENOENT) {
             return false;
         }

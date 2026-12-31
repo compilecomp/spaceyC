@@ -45,6 +45,15 @@ typedef struct {
     bool timed_out;
     bool crashed;        /* terminated by a signal */
     bool output_truncated;
+    /*
+     * Wave 4 review extension: the spawn errno when the executable
+     * could not be launched at all (0: launched). A compiler binary
+     * deleted after the construction-time probe must stay
+     * distinguishable from a compile that failed (review board
+     * W4-R2 F14): the runner classifies spawn errors as
+     * infrastructure, never as compiler outcomes.
+     */
+    int spawn_error;
 } CompileResult;
 
 typedef struct {

@@ -564,6 +564,13 @@ CompileResult adapter_compile_driver(Compiler *self,
         result.success = false;
         break;
     case PROCESS_SPAWN_ERROR:
+        /* Review board W4-R2 F14: the spawn errno rides on the
+         * result so the runner classifies a vanished executable as
+         * infrastructure, never as a compiler outcome. */
+        result.exit_code = -1;
+        result.success = false;
+        result.spawn_error = out.spawn_error != 0 ? out.spawn_error : 2;
+        break;
     default:
         result.exit_code = -1;
         result.success = false;

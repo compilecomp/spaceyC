@@ -136,6 +136,17 @@ void flags_build(FlagVector *vector, CaptureOwner *owner,
         if (std_flag == NULL || opt_flag == NULL) {
             return;
         }
+        /*
+         * Version requirement (review board W4-R2 F15): GCC accepts
+         * the `c23` spelling only from GCC 14 (older releases use
+         * `c2x`); Clang accepts c23 from Clang 18. The probed
+         * version string is recorded in CompilerInfo but does not
+         * gate the flag; on an older host every reference compile
+         * fails at the argv level and surfaces as ordinary compile
+         * failures. The harness documents the requirement here
+         * instead of silently falling back (a silent c2x fallback
+         * would change the tested language mode).
+         */
         stage[count++] = std_flag;
         stage[count++] = opt_flag;
         if (count < FLAGS_STAGE_MAX) {

@@ -26,6 +26,8 @@
 
 #include "scstd/memory.h"
 #include "test_harness.h"
+#include "testing/execution/workspace.h"
+#include "testing/include/platform.h"
 #include "testing/include/process.h"
 
 #include <stddef.h>
@@ -153,7 +155,7 @@ static void spawn_truncation_reports_and_completes(void)
         "i=0; while [ $i -lt 6000 ]; do printf abcdefgh; "
         "i=$((i+1)); done";
     char *argv[] = {arg0, arg1, arg2, NULL};
-    ProcessSpec spec = proc_spec("/bin/sh", argv, 0u, 8192u, PROC_CAP);
+    ProcessSpec spec = proc_spec("/bin/sh", argv, 30000u, 8192u, PROC_CAP);
     ProcessOutput out = process_spawn(&spec);
 
     SC_TEST_ASSERT_EQ_U64((uint64_t)out.termination,
@@ -243,7 +245,7 @@ static void spawn_both_streams_captured_concurrently(void)
         "i=0; while [ $i -lt 600 ]; do printf 'out-%04d\n' $i; "
         "printf 'err-%04d\n' $i >&2; i=$((i+1)); done";
     char *argv[] = {arg0, arg1, arg2, NULL};
-    ProcessSpec spec = proc_spec("/bin/sh", argv, 0u, PROC_CAP,
+    ProcessSpec spec = proc_spec("/bin/sh", argv, 30000u, PROC_CAP,
                                  PROC_CAP);
     ProcessOutput out = process_spawn(&spec);
 
@@ -277,7 +279,7 @@ static void pool_four_concurrent_sleepers(void)
     static char arg0[] = "sleep";
     static char arg1[] = "1";
     char *argv[] = {arg0, arg1, NULL};
-    ProcessSpec spec = proc_spec("/bin/sleep", argv, 0u, PROC_CAP,
+    ProcessSpec spec = proc_spec("/bin/sleep", argv, 30000u, PROC_CAP,
                                  PROC_CAP);
     ProcessPool *pool = process_pool_create(4);
     uint64_t seen_tags = 0u;
@@ -398,8 +400,69 @@ static void pool_cancel_all_kills_and_discards(void)
 /* ------------------------------------------------------------------ */
 /* Table                                                               */
 /* ------------------------------------------------------------------ */
+/* ---- workspace self tests (architecture section 15) ------------------ */
+
+static char ws_root[] = "build/ct_ws_fixtures";
+static char ws_run[] = "run-unit";
+
+static void workspace_create_remove_cycle(void)
+{
+    char dir[512];
+
+    (void)platform_remove_tree(ws_root);
+    SC_TEST_ASSERT(workspace_create(ws_root, ws_run, 7u, dir,
+                                    sizeof(dir)));
+    SC_TEST_ASSERT(platform_path_exists(dir));
+    {
+        char *data = NULL;
+        size_t size = 0u;
+        char probe_path[512];
+
+        /* The capture and command helpers write real files. */
+        SC_TEST_ASSERT(workspace_write_capture(dir, "probe",
+                                               "line one\nline two\n",
+                                               16u));
+        {
+            static char arg0[] = "cc";
+            static char arg1[] = "-std=c23";
+            static char arg2[] = "a.c";
+            char *argv[3];
+
+            argv[0] = arg0;
+            argv[1] = arg1;
+            argv[2] = arg2;
+            SC_TEST_ASSERT(workspace_write_command(
+                dir, (const char *const *)argv, 3u));
+        }
+        {
+            size_t used = 0u;
+            size_t i;
+
+            for (i = 0u; dir[i] != '\0' && used + 1u < sizeof(probe_path);
+                 ++i) {
+                probe_path[used++] = dir[i];
+            }
+            probe_path[used++] = '/';
+            for (i = 0u; i < 5u && used + 1u < sizeof(probe_path);
+                 ++i) {
+                probe_path[used++] = "probe"[i];
+            }
+            probe_path[used] = '\0';
+        }
+        SC_TEST_ASSERT(platform_path_exists(probe_path));
+        (void)data;
+        (void)size;
+    }
+    SC_TEST_ASSERT(workspace_remove(dir));
+    SC_TEST_ASSERT(!platform_path_exists(dir));
+    (void)platform_remove_tree(ws_root);
+}
+
+
+
 
 const SC_Test sc_process_test_table[] = {
+    {"workspace/create_remove_cycle", workspace_create_remove_cycle},
     {"process/spawn_true_exits_zero", spawn_true_exits_zero},
     {"process/spawn_false_exits_one", spawn_false_exits_one},
     {"process/spawn_echo_captures_exact_bytes",

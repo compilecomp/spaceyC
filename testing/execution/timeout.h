@@ -31,8 +31,12 @@
 
 typedef struct {
     uint64_t deadline_ms;   /* TIMEOUT_NONE_MS: no deadline */
-    bool killed;            /* the SIGKILL was issued */
+    bool killed;            /* the SIGKILL was issued AND SUCCEEDED */
     uint64_t killed_ms;     /* monotonic time of the shot */
+    int kill_error;         /* errno when the SIGKILL failed (0: none);
+                             * the collect path refuses the blocking
+                             * wait while this is set (review board
+                             * W4-R2 F4) */
 } TimeoutState;
 
 /* Computes the deadline from a timeout_ms spec (0 = none). */
