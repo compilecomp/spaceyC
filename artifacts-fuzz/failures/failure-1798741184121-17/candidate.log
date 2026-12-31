@@ -1,4 +1,0 @@
-file:1 line:4 col:2 error: invalid preprocessing directive
-file:4294967295 line:0 col:0 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
-file:1 line:6 col:18 error: expected a string literal as the static_assert message
-file:1 line:8 col:14 error: unexpected token in the declarator

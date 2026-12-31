@@ -1,4 +1,0 @@
-file:1 line:3 col:12 error: unexpected token in the declarator
-file:1 line:0 col:0 error: unterminated string literal
-error: expected a declaration
-file:1 line:12 col:5 error: unexpected token in the declarator

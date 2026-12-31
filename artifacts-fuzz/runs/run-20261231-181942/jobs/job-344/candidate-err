@@ -1,8 +1,0 @@
-file:1 line:2 col:1 error: declaration requires at least one type specifier
-file:1 line:0 col:0 error: unsupported source character
-file:1 line:3 col:1 error: declaration requires at least one type specifier
-file:1 line:0 col:0 error: unterminated string literal
-error: declaration requires at least one type specifier
-file:1 line:5 col:24 error: a function cannot return a function type
-file:1 line:7 col:19 error: expected ',' or ';' in the declaration
-file:1 line:8 col:23 error: expected ',' or ';' after the declaration

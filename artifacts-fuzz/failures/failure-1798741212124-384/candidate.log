@@ -1,9 +1,0 @@
-file:1 line:0 col:0 error: unsupported source character
-file:1 line:1 col:2 error: invalid preprocessing directive
-file:1 line:3 col:21 error: declaration requires at least one type specifier
-file:1 line:3 col:24 error: declaration requires at least one type specifier
-file:1 line:5 col:2 error: invalid preprocessing directive
-file:1 line:0 col:0 error: unsupported source character
-file:1 line:0 col:0 error: unterminated character constant
-error: unexpected token in the declarator
-file:1 line:12 col:2 error: expected ',' or ';' in the declaration
