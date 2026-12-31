@@ -72,14 +72,16 @@ size_t result_store_count(const ResultStore *store);
  */
 typedef struct {
     char failure_id[64];   /* "failure-<epochms>-<seq>" */
-    char test_id[256];
+    char test_id[256];     /* the failing test's id ("" if none) */
     FailureClass classification;
     CompilerKind compiler;
     OptimizationLevel optimization;
     TestStatus observed;
     bool confirmed;
     bool minimized;
-    char generator[64];    /* "" for curated tests */
+    char generator[64];    /* "" for curated tests; the generator name
+                              for fuzz failures (the per-input seed
+                              reproduces the file) */
     uint64_t seed;
     char skip_like_reason[512]; /* human summary of the observation */
 } FailureRecord;
@@ -105,12 +107,16 @@ const char *failure_store_record(FailureStore *store,
 
 /*
  * Loads one failure record by id for replay/reduce: fills record and
- * returns the arena copied original.c contents (original_out). False
- * when the id is unknown or unreadable.
+ * returns the arena copied original.c contents (original_out; NUL
+ * terminated for display, but the BYTE LENGTH is returned through
+ * original_size_out — review board W4-R4 F6: rawbytes soup inputs
+ * contain 0x00 and a cstr-length consumer truncated them, breaking
+ * exact replay). False when the id is unknown or unreadable.
  */
 bool failure_store_load(FailureStore *store, const char *failure_id,
                         FailureRecord *record_out,
-                        char **original_out, void *arena);
+                        char **original_out, size_t *original_size_out,
+                        void *arena);
 
 /* Marks a record minimized and stores the minimized source. */
 bool failure_store_set_minimized(FailureStore *store,

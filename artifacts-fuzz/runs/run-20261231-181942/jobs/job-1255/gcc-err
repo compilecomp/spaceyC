@@ -1,0 +1,15 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-179.c:2:20: error: expected identifier or ‘(’ before numeric constant
+    2 | static_assert('q');1'0
+      |                    ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-179.c:7:21: error: missing terminating ' character
+    7 | union value *current'\';
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-179.c:7:21: error: missing terminating ' character
+    7 | union value *current'\';
+      |                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-179.c:8:1: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘static_assert’
+    8 | static_assert(7, "lucky");
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-179.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum status;
+      |      ^~~~~~

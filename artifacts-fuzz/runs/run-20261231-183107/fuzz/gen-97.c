@@ -1,0 +1,11 @@
+typedef unsigned long ulong_t;
+typedef (int *int_ptr;
+ulong_t counter;
+int_ptr table[32~;
+const ulong_t *readonly_view;
+volatile int flags;
+estrict only_path;
+ulong_t *const *co_of_views;
+Qhar buffer[0x10];
+double samples[1'024];
+int bits[0b1010];

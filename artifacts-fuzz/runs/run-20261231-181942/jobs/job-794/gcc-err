@@ -1,0 +1,19 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:2:2: error: invalid preprocessing directive #defie; did you mean #define?
+    2 | #defie LIMne WID JOIN(aTTT}TTTT, b) a ## b
+      |  ^~~~~
+      |  define
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:4:12: error: implicit declaration of function ‘JOIN’ [-Wimplicit-function-declaration]
+    4 | int joined[JOIN(LIMIT, 2)];
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:4:5: error: variably modified ‘joined’ at file scope
+    4 | int joined[JOIN(LIMIT, 2)];
+      |     ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:5:39: error: expected ‘)’ before ‘;’ token
+    5 | static_assert((1, TEXT(LIMIT is fine));
+      |              ~                        ^
+      |                                       )
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:5:17: error: expression in static assertion is not an integer
+    5 | static_assert((1, TEXT(LIMIT is fine));
+      |               ~~^~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-113.c:6: error: unterminated #else
+    6 | #if LIMIT > 32

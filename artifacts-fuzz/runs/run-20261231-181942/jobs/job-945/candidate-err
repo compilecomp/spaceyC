@@ -1,0 +1,8 @@
+file:4294967295 line:0 col:0 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:6 col:1 error: declaration requires at least one type specifier
+file:1 line:7 col:1 error: expected a declaration
+file:1 line:0 col:0 error: unterminated character constant
+file:1 line:9 col:2 error: '#elif' without a matching '#if'
+file:1 line:11 col:2 error: '#else' without a matching '#if'
+file:1 line:13 col:2 error: '#endif' without a matching '#if'
+file:1 line:15 col:2 error: invalid preprocessing directive

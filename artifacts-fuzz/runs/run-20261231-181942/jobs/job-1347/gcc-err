@@ -1,0 +1,9 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-192.c:2:21: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘{’ token
+    2 | extern double shared{_table[16];
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-192.c:4:20: error: stray ‘\335’ in program
+    4 | int>firs(((((((((((<dd>t, second, *thirth[8];
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-192.c:5:20: error: stray ‘\204’ in program
+    5 | static long another<84> *pointer_to_long;
+      |                    ^~~~

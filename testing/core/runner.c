@@ -593,8 +593,44 @@ static void ct_run_compile_job(RunnerState *st, TestJob *job,
         job->compiler == COMPILER_CANDIDATE) {
         FailureRecord record;
         const char *id;
+        char *source = NULL;
+        size_t source_size = 0u;
 
+        /*
+         * Review board W4-R4 F1: the failure store's contract takes
+         * the source CONTENT (original.c must replay without the
+         * generator); the previous call passed the PATH string and
+         * every archived original.c was a 52-byte path. Read the
+         * bytes; a missing source records the empty string.
+         */
+        if (manifest->source_path != NULL) {
+            (void)platform_read_file(manifest->source_path, &source,
+                                     &source_size);
+        }
         sc_memset(&record, 0, sizeof(record));
+        /*
+         * Review board W4-R4 F4: the record carries the failing
+         * input's identity — test id, generator name, and the
+         * per-input seed — so the archived failure reproduces from
+         * the record alone.
+         */
+        {
+            size_t ci;
+
+            for (ci = 0u; ci + 1u < sizeof(record.test_id) &&
+                         manifest->id != NULL &&
+                         manifest->id[ci] != '\0';
+                 ++ci) {
+                record.test_id[ci] = manifest->id[ci];
+            }
+            for (ci = 0u;
+                 ci + 1u < sizeof(record.generator) &&
+                     manifest->kind == TEST_FUZZ &&
+                     st->config->generator[ci] != '\0';
+                 ++ci) {
+                record.generator[ci] = st->config->generator[ci];
+            }
+        }
         record.classification =
             classify_outcome(result_out, manifest->kind);
         record.compiler = job->compiler;
@@ -602,14 +638,18 @@ static void ct_run_compile_job(RunnerState *st, TestJob *job,
         record.observed = status;
         record.confirmed = false;
         record.minimized = false;
-        record.seed = st->config->fuzz_seed;
+        record.seed = manifest->kind == TEST_FUZZ
+                          ? st->config->fuzz_seed
+                          : 0u;
         id = failure_store_record(
             st->failures, &record,
-            manifest->source_path != NULL ? manifest->source_path
-                                          : "",
+            source != NULL ? source : "",
             compile.stderr_data, NULL, NULL);
         if (id != NULL) {
             result_out->failure_id = ct_run_strdup(st, id);
+        }
+        if (source != NULL) {
+            platform_internal_read_release(source);
         }
     }
     ct_capture(st, job->job_id,
@@ -924,8 +964,8 @@ static int ct_command_fuzz(RunnerState *st)
     char fuzz_dir[CT_PATH_WINDOW];
     uint64_t i;
 
-    if (seed_base == 0u) {
-        seed_base = platform_epoch_ms();
+    if (seed_base == UINT64_MAX) {
+        seed_base = platform_epoch_ms(); /* the unset sentinel only */
     }
     ct_adapters_create(st);
     if (!ct_stores_create(st)) {
@@ -1140,6 +1180,7 @@ static int ct_command_replay(RunnerState *st)
 {
     FailureRecord record;
     char *original = NULL;
+    size_t original_size = 0u;
     TestStatus status = TEST_STATUS_PASS;
     char message[256];
     char scratch[CT_PATH_WINDOW];
@@ -1151,7 +1192,8 @@ static int ct_command_replay(RunnerState *st)
         return 3;
     }
     if (!failure_store_load(st->failures, st->config->failure_id,
-                            &record, &original, &st->run_arena) ||
+                            &record, &original, &original_size,
+                            &st->run_arena) ||
         original == NULL) {
         ct_err("cannot load failure ", st->config->failure_id, NULL);
         st->infra_failed = true;
@@ -1180,7 +1222,7 @@ static int ct_command_replay(RunnerState *st)
         }
         scratch[used] = '\0';
     }
-    if (!ct_fuzz_replay_once(original, ct_cstr_len(original), scratch,
+    if (!ct_fuzz_replay_once(original, original_size, scratch,
                              &status, message, sizeof(message))) {
         ct_err("replay could not run the candidate: ", message, NULL);
         st->infra_failed = true;
@@ -1217,6 +1259,7 @@ static int ct_command_reduce(RunnerState *st)
 {
     FailureRecord record;
     char *original = NULL;
+    size_t original_size = 0u;
     char minimized_dir[CT_PATH_WINDOW];
     char input_path[CT_PATH_WINDOW];
     char output_path[CT_PATH_WINDOW];
@@ -1227,7 +1270,8 @@ static int ct_command_reduce(RunnerState *st)
         return 3;
     }
     if (!failure_store_load(st->failures, st->config->failure_id,
-                            &record, &original, &st->run_arena) ||
+                            &record, &original, &original_size,
+                            &st->run_arena) ||
         original == NULL) {
         ct_err("cannot load failure ", st->config->failure_id, NULL);
         st->infra_failed = true;
@@ -1262,8 +1306,7 @@ static int ct_command_reduce(RunnerState *st)
         }
         (void)minimized_dir;
     }
-    if (!platform_write_file(input_path, original,
-                             ct_cstr_len(original))) {
+    if (!platform_write_file(input_path, original, original_size)) {
         ct_err("reduce: cannot stage the input under ", st->run_dir,
                NULL);
         st->infra_failed = true;

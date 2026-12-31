@@ -1,0 +1,45 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:1:28: error: stray ‘#’ in program
+    1 | typedef unsigned long ulong#include "_t;
+      |                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:1:29: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘include’
+    1 | typedef unsigned long ulong#include "_t;
+      |                             ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:1:37: error: missing terminating " character
+    1 | typedef unsigned long ulong#include "_t;
+      |                                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:1:37: error: missing terminating " character
+    1 | typedef unsigned long ulong#include "_t;
+      |                                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:3:1: error: unknown type name ‘ulong_t’; did you mean ‘long’?
+    3 | ulong_t cou0xnter;
+      | ^~~~~~~
+      | long
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:4:1: error: unknown type name ‘int_ptr’
+    4 | int_ptr table[32];
+      | ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:5:7: error: unknown type name ‘ulong_t’; did you mean ‘long’?
+    5 | const ulong_t *readonly_view;
+      |       ^~~~~~~
+      |       long
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:8:1: error: stray ‘##’ in program
+    8 | ##ulong_t *const *const table_of_views;
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:8:3: error: unknown type name ‘ulong_t’; did you mean ‘long’?
+    8 | ##ulong_t *const *const table_of_views;
+      |   ^~~~~~~
+      |   long
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:9:13: error: invalid suffix "u8" on integer constant
+    9 | char buffer[0u8"x100];
+      |             ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:9:16: error: missing terminating " character
+    9 | char buffer[0u8"x100];
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:9:16: error: missing terminating " character
+    9 | char buffer[0u8"x100];
+      |                ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-83.c:9:16: error: expected ‘]’ before ‘double’
+    9 | char buffer[0u8"x100];
+      |                ^
+      |                ]
+   10 | double samples[1'024];
+      | ~~~~~~          

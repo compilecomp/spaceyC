@@ -1,0 +1,9 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-28.c:3:22: error: missing terminating ' character
+    3 | #define JOIN(a, b) a '\'## b
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-28.c:3:22: error: missing terminating ' character
+    3 | #define JOIN(a, b) a '\'## b
+      |                      ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-28.c:5:12: note: in expansion of macro ‘JOIN’
+    5 | int joined[JOIN(LIMIT, 2)];
+      |            ^~~~

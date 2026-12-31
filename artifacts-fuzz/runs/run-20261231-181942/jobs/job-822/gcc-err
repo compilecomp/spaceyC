@@ -1,0 +1,37 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:1:21: error: missing terminating ' character
+    1 | int apply(int value,' int (*op)(int));
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:1:21: error: missing terminating ' character
+    1 | int apply(int value,' int (*op)(int));
+      |                     ^~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:2:12: error: expected ‘;’, ‘,’ or ‘)’ before ‘}’ token
+    2 | void log_me}ssage(const �har *llllllllllltext);
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:2:25: error: stray ‘\334’ in program
+    2 | void log_me}ssage(const <dc>har *llllllllllltext);
+      |                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:2:26: error: unknown type name ‘har’; did you mean ‘char’?
+    2 | void log_me}ssage(const �har *llllllllllltext);
+      |                          ^~~
+      |                          char
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:2:13: error: data definition has no type or storage class
+    2 | void log_me}ssage(const �har *llllllllllltext);
+      |             ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:2:13: error: type defaults to ‘int’ in declaration of ‘ssage’ [-Wimplicit-int]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:3:29: error: unknown type name ‘lnnnnnnble’
+    3 | double compute(int, double, lnnnnnnble cnnnnnnnnong);
+      |                             ^~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:11: error: unknown type name ‘vo’; did you mean ‘void’?
+    6 | void noop(vo(id);�int identity(iong reduce(int count, int *values);
+      |           ^~
+      |           void
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:11: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:18: error: stray ‘\243’ in program
+    6 | void noop(vo(id);<a3>int identity(iong reduce(int count, int *values);
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:32: error: unknown type name ‘iong’; did you mean ‘long’?
+    6 | void noop(vo(id);�int identity(iong reduce(int count, int *values);
+      |                                ^~~~
+      |                                long
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:32: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-117.c:6:32: error: expected declaration specifiers or ‘...’ at end of input

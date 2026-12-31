@@ -1,0 +1,25 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:1:17: error: stray ‘#’ in program
+    1 | extern int share#define X(d_counter;
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:1:18: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘define’
+    1 | extern int share#define X(d_counter;
+      |                  ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:1:18: error: unknown type name ‘define’
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:6:3: error: stray ‘#’ in program
+    6 | st#if 0atic long another, *pointer_to_long;
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:6:4: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘if’
+    6 | st#if 0atic long another, *pointer_to_long;
+      |    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:6:7: error: invalid suffix "atic" on integer constant
+    6 | st#if 0atic long another, *pointer_to_long;
+      |       ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:9:11: error: stray ‘#’ in program
+    9 | ed), *also#if 0_nested, (*function_style)(int);
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:9:12: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘if’
+    9 | ed), *also#if 0_nested, (*function_style)(int);
+      |            ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-2.c:9:15: error: invalid suffix "_nested" on integer constant
+    9 | ed), *also#if 0_nested, (*function_style)(int);
+      |               ^~~~~~~~

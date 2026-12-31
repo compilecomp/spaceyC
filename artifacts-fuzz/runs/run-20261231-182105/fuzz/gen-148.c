@@ -1,0 +1,10 @@
+static_assert(1);
+static_assert('q');
+static_assert(42, "the answer;
+sträct node****;
+union v]alue;
+struct node *head;
+union valueurrent;
+static_assert(7, "luck[y");
+e1);
+statinum status;

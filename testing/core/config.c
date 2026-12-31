@@ -167,7 +167,9 @@ int config_load(int argc, char **argv, CtConfig *config_out,
     config.test_filter = NULL;
     config.generator = "custom23";
     config.fuzz_iterations = 100u;
-    config.fuzz_seed = 0u; /* derived at use */
+    config.fuzz_seed = UINT64_MAX; /* the unset sentinel; any other
+                                    * value (including 0) is an
+                                    * explicit seed */
     config.failure_id = NULL;
     config.report_format = CT_REPORT_TERMINAL;
     config.jobs = 4u;

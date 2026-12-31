@@ -1,0 +1,21 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:2:36: error: stray ‘#’ in program
+    2 | void log_message(const char *text);#if 0
+      |                                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:2:37: error: expected identifier or ‘(’ before ‘if’
+    2 | void log_message(const char *text);#if 0
+      |                                     ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:3:16: error: stray ‘#’ in program
+    3 | double compute(#if 0int, double, long);
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:3:20: error: invalid suffix "int" on integer constant
+    3 | double compute(#if 0int, double, long);
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:5:4: error: missing terminating ' character
+    5 | int'\' (*pipeline[8])(int);
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:5:4: error: missing terminating ' character
+    5 | int'\' (*pipeline[8])(int);
+      |    ^~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-46.c:6:1: error: two or more data types in declaration specifiers
+    6 | void noop(void);
+      | ^~~~

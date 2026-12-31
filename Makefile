@@ -97,7 +97,7 @@ CTEST_COMPILE_SRC := testing/core/test_types.c testing/core/helpers.c \
              testing/fuzz/generator.c testing/fuzz/custom23.c \
              testing/fuzz/rawbytes.c testing/fuzz/emi.c \
              testing/fuzz/csmith_adapter.c testing/fuzz/yarpgen_adapter.c \
-             testing/fuzz/replay.c
+             testing/fuzz/replay.c testing/fuzz/seed_store.c
 CTEST_COMPILE_OBJ := $(patsubst testing/%.c,$(BUILD)/ct/%.o,$(CTEST_COMPILE_SRC))
 CTEST_LIB_SRC := $(filter-out testing/core/main.c testing/core/runner.c,$(CTEST_COMPILE_SRC))
 CTEST_LIB_OBJ := $(patsubst testing/%.c,$(BUILD)/testing/%.t.o,$(CTEST_LIB_SRC))

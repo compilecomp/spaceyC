@@ -208,6 +208,7 @@ static void failure_store_round_trip(void)
     FailureRecord loaded;
     const char *id = NULL;
     char *original = NULL;
+    size_t original_size = 0u;
     bool ok;
 
     SC_TEST_ASSERT_EQ_U64(sc_arena_init(&arena, 0u, 0u), (uint64_t)SC_OK);
@@ -226,7 +227,8 @@ static void failure_store_round_trip(void)
                               NULL);
     SC_TEST_ASSERT(id != NULL);
 
-    ok = failure_store_load(store, id, &loaded, &original, &arena);
+    ok = failure_store_load(store, id, &loaded, &original,
+                              &original_size, &arena);
     SC_TEST_ASSERT(ok);
     SC_TEST_ASSERT(original != NULL);
     SC_TEST_ASSERT(st_contains(original, "int broken[3+4];"));
@@ -235,7 +237,8 @@ static void failure_store_round_trip(void)
 
     SC_TEST_ASSERT(failure_store_set_minimized(store, id,
                                                "int broken[7];"));
-    ok = failure_store_load(store, id, &loaded, &original, &arena);
+    ok = failure_store_load(store, id, &loaded, &original,
+                              &original_size, &arena);
     SC_TEST_ASSERT(ok);
     SC_TEST_ASSERT(loaded.minimized);
 

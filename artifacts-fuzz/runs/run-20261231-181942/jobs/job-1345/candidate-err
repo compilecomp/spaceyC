@@ -1,0 +1,3 @@
+file:1 line:2 col:21 error: function definitions are unsupported until milestone M6 (compound statements arrive with M6)
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character

@@ -53,7 +53,7 @@ else
     echo "== csmith not found: set CSMITH to the csmith executable =="
 fi
 if command -v yarpgen >/dev/null 2>&1 || [ -n "$YARPPATH" ]; then
-    run_campaign yarpgen "${ITER_YARPPEN:-50}"
+    run_campaign yarpgen "${ITER_YARPGEN:-50}"
 else
     echo "== yarpgen not found: set YARPPATH to the yarpgen executable =="
 fi

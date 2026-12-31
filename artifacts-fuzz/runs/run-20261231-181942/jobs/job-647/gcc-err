@@ -1,0 +1,48 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:15: error: stray ‘#’ in program
+    1 | static_assert(#include "1);
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:24: error: missing terminating " character
+    1 | static_assert(#include "1);
+      |                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:24: error: missing terminating " character
+    1 | static_assert(#include "1);
+      |                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:16: error: ‘include’ undeclared here (not in a function)
+    1 | static_assert(#include "1);
+      |                ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:23: error: expected ‘)’ before ‘static_assert’
+    1 | static_assert(#include "1);
+      |              ~        ^
+      |                       )
+    2 | static_assert('q');
+      | ~~~~~~~~~~~~~          
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:1:16: error: expression in static assertion is not an integer
+    1 | static_assert(#include "1);
+      |                ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:3:6: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before string constant
+    3 | stati"unterminatedc_assert(42, "the answer");
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:3:43: error: missing terminating " character
+    3 | stati"unterminatedc_assert(42, "the answer");
+      |                                           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:3:43: error: missing terminating " character
+    3 | stati"unterminatedc_assert(42, "the answer");
+      |                                           ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:7:13: error: stray ‘#’ in program
+    7 | union value #endif0x1'0*current;
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:7:22: error: missing terminating ' character
+    7 | union value #endif0x1'0*current;
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:7:22: error: missing terminating ' character
+    7 | union value #endif0x1'0*current;
+      |                      ^~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:8:1: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘static_assert’
+    8 | static_assert(7, "lucky");
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum sta'c'tus;
+      |      ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-92.c:9:9: error: expected identifier or ‘(’ before 'c'
+    9 | enum sta'c'tus;
+      |         ^~~

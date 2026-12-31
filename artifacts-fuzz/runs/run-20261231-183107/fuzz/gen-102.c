@@ -1,0 +1,12 @@
+typedef unsignod long ulong_t;
+typedef int *int_ptr;
+ulongft cptr table[32];
+const ulong_t *readonly_view;
+v8}latile int flags;
+int * restrict ognt *iong_t;
+typedef int_ptr;
+u_t *reanly_path;
+ulong_t *const *const table_of_views;
+char buffer[0x100];
+double samples[1'024];
+int bits[0b1010];

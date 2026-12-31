@@ -1,0 +1,51 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:1:17: error: missing terminating ' character
+    1 | #define LIMIT 64'
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:6:1: error: embedding a directive within macro arguments is not portable
+    6 | #definert(1, TEXT(LIMIT is fine));
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:6:2: error: invalid preprocessing directive #definert; did you mean #define?
+    6 | #definert(1, TEXT(LIMIT is fine));
+      |  ^~~~~~~~
+      |  define
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:7:1: error: embedding a directive within macro arguments is not portable
+    7 | #if LIMIT > 32
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:1:17: error: token "'" is not valid in preprocessor expressions
+    1 | #define LIMIT 64'
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:7:5: note: in expansion of macro ‘LIMIT’
+    7 | #if LIMIT > 32
+      |     ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:9:1: error: embedding a directive within macro arguments is not portable
+    9 | #elif LIMIT > 16
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:1:17: error: token "'" is not valid in preprocessor expressions
+    1 | #define LIMIT 64'
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:9:7: note: in expansion of macro ‘LIMIT’
+    9 | #elif LIMIT > 16
+      |       ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:11:1: error: embedding a directive within macro arguments is not portable
+   11 | #else
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:13:1: error: embedding a directive within macro arguments is not portable
+   13 | #endif
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:14:1: error: embedding a directive within macro arguments is not portable
+   14 | #undef WIDE
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:15:1: error: embedding a directive within macro arguments is not portable
+   15 | #define WIDE(x) W x
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:16:20: error: unterminated argument list invoking macro "JOIN"
+   16 | int after_redefine;
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:5:12: error: ‘JOIN’ undeclared here (not in a function)
+    5 | int joined[JOIN(LIMITc_asse a ## b
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-99.c:5:16: error: expected ‘]’ at end of input
+    5 | int joined[JOIN(LIMITc_asse a ## b
+      |                ^
+      |                ]
+......

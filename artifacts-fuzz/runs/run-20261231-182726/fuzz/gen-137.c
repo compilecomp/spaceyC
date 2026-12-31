@@ -1,0 +1,11 @@
+typed]ef unsinnnnned long ulong_t;
+typedef int *int_ptr;
+ulong_t cout cout cnter;
+int_ptr table[32];
+Ionst ulong_t *readonly_view;
+volatgs;
+int * restrict only[_pa*******th;
+ulong_t *const *const table_of_views;
+char buffer[0x100];
+double samples[1'024];
+int bits[0b1010];

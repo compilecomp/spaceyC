@@ -1,0 +1,22 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:1:4: error: unknown type name ‘aaaaastatic_assert’
+    1 | aa(aaaaastatic_assert(1);
+      |    ^~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:1:4: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:2:1: error: expected declaration specifiers or ‘...’ before ‘static_assert’
+    2 | static_assert('q');
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:3:1: error: expected declaration specifiers or ‘...’ before ‘static_assert’
+    3 | static_assert(42, "the answer");
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:4:1: error: unknown type name ‘strucsssssssst’
+    4 | strucsssssssst node;
+      | ^~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:8:1: error: expected declaration specifiers or ‘...’ before ‘static_assert’
+    8 | static_assert(7, "lucky");
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum status];
+      |      ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-129.c:9:12: error: expected ‘;’, ‘,’ or ‘)’ before ‘]’ token
+    9 | enum status];
+      |            ^

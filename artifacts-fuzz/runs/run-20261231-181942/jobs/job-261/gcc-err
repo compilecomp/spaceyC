@@ -1,0 +1,3 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-37.c:1:10: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘{’ token
+    1 | typedef u{nsigned long ulong_t;
+      |          ^

@@ -53,7 +53,14 @@ typedef struct {
     const char *test_filter;      /* NULL: all; exact id match */
     const char *generator;        /* fuzz command */
     uint64_t fuzz_iterations;     /* default 100 */
-    uint64_t fuzz_seed;           /* default: epoch derived */
+    uint64_t fuzz_seed;           /* UINT64_MAX (the unset default):
+                                     epoch derived at use; any other
+                                     value INCLUDING 0 is honored as
+                                     the explicit campaign seed
+                                     (review board W4-R4 F11: seed 0
+                                     is deterministic for the in-tree
+                                     generators and must be
+                                     requestable) */
     const char *failure_id;       /* replay/reduce */
     CtReportFormat report_format;
     size_t jobs;                  /* worker bound; default 4; 1 = serial

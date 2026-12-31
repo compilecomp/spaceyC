@@ -1,0 +1,15 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-24.c:1:26: error: stray ‘\316’ in program
+    1 | typedef unsigned long ulo<ce>g_t;
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-24.c:1:27: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘g_t’
+    1 | typedef unsigned long ulo�g_t;
+      |                           ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-24.c:2:2: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘{’ token
+    2 | t{ypedef int *int_ptr;
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-24.c:5:21: error: stray ‘\337’ in program
+    5 | const ulong_t *reado<df>ly_view;
+      |                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-24.c:8:22: error: invalid suffix "s" on integer constant
+    8 | cha*readonlyr buffer[0x100s[1'024];
+      |                      ^~~~~~

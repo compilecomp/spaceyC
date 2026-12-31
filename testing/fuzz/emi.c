@@ -13,7 +13,7 @@
  * Transforms applied (seed-weighted, ALL token-preserving):
  *   - blank-line insertion (always applied at least once, which
  *     guarantees the output is byte-different from the input);
- *   - line comments at end of line;
+ *   - comment insertions (the edit inserts a block comment; the doc said line comments) at end of line;
  *   - block comments on their own lines;
  *   - whitespace reformatting inside SAFE spans (collapse, expand,
  *     tab/space swap);
@@ -476,7 +476,7 @@ bool emi_token_equal(const char *a, size_t alen,
         /* escaped bytes inside literals consume two bytes at once */
         if ((sa == 1 || sa == 2) && ca == '\\' &&
             i + 1u < alen) {
-            if (j >= blen || b[j + 1u] != a[i + 1u]) {
+            if (j + 1u >= blen || b[j + 1u] != a[i + 1u]) {
                 return false;
             }
             i += 2u;

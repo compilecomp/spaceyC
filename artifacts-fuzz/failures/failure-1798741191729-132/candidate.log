@@ -1,0 +1,5 @@
+file:1 line:1 col:1 error: declaration requires at least one type specifier
+file:1 line:3 col:1 error: declaration requires at least one type specifier
+file:1 line:4 col:9 error: unexpected token in the declarator
+file:1 line:8 col:1 error: declaration requires at least one type specifier
+file:1 line:9 col:1 error: enum specifiers are unsupported until milestone M8: forward references to enum types are forbidden and member lists are not implemented

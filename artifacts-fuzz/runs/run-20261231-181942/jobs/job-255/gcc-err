@@ -1,0 +1,11 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-36.c:4:16: error: expression in static assertion is not an integer
+    4 | static_assert( "spliced \
+      |                ^~~~~~~~~~
+    5 |  message");
+      |  ~~~~~~~~       
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-36.c:7:4: error: macro names must be identifiers
+    7 | ine( SPLICED 5
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-36.c:8:8: error: ‘SPLICED’ undeclared here (not in a function)
+    8 | int sp[SPLICED];
+      |        ^~~~~~~

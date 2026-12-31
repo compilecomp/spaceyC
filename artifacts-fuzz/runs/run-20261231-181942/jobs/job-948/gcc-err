@@ -1,0 +1,47 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:5:17: error: ‘LIMIT2’ undeclared here (not in a function); did you mean ‘LIMIT’?
+    5 | int joined[JOIN(LIMIT, 2)];
+      |                 ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:3:20: note: in definition of macro ‘JOIN’
+    3 | #define JOIN(a, b) a ## b
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:6:4: error: stray ‘#’ in program
+    6 | sta#define X(ti#c_assert(1, TEXT(LIMIT is fine));
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:6:1: error: unknown type name ‘sta’
+    6 | sta#define X(ti#c_assert(1, TEXT(LIMIT is fine));
+      | ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:6:12: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘X’
+    6 | sta#define X(ti#c_assert(1, TEXT(LIMIT is fine));
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:6:16: error: stray ‘#’ in program
+    6 | sta#define X(ti#c_assert(1, TEXT(LIMIT is fine));
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:7:1: error: invalid suffix "b" on integer constant
+    7 | 0b#if LIMIT > 32
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:7:1: error: expected identifier or ‘(’ before numeric constant
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:7:3: error: stray ‘#’ in program
+    7 | 0b#if LIMIT > 32
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:8:14: error: missing terminating ' character
+    8 | int big_enoug'\'h;
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:8:14: error: missing terminating ' character
+    8 | int big_enoug'\'h;
+      |              ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:9:2: error: #elif without #if
+    9 | #elif LIMIT > 16
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:10:7: error: empty character constant
+   10 | int me''dium;
+      |       ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:11:2: error: #else without #if
+   11 | #else
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:13:2: error: #endif without #if
+   13 | #endif
+      |  ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-135.c:15:2: error: invalid preprocessing directive #defin; did you mean #define?
+   15 | #defin#define X(e WIDE(x) W x
+      |  ^~~~~
+      |  define

@@ -819,7 +819,7 @@ const char *failure_store_record(FailureStore *store,
 
 bool failure_store_load(FailureStore *store, const char *failure_id,
                         FailureRecord *record_out, char **original_out,
-                        void *arena)
+                        size_t *original_size_out, void *arena)
 {
     SC_Arena *ar = (SC_Arena *)arena;
     char dir_window[CT_FAILURE_PATH_MAX];
@@ -860,6 +860,11 @@ bool failure_store_load(FailureStore *store, const char *failure_id,
         return false;
     }
     *original_out = copy;
+    /* The BYTE length (review board W4-R4 F6): NUL bytes inside the
+     * source are content, not terminators. */
+    if (original_size_out != NULL) {
+        *original_size_out = size;
+    }
     return true;
 }
 

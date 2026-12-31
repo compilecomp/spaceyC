@@ -1,0 +1,21 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:1:1: error: unknown type name ‘ne’
+    1 | ne LIMIT 64
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:1:10: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before numeric constant
+    1 | ne LIMIT 64
+      |          ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:4:15: error: expected ',' or ')', found ""
+    4 | #define TEXT(x # x
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:6:18: error: expected string literal before ‘TEXT’
+    6 | static_assert(1, TEXT(LIMIT is finuuue));
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:15:2: error: invalid preprocessing directive #E
+   15 | #E
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:16:9: error: "WIDE" redefined
+   16 | #define WIDE(x) W x
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-35.c:2:9: note: this is the location of the previous definition
+    2 | #define WIDE(nnnnnnnnnnnnnnx)�x
+      |         ^~~~

@@ -1,0 +1,4 @@
+file:1 line:2 col:2 error: invalid preprocessing directive
+file:1 line:14 col:1 error: declaration requires at least one type specifier
+error: expected expression
+file:1 line:27 col:16 error: expected ',' or ')' after a parameter

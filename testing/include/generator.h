@@ -111,9 +111,12 @@ const char *const *generator_names(void);
 uint64_t generator_mix64(uint64_t value);
 
 /*
- * Seed store: one line per generated failure "generator seed",
- * append only. Seeds of non failing inputs are not stored. Used by
- * scripts/run_fuzz.sh to archive exact failure inputs.
+ * Seed store: one line per archived generated input
+ * "generator seed", append only. The loaders (count, last-N) live
+ * in testing/fuzz/seed_store.c behind testing/fuzz/fuzz_internal.h;
+ * the store is the LOCAL campaign archive the failure reports
+ * reference (scripts/run_fuzz.sh maintains it; no CI step reads
+ * it).
  */
 bool generator_seed_store_append(const char *path, const char *generator,
                                  uint64_t seed);

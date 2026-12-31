@@ -1,0 +1,8 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-94.c:6:2: error: invalid preprocessing directive #define0x; did you mean #define?
+    6 | #def\
+      |  ^~~~
+    7 | ine0x SP''LICED 5
+      | ~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-94.c:8:19: error: ‘SPLICED’ undeclared here (not in a function)
+    8 | int spliced_array[SPLICED];
+      |                   ^~~~~~~

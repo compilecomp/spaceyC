@@ -100,10 +100,22 @@ static void mix64_avalanche_bound(void)
 
 /* ---- determinism --------------------------------------------------------- */
 
+/*
+ * Review board W4-R4 F2: the previous fixture name derived from
+ * seed % 26, so the determinism tests wrote the SAME path twice and
+ * compared the file to itself (the tests were vacuous). The path
+ * now derives from the FULL seed and a caller suffix, and the
+ * determinism tests use DISTINCT seeds.
+ */
 static bool gen_write_and_read(const char *name, uint64_t seed,
-                               char path[256])
+                               const char *suffix, char path[256])
 {
     Generator *generator = generator_create(name);
+    uint64_t seed_for_generate = seed;
+    char digits[24];
+    size_t dn = 0u;
+    size_t used = 0u;
+    size_t i;
     bool ok = false;
 
     if (generator == NULL || generator->ops == NULL ||
@@ -116,19 +128,27 @@ static bool gen_write_and_read(const char *name, uint64_t seed,
     }
     {
         static const char base[] = "build/ct_fuzz_fixtures/gen-";
-        size_t used = 0u;
-        size_t i;
 
         for (i = 0u; base[i] != '\0'; ++i) {
             path[used++] = base[i];
         }
-        path[used++] = (char)('a' + (seed % 26u));
+        do {
+            digits[dn++] = (char)('0' + (seed % 10u));
+            seed /= 10u;
+        } while (seed != 0u && dn < sizeof(digits));
+        while (dn != 0u && used + 1u < 256u) {
+            path[used++] = digits[--dn];
+        }
+        path[used++] = '-';
+        for (i = 0u; suffix[i] != '\0' && used + 1u < 256u; ++i) {
+            path[used++] = suffix[i];
+        }
         path[used++] = '.';
         path[used++] = 'c';
         path[used] = '\0';
     }
     (void)platform_mkdir_recursive("build/ct_fuzz_fixtures");
-    ok = generator->ops->generate(generator, seed, path);
+    ok = generator->ops->generate(generator, seed_for_generate, path);
     if (generator->ops->shutdown != NULL) {
         generator->ops->shutdown(generator);
     }
@@ -146,8 +166,10 @@ static void custom23_deterministic(void)
     size_t second_size = 0u;
 
     (void)platform_remove_tree("build/ct_fuzz_fixtures");
-    SC_TEST_ASSERT(gen_write_and_read("custom23", 3u, path_a));
-    SC_TEST_ASSERT(gen_write_and_read("custom23", 3u, path_b));
+    /* SAME seed, DISTINCT paths: the determinism comparison is real
+     * (the vacuous same-path test was review board W4-R4 F2). */
+    SC_TEST_ASSERT(gen_write_and_read("custom23", 3u, "a", path_a));
+    SC_TEST_ASSERT(gen_write_and_read("custom23", 3u, "b", path_b));
     SC_TEST_ASSERT(platform_read_file(path_a, &first, &first_size));
     SC_TEST_ASSERT(platform_read_file(path_b, &second, &second_size));
     SC_TEST_ASSERT(first != NULL && second != NULL);
@@ -170,7 +192,8 @@ static void custom23_content_shape(void)
     size_t size = 0u;
 
     (void)platform_remove_tree("build/ct_fuzz_fixtures");
-    SC_TEST_ASSERT(gen_write_and_read("custom23", 77u, path));
+    SC_TEST_ASSERT(gen_write_and_read("custom23", 77u, "shape",
+                                      path));
     SC_TEST_ASSERT(platform_read_file(path, &data, &size));
     SC_TEST_ASSERT(size != 0u);
     {
@@ -207,8 +230,8 @@ static void rawbytes_deterministic_and_bounded(void)
     size_t second_size = 0u;
 
     (void)platform_remove_tree("build/ct_fuzz_fixtures");
-    SC_TEST_ASSERT(gen_write_and_read("rawbytes", 9u, path_a));
-    SC_TEST_ASSERT(gen_write_and_read("rawbytes", 9u, path_b));
+    SC_TEST_ASSERT(gen_write_and_read("rawbytes", 9u, "a", path_a));
+    SC_TEST_ASSERT(gen_write_and_read("rawbytes", 9u, "b", path_b));
     SC_TEST_ASSERT(platform_read_file(path_a, &first, &first_size));
     SC_TEST_ASSERT(platform_read_file(path_b, &second, &second_size));
     SC_TEST_ASSERT(first != NULL && second != NULL);
@@ -253,6 +276,11 @@ static void unavailable_tools_report_setup(void)
     GeneratorInfo csmith = generator_info("csmith");
     GeneratorInfo yarpgen = generator_info("yarpgen");
 
+    /* Environment guard (review board W4-R4 F12): on a host WITH the
+     * tools installed the unavailability assertions do not apply. */
+    if (csmith.available && yarpgen.available) {
+        return;
+    }
     /* Both tools are absent from this sandbox; the info must say so
      * with the environment variable named (the setup reason). */
     SC_TEST_ASSERT(!csmith.available);

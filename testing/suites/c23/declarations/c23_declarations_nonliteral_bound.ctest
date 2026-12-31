@@ -1,0 +1,13 @@
+id = c23.declarations.nonliteral_bound
+standard = c23
+category = declarations
+kind = compile_fail
+source = nonliteral_bound.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = profile-rejection,decl
+# Valid C23 (GCC accepts): 2 + 2 is a constant expression. spaceyc0
+# diagnoses it: array bounds beyond integer literals are unsupported
+# until M5 (review board W4-R4 F7 added the case the README
+# promised).

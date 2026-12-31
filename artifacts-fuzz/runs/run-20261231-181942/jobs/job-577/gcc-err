@@ -1,0 +1,7 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-82.c:2:18: error: unknown type name ‘constnnnnnnn’
+    2 | void log_message(constnnnnnnn
+      |                  ^~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-82.c:2:18: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-82.c:8:1: error: expected declaration specifiers or ‘...’ at end of input
+    8 | long reduce(int count, int *values);
+      | ^~~~

@@ -1,0 +1,4 @@
+file:1 line:2 col:14 error: unexpected token in the declarator
+file:1 line:3 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: unterminated string literal
+file:1 line:8 col:22 error: unexpected token in the declarator

@@ -85,6 +85,19 @@ static bool rp_append_u64(char *msg, size_t cap, size_t *used,
     return true;
 }
 
+/* Appends an exit code: -1 spells "-1" (the no-status sentinel),
+ * never the two's-complement reinterpretation. */
+static bool rp_append_exit(char *msg, size_t cap, size_t *used,
+                           int code)
+{
+    if (code < 0) {
+        /* two's complement magnitude is <= 64 in practice; spell the
+         * sign separately from the magnitude */
+        return rp_append_text(msg, cap, used, "-1");
+    }
+    return rp_append_u64(msg, cap, used, (uint64_t)code);
+}
+
 /* ------------------------------------------------------------------ */
 /* Public replay                                                       */
 /* ------------------------------------------------------------------ */
@@ -183,7 +196,20 @@ bool ct_fuzz_replay_once(const char *source, size_t len,
     request.preprocess_only = false; /* then -fsyntax-only */
     s_result = compiler_compile(candidate, &request);
 
-    /* Classification (fuzz_internal.h table). */
+    /* Classification (fuzz_internal.h table). A spawn failure is an
+     * infrastructure condition (review board W4-R4 F12: the adapter
+     * vanished or failed to launch — not a candidate finding). */
+    if (e_result.spawn_error != 0 || s_result.spawn_error != 0) {
+        status = TEST_STATUS_INFRA_ERROR;
+        (void)rp_append_text(message_out, cap, &used,
+                             "replay infrastructure: the candidate"
+                             " executable failed to spawn");
+        compiler_result_destroy(&e_result);
+        compiler_result_destroy(&s_result);
+        compiler_destroy(candidate);
+        *status_out = status;
+        return true;
+    }
     if (e_result.timed_out || s_result.timed_out) {
         status = TEST_STATUS_TIMEOUT;
         (void)rp_append_text(message_out, cap, &used,
@@ -211,27 +237,28 @@ bool ct_fuzz_replay_once(const char *source, size_t len,
         bool e_bad = e_code < 0 || e_code > 2;
         bool s_bad = s_code < 0 || s_code > 2;
 
+        /*
+         * Review board W4-R4 F12: negative exit codes printed as
+         * (uint64_t)(-1) = 18446744073709551615; the adapters use -1
+         * as "no exit status", spelled as such here.
+         */
         if (e_bad || s_bad) {
             status = TEST_STATUS_FAIL;
             (void)rp_append_text(message_out, cap, &used,
                                  "replay exit contract violated: "
                                  "-E exit ");
-            (void)rp_append_u64(message_out, cap, &used,
-                                (uint64_t)e_code);
+            (void)rp_append_exit(message_out, cap, &used, e_code);
             (void)rp_append_text(message_out, cap, &used,
                                  "; -fsyntax-only exit ");
-            (void)rp_append_u64(message_out, cap, &used,
-                                (uint64_t)s_code);
+            (void)rp_append_exit(message_out, cap, &used, s_code);
         } else {
             status = TEST_STATUS_PASS;
             (void)rp_append_text(message_out, cap, &used,
                                  "replay ok: -E exit ");
-            (void)rp_append_u64(message_out, cap, &used,
-                                (uint64_t)e_code);
+            (void)rp_append_exit(message_out, cap, &used, e_code);
             (void)rp_append_text(message_out, cap, &used,
                                  "; -fsyntax-only exit ");
-            (void)rp_append_u64(message_out, cap, &used,
-                                (uint64_t)s_code);
+            (void)rp_append_exit(message_out, cap, &used, s_code);
         }
     }
 

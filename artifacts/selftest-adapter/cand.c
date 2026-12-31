@@ -1,0 +1,1 @@
+int cand_value ;

@@ -1,0 +1,28 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:2:11: error: missing terminating ' character
+    2 | void log_1'0message(const char *text\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:2:11: error: missing terminating ' character
+    2 | void log_1'0message(const char *text\
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+    3 | );
+      | ~~         
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:2:11: error: expected ‘;’ before ‘double’
+    2 | void log_1'0message(const char *text\
+      |           ^
+      |           ;
+    3 | );
+    4 | double compute(int, double, 'c'long);
+      | ~~~~~~     
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:4:29: error: expected declaration specifiers or ‘...’ before 'c'
+    4 | double compute(int, double, 'c'long);
+      |                             ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:6:4: error: stray ‘#’ in program
+    6 | int#endif (*pipeline[8])(int);
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:6:12: error: expected declaration specifiers or ‘...’ before ‘*’ token
+    6 | int#endif (*pipeline[8])(int);
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:11:1: error: invalid suffix "x" on integer constant
+   11 | 0x
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-150.c:11:1: error: expected identifier or ‘(’ before numeric constant

@@ -1,0 +1,2647 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:1:3: warning: null character(s) preserved in literal
+    1 | jZ"h 9  Um<‘anXÿÿTE1KRuaG`2\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:1:3: error: expected â€˜=â€™, â€˜,â€™, â€˜;â€™, â€˜asmâ€™ or â€˜__attribute__â€™ before string constant
+    1 | jZ"h 9  Um<‘anXÿÿTE1KRuaG`2\
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+    2 | UpeTc+2àÿhre T\A1 \ g8q ÿl" \
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:8:5: warning: null character(s) ignored
+    8 |  xGC<U+0000>\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:5: error: stray â€˜\â€™ in program
+   12 | IU[\-\\f t=F   .RKPD\ÿ_\ \
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:7: error: stray â€˜\â€™ in program
+   12 | IU[\-\\f t=F   .RKPD\ÿ_\ \
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:8: error: stray â€˜\â€™ in program
+   12 | IU[\-\\f t=F   .RKPD\ÿ_\ \
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:10: warning: null character(s) ignored
+   12 | IU<U+000B>[\-\\f<U+0000>t=F     .RKPD\<ff>_\<U+0000>\
+      |                 ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:22: error: stray â€˜\â€™ in program
+   12 | IU[\-\\f t=F   .RKPD\ÿ_\ \
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:23: error: stray â€˜\377â€™ in program
+   12 | IU<U+000B>[\-\\f<U+0000>t=F     .RKPD\<ff>_\<U+0000>\
+      |                                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:25: error: stray â€˜\â€™ in program
+   12 | IU[\-\\f t=F   .RKPD\ÿ_\ \
+      |                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:12:26: warning: null character(s) ignored
+   12 | IU<U+000B>[\-\\f<U+0000>t=F     .RKPD\<ff>_\<U+0000>\
+      |                                             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:14:2: error: stray â€˜\377â€™ in program
+   14 | 8<ff>6*7
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:15:2: warning: null character(s) ignored
+   15 | l<U+0000><b1>Z;G<d5>@\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:15:3: error: stray â€˜\261â€™ in program
+   15 | l<U+0000><b1>Z;G<d5>@\
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:15:7: error: stray â€˜\325â€™ in program
+   15 | l<U+0000><b1>Z;G<d5>@\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:15:8: error: stray â€˜@â€™ in program
+   15 | l ±Z;GÕ@\
+   16 | \
+   17 | \
+   18 | J4\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:15:6: error: unknown type name â€˜Gâ€™
+   15 | l ±Z;GÕ@\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:21:2: error: stray â€˜\220â€™ in program
+   21 | p<90><U+0000>Q5!y<U+0000>\\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:21:3: warning: null character(s) ignored
+   21 | p<90><U+0000>Q5!y<U+0000>\\
+      |      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:21:4: error: expected â€˜=â€™, â€˜,â€™, â€˜;â€™, â€˜asmâ€™ or â€˜__attribute__â€™ before â€˜Q5â€™
+   21 | p Q5!y \\
+      |    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:21:8: warning: null character(s) ignored
+   21 | p<90><U+0000>Q5!y<U+0000>\\
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:21:9: error: stray â€˜\â€™ in program
+   21 | p Q5!y \\
+   22 | \
+   23 | 7=GD\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:24:2: warning: null character(s) ignored
+   24 | o<U+0000>F<U+0000><
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:24:4: warning: null character(s) ignored
+   24 | o<U+0000>F<U+0000><
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:25:3: warning: null character(s) ignored
+   25 | G;<U+0000><ff>O V4\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:25:4: error: stray â€˜\377â€™ in program
+   25 | G;<U+0000><ff>O V4\
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:25:5: error: unknown type name â€˜Oâ€™
+   25 | G; ÿO V4\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:27:2: error: stray â€˜\â€™ in program
+   27 | (\H^ÿ\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:27:4: error: expected â€˜)â€™ before â€˜^â€™ token
+   27 | (\H^ÿ\
+      |    ^
+      |    )
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:27:5: error: stray â€˜\377â€™ in program
+   27 | (\H^<ff>\
+   28 | \
+   29 | \
+   30 |  b <ff>][b
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:30:4: error: stray â€˜\377â€™ in program
+   30 |  b <ff>][b
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:31:2: error: stray â€˜\356â€™ in program
+   31 | A<ee><U+0000>Z<c6>Eyn\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:31:3: warning: null character(s) ignored
+   31 | A<ee><U+0000>Z<c6>Eyn\
+      |      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:31:5: error: stray â€˜\306â€™ in program
+   31 | A<ee><U+0000>Z<c6>Eyn\
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:32:11: error: stray â€˜\â€™ in program
+   32 | j       {2\ "eÿiáf5!
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:32:13: error: missing terminating " character
+   32 | j       {2\ "eÿiáf5!
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:32:13: error: missing terminating " character
+   32 | j       {2\ "eÿiáf5!
+      |             ^~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:33:2: error: stray â€˜\277â€™ in program
+   33 | e<bf>\<U+0000>,H<ff>=c2zo<U+0000>\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:33:3: error: stray â€˜\â€™ in program
+   33 | e¿\ ,Hÿ=c2zo \
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:33:4: warning: null character(s) ignored
+   33 | e<bf>\<U+0000>,H<ff>=c2zo<U+0000>\
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:33:7: error: stray â€˜\377â€™ in program
+   33 | e<bf>\<U+0000>,H<ff>=c2zo<U+0000>\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:33:13: warning: null character(s) ignored
+   33 | e<bf>\<U+0000>,H<ff>=c2zo<U+0000>\
+      |                          ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:35:1: error: stray â€˜#â€™ in program
+   35 | # J8v\ÿ)G\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:35:6: error: stray â€˜\â€™ in program
+   35 | # J8v\ÿ)G\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:35:7: error: stray â€˜\377â€™ in program
+   35 | # J8v\<ff><U+000B>)G\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:39:8: error: stray â€˜\225â€™ in program
+   39 | lUHG5=V<95><U+0000>*4<ff> <U+000B>d|l\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:39:9: warning: null character(s) ignored
+   39 | lUHG5=V<95><U+0000>*4<ff> <U+000B>d|l\
+      |            ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:39:12: error: stray â€˜\377â€™ in program
+   39 | lUHG5=V<95><U+0000>*4<ff> <U+000B>d|l\
+      |                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:43:3: error: stray â€˜\377â€™ in program
+   43 | dn<ff>O<ff>s5\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:43:5: error: stray â€˜\377â€™ in program
+   43 | dn<ff>O<ff>s5\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:47:3: error: stray â€˜\â€™ in program
+   47 | NP\] \\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:47:5: warning: null character(s) ignored
+   47 | NP\]<U+0000>\\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:47:6: error: stray â€˜\â€™ in program
+   47 | NP\] \\
+   48 | \
+   49 | \
+   50 | \
+   51 | q\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:53:2: warning: null character(s) ignored
+   53 | m<U+0000>Yv\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:1: error: stray â€˜@â€™ in program
+   54 | @[<ÿb)kyÿTyÿ{Ú9g;S\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:4: error: stray â€˜\377â€™ in program
+   54 | @[<<ff>b)ky<ff>T<9d>y<ff>{<da>9g;S\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:9: error: stray â€˜\377â€™ in program
+   54 | @[<<ff>b)ky<ff>T<9d>y<ff>{<da>9g;S\
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:11: error: stray â€˜\235â€™ in program
+   54 | @[<<ff>b)ky<ff>T<9d>y<ff>{<da>9g;S\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:13: error: stray â€˜\377â€™ in program
+   54 | @[<<ff>b)ky<ff>T<9d>y<ff>{<da>9g;S\
+      |                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:15: error: stray â€˜\332â€™ in program
+   54 | @[<<ff>b)ky<ff>T<9d>y<ff>{<da>9g;S\
+      |                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:54:16: error: invalid suffix "g" on integer constant
+   54 | @[<ÿb)kyÿTyÿ{Ú9g;S\
+      |                ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:5: error: stray â€˜\377â€™ in program
+   58 | rVu~<ff>gL+<ff>V        '<8e>&;0+<ff>Y<U+0000><ff>_o\'<83>y "Kl<U+0000>F\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:9: error: stray â€˜\377â€™ in program
+   58 | rVu~<ff>gL+<ff>V        '<8e>&;0+<ff>Y<U+0000><ff>_o\'<83>y "Kl<U+0000>F\
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:17: warning: null character(s) preserved in literal
+   58 | rVu~ÿgL+ÿV      '&;0+ÿY ÿ_o\'ƒy "Kl F\
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:17: error: unknown escape sequence: '\X'
+   58 | rVu~ÿgL+ÿV      '&;0+ÿY ÿ_o\'ƒy "Kl F\
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~
+   59 | #\4w  olmd{ xz\X59ÿ\Tb]]0eÿ\
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   60 | sJp5H\
+      | ~~~~~~           
+   61 | TZTa+:ı}\ C';K: u4}RRÑ~\
+      | ~~~~~~~~~~~~~    
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:17: error: unknown escape sequence: '\T'
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:17: error: unknown escape sequence: '\000'
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:58:17: warning: multi-character literal with 63 characters exceeds 'int' size of 4 bytes
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:61:17: warning: null character(s) ignored
+   61 | TZTa+:<fd>}\<U+0000><U+000B>C';K:<U+0000>u4}RR<d1>~\
+      |                                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:61:23: error: stray â€˜\321â€™ in program
+   61 | TZTa+:<fd>}\<U+0000><U+000B>C';K:<U+0000>u4}RR<d1>~\
+      |                                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:67:2: error: stray â€˜\377â€™ in program
+   67 | H<ff>kel b      X<ff>'
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:67:10: error: stray â€˜\377â€™ in program
+   67 | H<ff>kel b      X<ff>'
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:67:11: error: missing terminating ' character
+   67 | Hÿkel b Xÿ'
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:67:11: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:68:9: error: stray â€˜\â€™ in program
+   68 |         \ÿ2T\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:68:11: error: stray â€˜\377â€™ in program
+   68 |         \<U+000C><ff>2T\
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:68:12: error: invalid suffix "TFDv" on integer constant
+   68 |         \ÿ2T\
+      |            ^~~
+   69 | \
+      | ~           
+   70 | \
+      | ~           
+   71 | FDv i\-2Ú2H~vdh\
+      | ~~~         
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:71:6: error: stray â€˜\â€™ in program
+   71 | FDv i\-2Ú2H~vdh\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:71:9: error: stray â€˜\332â€™ in program
+   71 | FDv i\-2<da>2H~vdh\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:71:10: error: invalid suffix "H" on integer constant
+   71 | FDv i\-2Ú2H~vdh\
+      |          ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:74:2: warning: null character(s) ignored
+   74 | C<U+0000>{_#\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:74:5: error: stray â€˜#â€™ in program
+   74 | C {_#\
+   75 | \
+   76 | !       q \
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:76:10: warning: null character(s) ignored
+   76 | !       q<U+0000>\
+      |          ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:80:5: warning: null character(s) ignored
+   80 |  V>a<U+0000>"c
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:80:6: error: missing terminating " character
+   80 |  V>a "c
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:80:6: error: missing terminating " character
+   80 |  V>a "c
+      |      ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:81:5: warning: null character(s) ignored
+   81 | JSIz<U+000C><U+0000>3[\@\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:81:9: error: stray â€˜\â€™ in program
+   81 | JSIz 3[\@\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:81:10: error: stray â€˜@â€™ in program
+   81 | JSIz 3[\@\
+   82 | \
+   83 | \
+   84 | \
+   85 | <8 e<   é²se[‰bÿ  “¾0"z1+ÿ F G[.ÿA  D@H \ÿ\,w×M^ÿ08} \ iJ,+Vh[EV:g('d? &6\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:3: warning: null character(s) ignored
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:9: error: stray â€˜\351â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:10: error: stray â€˜\262â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:14: error: stray â€˜\211â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:16: error: stray â€˜\377â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:17: warning: null character(s) ignored
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                                     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:19: error: stray â€˜\223â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                                                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:20: error: stray â€˜\276â€™ in program
+   85 | <8<U+0000>e<    <e9><b2>se[<89>b<ff><U+0000><U+0000><93><be>0"z1+<ff><U+0000>F<U+0000>G[.<ff>A <U+0000>D@H \<ff>\,w<d7>M^<ff>0<U+000C>8}<U+0000>\<U+0000>iJ,+Vh[<U+000C>EV:g('d?<U+0000>&6\
+      |                                                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:22: warning: null character(s) preserved in literal
+   85 | <8 e<   é²se[‰bÿ  “¾0"z1+ÿ F G[.ÿA  D@H \ÿ\,w×M^ÿ08} \ iJ,+Vh[EV:g('d? &6\
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:22: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:85:22: error: missing terminating " character
+   85 | <8 e<   é²se[‰bÿ  “¾0"z1+ÿ F G[.ÿA  D@H \ÿ\,w×M^ÿ08} \ iJ,+Vh[EV:g('d? &6\
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   86 | \
+      | ~                     
+   87 | \
+      | ~                     
+   88 | e
+      | ~                     
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:89:7: error: stray â€˜@â€™ in program
+   89 | .[/A^T@x+ (.Vk\MM
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:89:15: error: stray â€˜\â€™ in program
+   89 | .[/A^T@x+ (.Vk\MM
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:90:2: error: stray â€˜\377â€™ in program
+   90 | 7<ff>wn'<ea><be>#w<U+0000>%&
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:90:5: warning: null character(s) preserved in literal
+   90 | 7ÿwn'ê¾#w %&
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:90:5: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:90:5: error: missing terminating ' character
+   90 | 7ÿwn'ê¾#w %&
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:93:2: error: stray â€˜\377â€™ in program
+   93 | M<ff>*m\J)O:UD%<U+0000>%<U+000C> "v|8<U+000C>
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:93:5: error: stray â€˜\â€™ in program
+   93 | Mÿ*m\J)O:UD% % "v|8
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:93:13: warning: null character(s) ignored
+   93 | M<ff>*m\J)O:UD%<U+0000>%<U+000C> "v|8<U+000C>
+      |                ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:93:17: error: missing terminating " character
+   93 | Mÿ*m\J)O:UD% % "v|8
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:93:17: error: missing terminating " character
+   93 | Mÿ*m\J)O:UD% % "v|8
+      |                 ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:94:1: error: stray â€˜`â€™ in program
+   94 | `'m`9bH\s\2{0
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:94:2: error: missing terminating ' character
+   94 | `'m`9bH\s\2{0
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:94:2: error: missing terminating ' character
+   94 | `'m`9bH\s\2{0
+      |  ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:95:1: error: stray â€˜\â€™ in program
+   95 | \\ cÿqSQ/ÿ\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:95:2: error: stray â€˜\â€™ in program
+   95 | \\ cÿqSQ/ÿ\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:95:5: error: stray â€˜\377â€™ in program
+   95 | \\ c<ff>qSQ/<ff>\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:95:10: error: stray â€˜\377â€™ in program
+   95 | \\ c<ff>qSQ/<ff>\
+   96 | \
+   97 | \
+   98 | jU^<ff> <c9> 8Q<U+000C>)w[UY^<U+0000>
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:98:4: error: stray â€˜\377â€™ in program
+   98 | jU^<ff> <c9> 8Q<U+000C>)w[UY^<U+0000>
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:98:6: error: stray â€˜\311â€™ in program
+   98 | jU^<ff> <c9> 8Q<U+000C>)w[UY^<U+0000>
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:98:8: error: invalid suffix "Q" on integer constant
+   98 | jU^ÿ É 8Q)w[UY^ 
+      |        ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:98:17: warning: null character(s) ignored
+   98 | jU^<ff> <c9> 8Q<U+000C>)w[UY^<U+0000>
+      |                              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:99:2: error: stray â€˜\377â€™ in program
+   99 | f<ff>_&
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:102:2: warning: null character(s) ignored
+  102 | y<U+0000>$<e5>\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:102:4: error: stray â€˜\345â€™ in program
+  102 | y<U+0000>$<e5>\
+  103 | -5Ay;<d4>\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:103:2: error: invalid suffix "Ay" on integer constant
+  103 | -5Ay;Ô\
+      |  ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:103:6: error: stray â€˜\324â€™ in program
+  103 | -5Ay;<d4>\
+  104 | \
+  105 | ;n+b<U+000B>:"IX\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:105:7: error: missing terminating " character
+  105 | ;n+b:"IX\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:105:7: error: missing terminating " character
+  105 | ;n+b:"IX\
+      |       ^~~~
+  106 | \
+      | ~      
+  107 | \
+      | ~      
+  108 | lH
+      | ~~     
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:12: error: stray â€˜\â€™ in program
+  109 |         %C_\ \±ÿk¯Gp}=S\:NôM<* G
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:14: error: stray â€˜\â€™ in program
+  109 |         %C_\ \±ÿk¯Gp}=S\:NôM<* G
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:15: error: stray â€˜\261â€™ in program
+  109 |         %C_\ \<b1><ff>k<af>Gp}=S\:N<f4>M<*<U+0000>G
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:16: error: stray â€˜\377â€™ in program
+  109 |         %C_\ \<b1><ff>k<af>Gp}=S\:N<f4>M<*<U+0000>G
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:18: error: stray â€˜\257â€™ in program
+  109 |         %C_\ \<b1><ff>k<af>Gp}=S\:N<f4>M<*<U+0000>G
+      |                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:24: error: stray â€˜\â€™ in program
+  109 |         %C_\ \±ÿk¯Gp}=S\:NôM<* G
+      |                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:27: error: stray â€˜\364â€™ in program
+  109 |         %C_\ \<b1><ff>k<af>Gp}=S\:N<f4>M<*<U+0000>G
+      |                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:109:31: warning: null character(s) ignored
+  109 |         %C_\ \<b1><ff>k<af>Gp}=S\:N<f4>M<*<U+0000>G
+      |                                           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:110:4: error: stray â€˜\377â€™ in program
+  110 | <U+000B>b}<ff>
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:111:1: error: stray â€˜\262â€™ in program
+  111 | <b2>Z(\<a4>vAXT\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:111:4: error: stray â€˜\â€™ in program
+  111 | ²Z(\¤vAXT\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:111:5: error: stray â€˜\244â€™ in program
+  111 | <b2>Z(\<a4>vAXT\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:115:2: error: stray â€˜#â€™ in program
+  115 | e#> \t
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:115:2: error: expected â€˜)â€™ before â€˜>â€™ token
+  115 | e#> \t
+      |  ^~
+      |  )
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:115:4: warning: null character(s) ignored
+  115 | e#><U+0000>\t
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:115:5: error: stray â€˜\â€™ in program
+  115 | e#> \t
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:116:1: error: stray â€˜\â€™ in program
+  116 | \ÿySÑmG+\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:116:2: error: stray â€˜\377â€™ in program
+  116 | \<ff>yS<d1>mG+\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:116:5: error: stray â€˜\321â€™ in program
+  116 | \<ff>yS<d1>mG+\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:2: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:3: error: stray â€˜`â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:7: warning: null character(s) ignored
+  118 | t\`_<U+000B>K<U+0000>!?d\\g\se<ce><U+0000><ff>Gsp\%l6ido3cb\wT08yC` <c4>';<U+000B>BAox<U+0000><ff>o|\
+      |              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:11: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:12: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:14: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:17: error: stray â€˜\316â€™ in program
+  118 | t\`_<U+000B>K<U+0000>!?d\\g\se<ce><U+0000><ff>Gsp\%l6ido3cb\wT08yC` <c4>';<U+000B>BAox<U+0000><ff>o|\
+      |                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:18: warning: null character(s) ignored
+  118 | t\`_<U+000B>K<U+0000>!?d\\g\se<ce><U+0000><ff>Gsp\%l6ido3cb\wT08yC` <c4>';<U+000B>BAox<U+0000><ff>o|\
+      |                                   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:19: error: stray â€˜\377â€™ in program
+  118 | t\`_<U+000B>K<U+0000>!?d\\g\se<ce><U+0000><ff>Gsp\%l6ido3cb\wT08yC` <c4>';<U+000B>BAox<U+0000><ff>o|\
+      |                                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:23: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |                       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:33: error: stray â€˜\â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |                                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:40: error: stray â€˜`â€™ in program
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |                                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:42: error: stray â€˜\304â€™ in program
+  118 | t\`_<U+000B>K<U+0000>!?d\\g\se<ce><U+0000><ff>Gsp\%l6ido3cb\wT08yC` <c4>';<U+000B>BAox<U+0000><ff>o|\
+      |                                                                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:43: warning: null character(s) preserved in literal
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |                                           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:43: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:118:43: error: missing terminating ' character
+  118 | t\`_K !?d\\g\seÎ ÿGsp\%l6ido3cb\wT08yC` Ä';BAox ÿo|\
+      |                                           ^~~~~~~~~~~~
+  119 | \
+      | ~                                          
+  120 | 4/[ÿ
+      | ~~~~                                       
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:121:8: error: stray â€˜\377â€™ in program
+  121 | ^HaN*cr<ff>G^  Ky/; P&
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:122:1: error: stray â€˜\377â€™ in program
+  122 | <ff>Y<ff>=\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:122:3: error: stray â€˜\377â€™ in program
+  122 | <ff>Y<ff>=\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:123:9: error: stray â€˜\â€™ in program
+  123 | &^zf&;& \M\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:125:2: error: stray â€˜\â€™ in program
+  125 | P\fjy&{CoF^vW
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:126:1: error: stray â€˜\225â€™ in program
+  126 | <95>u/<ff>U<U+000B>\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:126:4: error: stray â€˜\377â€™ in program
+  126 | <95>u/<ff>U<U+000B>\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:3: warning: null character(s) ignored
+  127 | 8;<U+0000>w;[n\+IK7V<U+0000>*kD<ff>\7\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:8: error: stray â€˜\â€™ in program
+  127 | 8; w;[n\+IK7V *kDÿ\7\
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:14: warning: null character(s) ignored
+  127 | 8;<U+0000>w;[n\+IK7V<U+0000>*kD<ff>\7\
+      |                     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:18: error: stray â€˜\377â€™ in program
+  127 | 8;<U+0000>w;[n\+IK7V<U+0000>*kD<ff>\7\
+      |                                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:19: error: stray â€˜\â€™ in program
+  127 | 8; w;[n\+IK7V *kDÿ\7\
+      |                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:127:20: error: invalid suffix "be" on integer constant
+  127 | 8; w;[n\+IK7V *kDÿ\7\
+      |                    ^~
+  128 | \
+      | ~                   
+  129 | be o1`, \ÿQ\
+      | ~~                  
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:129:3: warning: null character(s) ignored
+  129 | be<U+0000>o1`,  \<ff>Q\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:129:6: error: stray â€˜`â€™ in program
+  129 | be o1`, \ÿQ\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:129:9: error: stray â€˜\â€™ in program
+  129 | be o1`, \ÿQ\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:129:10: error: stray â€˜\377â€™ in program
+  129 | be<U+0000>o1`,  \<ff>Q\
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:130:7: warning: null character(s) ignored
+  130 | xevd7O<U+0000><U+0000>l<U+0000>t~p<U+0000>N<ff>.4\
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:130:10: warning: null character(s) ignored
+  130 | xevd7O<U+0000><U+0000>l<U+0000>t~p<U+0000>N<ff>.4\
+      |                        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:130:14: warning: null character(s) ignored
+  130 | xevd7O<U+0000><U+0000>l<U+0000>t~p<U+0000>N<ff>.4\
+      |                                   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:130:16: error: stray â€˜\377â€™ in program
+  130 | xevd7O<U+0000><U+0000>l<U+0000>t~p<U+0000>N<ff>.4\
+      |                                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:134:2: error: stray â€˜\â€™ in program
+  134 | 8\>\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:138:2: error: stray â€˜\377â€™ in program
+  138 | b<ff><d5>(
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:138:3: error: stray â€˜\325â€™ in program
+  138 | b<ff><d5>(
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:1: error: stray â€˜\347â€™ in program
+  139 | <e7>2~<U+000C>m2<U+000B>m5<@><a1>8>gL\<c4>[ qOs5j L#
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:11: error: stray â€˜@â€™ in program
+  139 | ç2~m2m5<@>¡8>gL\Ä[ qOs5j L#
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:13: error: stray â€˜\241â€™ in program
+  139 | <e7>2~<U+000C>m2<U+000B>m5<@><a1>8>gL\<c4>[ qOs5j L#
+      |                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:18: error: stray â€˜\â€™ in program
+  139 | ç2~m2m5<@>¡8>gL\Ä[ qOs5j L#
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:19: error: stray â€˜\304â€™ in program
+  139 | <e7>2~<U+000C>m2<U+000B>m5<@><a1>8>gL\<c4>[ qOs5j L#
+      |                                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:139:29: error: stray â€˜#â€™ in program
+  139 | ç2~m2m5<@>¡8>gL\Ä[ qOs5j L#
+      |                             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:140:1: error: stray â€˜\377â€™ in program
+  140 | <ff> >H -<c1>6\<ff>\N
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:140:7: error: stray â€˜\301â€™ in program
+  140 | <ff> >H -<c1>6\<ff>\N
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:140:9: error: stray â€˜\â€™ in program
+  140 | ÿ >H -Á6\ÿ\N
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:140:10: error: stray â€˜\377â€™ in program
+  140 | <ff> >H -<c1>6\<ff>\N
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:140:11: error: stray â€˜\â€™ in program
+  140 | ÿ >H -Á6\ÿ\N
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:1: error: stray â€˜\377â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:2: error: stray â€˜\324â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:5: error: stray â€˜\314â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:12: error: stray â€˜\377â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:16: warning: null character(s) ignored
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |                                   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:17: error: stray â€˜\377â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |                                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:141:18: error: stray â€˜\322â€™ in program
+  141 | <ff><d4>/T<cc><U+000C>:-H {<ff>:MD<U+0000><ff><d2>"\
+      |                                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:6: error: stray â€˜\377â€™ in program
+  145 | ]<ff>"/E<ff>LL<U+000C>Z<U+0000>@<ff>H<ed><f3>-t\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:11: warning: null character(s) ignored
+  145 | ]<ff>"/E<ff>LL<U+000C>Z<U+0000>@<ff>H<ed><f3>-t\
+      |                        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:12: error: stray â€˜@â€™ in program
+  145 | ]ÿ"/EÿLLZ @ÿHíó-t\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:13: error: stray â€˜\377â€™ in program
+  145 | ]<ff>"/E<ff>LL<U+000C>Z<U+0000>@<ff>H<ed><f3>-t\
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:15: error: stray â€˜\355â€™ in program
+  145 | ]<ff>"/E<ff>LL<U+000C>Z<U+0000>@<ff>H<ed><f3>-t\
+      |                                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:145:16: error: stray â€˜\363â€™ in program
+  145 | ]<ff>"/E<ff>LL<U+000C>Z<U+0000>@<ff>H<ed><f3>-t\
+      |                                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:147:2: error: stray â€˜@â€™ in program
+  147 | E@á ‹\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:147:3: error: stray â€˜\341â€™ in program
+  147 | E@<e1><U+0000><U+000B><8b>\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:147:4: warning: null character(s) ignored
+  147 | E@<e1><U+0000><U+000B><8b>\
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:147:6: error: stray â€˜\213â€™ in program
+  147 | E@<e1><U+0000><U+000B><8b>\
+  148 | \
+  149 | \
+  150 | sf
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:151:2: error: stray â€˜\377â€™ in program
+  151 | ><ff>x  !M\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:153:4: error: stray â€˜\201â€™ in program
+  153 | uwT<81><e9>\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:153:5: error: stray â€˜\351â€™ in program
+  153 | uwT<81><e9>\
+  154 | &/M(b<cd>$
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:154:6: error: stray â€˜\315â€™ in program
+  154 | &/M(b<cd>$
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:4: error: stray â€˜\â€™ in program
+  156 | ^)i\ M—\m)] Y ÿùB tb(atÿ$hH    qÿ.\r`\wI>;jK
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:8: error: stray â€˜\227â€™ in program
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:9: error: stray â€˜\â€™ in program
+  156 | ^)i\ M—\m)] Y ÿùB tb(atÿ$hH    qÿ.\r`\wI>;jK
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:13: warning: null character(s) ignored
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:15: warning: null character(s) ignored
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:16: error: stray â€˜\377â€™ in program
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:17: error: stray â€˜\371â€™ in program
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:19: warning: null character(s) ignored
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                                 ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:25: error: stray â€˜\377â€™ in program
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:34: error: stray â€˜\377â€™ in program
+  156 | ^)i\ M<U+000B><97>\m)]<U+0000>Y<U+0000><ff><f9>B<U+0000>tb(at<ff>$hH    q<ff>.\r`\wI>;jK
+      |                                                                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:36: error: stray â€˜\â€™ in program
+  156 | ^)i\ M—\m)] Y ÿùB tb(atÿ$hH    qÿ.\r`\wI>;jK
+      |                                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:38: error: stray â€˜`â€™ in program
+  156 | ^)i\ M—\m)] Y ÿùB tb(atÿ$hH    qÿ.\r`\wI>;jK
+      |                                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:156:39: error: stray â€˜\â€™ in program
+  156 | ^)i\ M—\m)] Y ÿùB tb(atÿ$hH    qÿ.\r`\wI>;jK
+      |                                       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:1: error: stray â€˜\â€™ in program
+  157 | \3Ì œ BsO6\!e8s#cÿ>zÿ9\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:4: error: stray â€˜\314â€™ in program
+  157 | \<U+000C>3<cc><U+0000><9c> BsO6\!e8s#c<ff>>z<ff>9\
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:5: warning: null character(s) ignored
+  157 | \<U+000C>3<cc><U+0000><9c> BsO6\!e8s#c<ff>>z<ff>9\
+      |               ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:6: error: stray â€˜\234â€™ in program
+  157 | \<U+000C>3<cc><U+0000><9c> BsO6\!e8s#c<ff>>z<ff>9\
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:12: error: stray â€˜\â€™ in program
+  157 | \3Ì œ BsO6\!e8s#cÿ>zÿ9\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:17: error: stray â€˜#â€™ in program
+  157 | \3Ì œ BsO6\!e8s#cÿ>zÿ9\
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:19: error: stray â€˜\377â€™ in program
+  157 | \<U+000C>3<cc><U+0000><9c> BsO6\!e8s#c<ff>>z<ff>9\
+      |                                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:157:22: error: stray â€˜\377â€™ in program
+  157 | \<U+000C>3<cc><U+0000><9c> BsO6\!e8s#c<ff>>z<ff>9\
+      |                                             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:160:1: error: stray â€˜\â€™ in program
+  160 | \\
+  161 | \
+  162 | \
+  163 | NYDA%ÿ™ÿc,ÿAC\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:163:6: error: stray â€˜\377â€™ in program
+  163 | NYDA%<ff><99><ff>c,<ff>A<U+000C>C\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:163:7: error: stray â€˜\231â€™ in program
+  163 | NYDA%<ff><99><ff>c,<ff>A<U+000C>C\
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:163:8: error: stray â€˜\377â€™ in program
+  163 | NYDA%<ff><99><ff>c,<ff>A<U+000C>C\
+      |              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:163:11: error: stray â€˜\377â€™ in program
+  163 | NYDA%<ff><99><ff>c,<ff>A<U+000C>C\
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:166:3: error: stray â€˜\210â€™ in program
+  166 | Bj<88>a=         \
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:168:2: error: stray â€˜\262â€™ in program
+  168 | u<b2>\|EY\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:168:3: error: stray â€˜\â€™ in program
+  168 | u²\|EY\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:170:3: error: stray â€˜\â€™ in program
+  170 |  c\\
+  171 | E^œ\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:171:3: error: stray â€˜\234â€™ in program
+  171 | E^<9c>\
+  172 | \
+  173 | \
+  174 | \
+  175 | PM~<bc>J\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:175:4: error: stray â€˜\274â€™ in program
+  175 | PM~<bc>J\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:176:2: warning: null character(s) preserved in literal
+  176 | h'?\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:176:2: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:176:2: error: missing terminating ' character
+  176 | h'?\
+      |  ^~~
+  177 | \
+      | ~ 
+  178 | \
+      | ~ 
+  179 | 2Y)L 
+      | ~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:4: warning: null character(s) ignored
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:5: error: stray â€˜\377â€™ in program
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:6: error: stray â€˜`â€™ in program
+  180 | NFm ÿ`BeDmYIx¤ÿZÿÿ;\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:14: error: stray â€˜\244â€™ in program
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:15: error: stray â€˜\377â€™ in program
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:17: error: stray â€˜\377â€™ in program
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:180:18: error: stray â€˜\377â€™ in program
+  180 | NFm<U+0000><ff>`BeDmYIx<a4><ff>Z<ff><ff>;\
+      |                                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:185:1: warning: null character(s) ignored
+  185 | <U+0000>=<U+000C>HAGXz)FX) N{<ff>5W<f8>
+      | ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:185:16: error: stray â€˜\377â€™ in program
+  185 | <U+0000>=<U+000C>HAGXz)FX) N{<ff>5W<f8>
+      |                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:185:17: error: invalid suffix "W" on integer constant
+  185 |  =HAGXz)FX) N{ÿ5Wø
+      |                 ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:185:19: error: stray â€˜\370â€™ in program
+  185 | <U+0000>=<U+000C>HAGXz)FX) N{<ff>5W<f8>
+      |                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:189:2: warning: null character(s) ignored
+  189 | U<U+0000>\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:192:1: error: invalid suffix "FW" on integer constant
+  192 | 3\
+      | ^~
+  193 | FW` K\
+      | ~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:193:3: error: stray â€˜`â€™ in program
+  193 | FW` K\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:193:4: warning: null character(s) ignored
+  193 | FW`<U+0000>K\
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:200:4: error: stray â€˜@â€™ in program
+  200 | )N%@OCeUp2\\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:200:11: error: stray â€˜\â€™ in program
+  200 | )N%@OCeUp2\\
+  201 | $*>X!LêÿÚ mr\p\ p\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:8: error: stray â€˜\352â€™ in program
+  201 | $*><U+000C>X!L<ea><ff><da><U+0000>mr\p\ <U+000B>p\
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:9: error: stray â€˜\377â€™ in program
+  201 | $*><U+000C>X!L<ea><ff><da><U+0000>mr\p\ <U+000B>p\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:10: error: stray â€˜\332â€™ in program
+  201 | $*><U+000C>X!L<ea><ff><da><U+0000>mr\p\ <U+000B>p\
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:11: warning: null character(s) ignored
+  201 | $*><U+000C>X!L<ea><ff><da><U+0000>mr\p\ <U+000B>p\
+      |                           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:14: error: stray â€˜\â€™ in program
+  201 | $*>X!LêÿÚ mr\p\ p\
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:201:16: error: stray â€˜\â€™ in program
+  201 | $*>X!LêÿÚ mr\p\ p\
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:205:6: warning: null character(s) ignored
+  205 | 9y8xA<U+0000>\c&Kt<ff>+<c9>G<U+000B>_N{\
+      |      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:205:7: error: stray â€˜\â€™ in program
+  205 | 9y8xA \c&Ktÿ+ÉG_N{\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:205:12: error: stray â€˜\377â€™ in program
+  205 | 9y8xA<U+0000>\c&Kt<ff>+<c9>G<U+000B>_N{\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:205:14: error: stray â€˜\311â€™ in program
+  205 | 9y8xA<U+0000>\c&Kt<ff>+<c9>G<U+000B>_N{\
+      |                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:2: error: stray â€˜\350â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:3: error: stray â€˜\314â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:6: error: stray â€˜\â€™ in program
+  207 | &èÌ ~\p7.3îdi Nÿ(^u{<4zz#<óxIÿCls       ÿjw2>&|K
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:11: error: stray â€˜\356â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:14: warning: null character(s) ignored
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:16: error: stray â€˜\377â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:22: error: invalid suffix "zz" on integer constant
+  207 | &èÌ ~\p7.3îdi Nÿ(^u{<4zz#<óxIÿCls       ÿjw2>&|K
+      |                      ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:25: error: stray â€˜#â€™ in program
+  207 | &èÌ ~\p7.3îdi Nÿ(^u{<4zz#<óxIÿCls       ÿjw2>&|K
+      |                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:27: error: stray â€˜\363â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:30: error: stray â€˜\377â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:207:41: error: stray â€˜\377â€™ in program
+  207 | &<e8><cc> ~\p7.3<ee>di<U+0000>N<ff>(^u{<4zz#<<f3>xI<ff>Cls      <ff>jw2>&|K
+      |                                                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:208:1: error: invalid digit "9" in octal constant
+  208 | 09ÿ%
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:208:3: error: stray â€˜\377â€™ in program
+  208 | 09<ff>%
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:209:1: error: stray â€˜\â€™ in program
+  209 | \V Jç8wQ\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:209:5: error: stray â€˜\347â€™ in program
+  209 | \V J<e7>8wQ\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:209:6: error: invalid suffix "wQF" on integer constant
+  209 | \V Jç8wQ\
+      |      ^~~~
+  210 | \
+      | ~     
+  211 | F
+      | ~     
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:213:7: error: invalid suffix "Ud" on integer constant
+  213 | k>nh-4Ud*yWK$ '\uî>JRgI>o\\
+      |       ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:213:16: warning: null character(s) ignored
+  213 | k>nh<U+000B>-4Ud<U+000C>*yWK$<U+0000>'\u<ee>>JRgI>o\\
+      |                              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:213:17: error: incomplete universal character name \u
+  213 | k>nh-4Ud*yWK$ '\uî>JRgI>o\\
+      |                 ^~~~~~~~~~~~~
+  214 | Xhÿ#jK};'IkD>x1\J\
+      | ~~~~~~~~~        
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:213:17: error: unknown escape sequence: '\X'
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:213:17: warning: multi-character literal with 17 characters exceeds 'int' size of 4 bytes
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:214:16: error: stray â€˜\â€™ in program
+  214 | Xhÿ#jK};'IkD>x1\J\
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:217:6: error: stray â€˜\â€™ in program
+  217 | OUR35\{aÿ\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:217:8: error: stray â€˜\216â€™ in program
+  217 | OUR35\{<8e>a<ff>\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:217:10: error: stray â€˜\377â€™ in program
+  217 | OUR35\{<8e>a<ff>\
+  218 | n#vmaJ'<ff>\<U+0000> T\M<bf>|%\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:218:2: error: stray â€˜#â€™ in program
+  218 | n#vmaJ'ÿ\  T\M¿|%\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:218:7: warning: null character(s) preserved in literal
+  218 | n#vmaJ'ÿ\  T\M¿|%\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:218:7: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:218:7: error: missing terminating ' character
+  218 | n#vmaJ'ÿ\  T\M¿|%\
+      |       ^~~~~~~~~~~~
+  219 | \
+      | ~      
+  220 | \
+      | ~      
+  221 | \
+      | ~      
+  222 | d 
+      | ~~     
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:223:1: error: invalid suffix "kC" on integer constant
+  223 | 4\
+      | ^~
+  224 | \
+      | ~
+  225 | \
+      | ~
+  226 | kC<ÿ ÿ`#(-;2wÿTI\
+      | ~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:4: error: stray â€˜\377â€™ in program
+  226 | kC<<ff> <ff><U+000B>`#(-;2w<ff>TI\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:6: error: stray â€˜\377â€™ in program
+  226 | kC<<ff> <ff><U+000B>`#(-;2w<ff>TI\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:8: error: stray â€˜`â€™ in program
+  226 | kC<ÿ ÿ`#(-;2wÿTI\
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:9: error: stray â€˜#â€™ in program
+  226 | kC<ÿ ÿ`#(-;2wÿTI\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:13: error: invalid suffix "w" on integer constant
+  226 | kC<ÿ ÿ`#(-;2wÿTI\
+      |             ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:226:15: error: stray â€˜\377â€™ in program
+  226 | kC<<ff> <ff><U+000B>`#(-;2w<ff>TI\
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:2: error: stray â€˜#â€™ in program
+  232 | 5#EXM    ö\Pn2ÿ,Uÿ\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:8: warning: null character(s) ignored
+  232 | 5#EXM   <U+0000><f6>\Pn2<ff>,U<ff><U+000B>\
+      |      ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:10: error: stray â€˜\366â€™ in program
+  232 | 5#EXM   <U+0000><f6>\Pn2<ff>,U<ff><U+000B>\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:11: error: stray â€˜\â€™ in program
+  232 | 5#EXM    ö\Pn2ÿ,Uÿ\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:15: error: stray â€˜\377â€™ in program
+  232 | 5#EXM   <U+0000><f6>\Pn2<ff>,U<ff><U+000B>\
+      |                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:232:18: error: stray â€˜\377â€™ in program
+  232 | 5#EXM   <U+0000><f6>\Pn2<ff>,U<ff><U+000B>\
+      |                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:234:1: error: stray â€˜\266â€™ in program
+  234 | <b6><ff>m       \
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:234:2: error: stray â€˜\377â€™ in program
+  234 | <b6><ff>m       \
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:5: warning: null character(s) ignored
+  237 | x>a,<U+0000>ZG<U+000B>  \       +}X{5f<e7>rh<J#E<d3>v=`
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:17: error: stray â€˜\â€™ in program
+  237 | x>a, ZG        \       +}X{5fçrh<J#EÓv=`
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:29: error: invalid suffix "f" on integer constant
+  237 | x>a, ZG        \       +}X{5fçrh<J#EÓv=`
+      |                             ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:31: error: stray â€˜\347â€™ in program
+  237 | x>a,<U+0000>ZG<U+000B>  \       +}X{5f<e7>rh<J#E<d3>v=`
+      |                                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:36: error: stray â€˜#â€™ in program
+  237 | x>a, ZG        \       +}X{5fçrh<J#EÓv=`
+      |                                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:38: error: stray â€˜\323â€™ in program
+  237 | x>a,<U+0000>ZG<U+000B>  \       +}X{5f<e7>rh<J#E<d3>v=`
+      |                                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:237:41: error: stray â€˜`â€™ in program
+  237 | x>a, ZG        \       +}X{5fçrh<J#EÓv=`
+      |                                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:238:1: error: stray â€˜\â€™ in program
+  238 | \cHRb\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:242:11: warning: null character(s) ignored
+  242 | ]./     -9<U+0000>G
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:243:2: error: stray â€˜\325â€™ in program
+  243 | P<d5>Z  wk\Y\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:243:11: error: stray â€˜\â€™ in program
+  243 | PÕZ     wk\Y\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:248:2: error: stray â€˜\377â€™ in program
+  248 | -<ff>SX<e0>5\-\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:248:5: error: stray â€˜\340â€™ in program
+  248 | -<ff>SX<e0>5\-\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:248:7: error: stray â€˜\â€™ in program
+  248 | -ÿSXà5\-\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:249:2: error: stray â€˜\â€™ in program
+  249 | B\wM_¿
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:249:6: error: stray â€˜\277â€™ in program
+  249 | B\wM_<bf>
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:251:2: error: stray â€˜\371â€™ in program
+  251 | 1<f9>ILty{:
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:252:8: warning: null character(s) ignored
+  252 | %       <U+000C><U+0000>N#uajs
+      |  ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:252:12: error: stray â€˜#â€™ in program
+  252 | %        N#uajs
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:253:1: error: stray â€˜\377â€™ in program
+  253 | <ff>k<ff><a3>jp\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:253:3: error: stray â€˜\377â€™ in program
+  253 | <ff>k<ff><a3>jp\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:253:4: error: stray â€˜\243â€™ in program
+  253 | <ff>k<ff><a3>jp\
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:259:1: error: stray â€˜`â€™ in program
+  259 | `8      ÿ/w=\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:259:9: error: stray â€˜\377â€™ in program
+  259 | `8      <ff>/w=\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:2: error: stray â€˜\â€™ in program
+  264 | 4\÷ ÎGÿ\1gnP\BJÿgQW\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:3: error: stray â€˜\367â€™ in program
+  264 | 4\<f7><U+0000><ce>G<ff>\1gnP\BJ<ff>gQW\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:4: warning: null character(s) ignored
+  264 | 4\<f7><U+0000><ce>G<ff>\1gnP\BJ<ff>gQW\
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:5: error: stray â€˜\316â€™ in program
+  264 | 4\<f7><U+0000><ce>G<ff>\1gnP\BJ<ff>gQW\
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:7: error: stray â€˜\377â€™ in program
+  264 | 4\<f7><U+0000><ce>G<ff>\1gnP\BJ<ff>gQW\
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:8: error: stray â€˜\â€™ in program
+  264 | 4\÷ ÎGÿ\1gnP\BJÿgQW\
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:9: error: invalid suffix "gnP" on integer constant
+  264 | 4\÷ ÎGÿ\1gnP\BJÿgQW\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:13: error: stray â€˜\â€™ in program
+  264 | 4\÷ ÎGÿ\1gnP\BJÿgQW\
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:264:16: error: stray â€˜\377â€™ in program
+  264 | 4\<f7><U+0000><ce>G<ff>\1gnP\BJ<ff>gQW\
+      |                                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:265:1: error: stray â€˜#â€™ in program
+  265 | #4 V©\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:265:5: error: stray â€˜\251â€™ in program
+  265 | #4 V<a9>\
+  266 | \
+  267 | \
+  268 | \
+  269 | _6"     <88>7<ff>-[a<U+0000>|\\\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:269:3: warning: null character(s) preserved in literal
+  269 | _6"     ˆ7ÿ-[a |\\\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:269:3: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:269:3: error: missing terminating " character
+  269 | _6"     ˆ7ÿ-[a |\\\
+      |   ^~~~~~~~~~~~~~~~~
+  270 | \
+      | ~  
+  271 | `t4hZ
+      | ~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:272:1: error: imaginary constants are a GCC extension
+  272 | 6i  \
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:277:2: error: stray â€˜\377â€™ in program
+  277 | r<ff>QLE?
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:278:3: error: stray â€˜\â€™ in program
+  278 | C\\
+  279 | \
+  280 | \
+  281 | \
+  282 | ^\}5FX25        k4X`57j2VŠ]ÑZh \
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:2: error: stray â€˜\â€™ in program
+  282 | ^\}5FX25        k4X`57j2VŠ]ÑZh \
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:4: error: invalid suffix "FX25" on integer constant
+  282 | ^\}5FX25        k4X`57j2VŠ]ÑZh \
+      |    ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:20: error: stray â€˜`â€™ in program
+  282 | ^\}5FX25        k4X`57j2VŠ]ÑZh \
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:21: error: invalid suffix "j2V" on integer constant
+  282 | ^\}5FX25        k4X`57j2VŠ]ÑZh \
+      |                     ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:26: error: stray â€˜\212â€™ in program
+  282 | ^\}5FX25        k4X`57j2V<8a>]<d1>Zh<U+0000>\
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:28: error: stray â€˜\321â€™ in program
+  282 | ^\}5FX25        k4X`57j2V<8a>]<d1>Zh<U+0000>\
+      |                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:282:31: warning: null character(s) ignored
+  282 | ^\}5FX25        k4X`57j2V<8a>]<d1>Zh<U+0000>\
+      |                                     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:1: error: stray â€˜\â€™ in program
+  283 | \ ÿc Rj-\ DV!eÿ :>\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:3: error: stray â€˜\377â€™ in program
+  283 | \ <ff>c Rj-\<U+0000>DV!e<ff><U+0000>:><U+000B>\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:9: error: stray â€˜\â€™ in program
+  283 | \ ÿc Rj-\ DV!eÿ :>\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:10: warning: null character(s) ignored
+  283 | \ <ff>c Rj-\<U+0000>DV!e<ff><U+0000>:><U+000B>\
+      |             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:15: error: stray â€˜\377â€™ in program
+  283 | \ <ff>c Rj-\<U+0000>DV!e<ff><U+0000>:><U+000B>\
+      |                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:283:16: warning: null character(s) ignored
+  283 | \ <ff>c Rj-\<U+0000>DV!e<ff><U+0000>:><U+000B>\
+      |                             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:285:3: warning: null character(s) ignored
+  285 | ^*<U+0000><U+0000>a\<U+000B> !Z\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:285:6: error: stray â€˜\â€™ in program
+  285 | ^*  a\ !Z\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:286:3: error: stray â€˜\377â€™ in program
+  286 | Ni<ff>/ zF<U+0000>OZs=d\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:286:11: warning: null character(s) ignored
+  286 | Ni<ff>/ zF<U+0000>OZs=d\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:287:5: error: stray â€˜\â€™ in program
+  287 | O4nh\7\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:288:1: error: stray â€˜\â€™ in program
+  288 | \V\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:293:2: error: stray â€˜\377â€™ in program
+  293 | ~<ff>  CY 5ZQPU V<bd>]\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:293:8: error: invalid suffix "ZQPU" on integer constant
+  293 | ~ÿ  CY 5ZQPU    V½]\
+      |        ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:293:18: error: stray â€˜\275â€™ in program
+  293 | ~<ff>  CY 5ZQPU V<bd>]\
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:296:5: error: stray â€˜\377â€™ in program
+  296 | V&z1<ff>\
+  297 | _jDiMK
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:298:1: error: stray â€˜\200â€™ in program
+  298 | <80>\
+  299 | \
+  300 | pqkn<ff>{q<?l=I7Y*<U+000C>I\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:300:5: error: stray â€˜\377â€™ in program
+  300 | pqkn<ff>{q<?l=I7Y*<U+000C>I\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:304:2: error: stray â€˜\234â€™ in program
+  304 | !<9c><U+000B>D<U+000B>ww>ml=@gg ?\\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:304:12: error: stray â€˜@â€™ in program
+  304 | !œDww>ml=@gg ?\\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:304:17: error: stray â€˜\â€™ in program
+  304 | !œDww>ml=@gg ?\\
+  305 | \
+  306 | \
+  307 | \
+  308 | =\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:309:1: error: invalid suffix "U3I4" on integer constant
+  309 | 0U\
+      | ^~~
+  310 | \
+      | ~
+  311 | \
+      | ~
+  312 | 3I4:[w`xLÿ^
+      | ~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:312:8: error: stray â€˜`â€™ in program
+  312 | 3I4:[w`xLÿ^
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:312:11: error: stray â€˜\377â€™ in program
+  312 | 3I4:[w<U+000C>`xL<ff>^
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:313:3: error: stray â€˜\377â€™ in program
+  313 |  Z<ff>\
+  314 | oLl?#3!\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:314:5: error: stray â€˜#â€™ in program
+  314 | oLl?#3!\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:316:2: error: stray â€˜\â€™ in program
+  316 | ,\M\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:317:3: error: stray â€˜\377â€™ in program
+  317 | 7}<ff>zB* <ff>~I:\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:317:8: error: stray â€˜\377â€™ in program
+  317 | 7}<ff>zB* <ff>~I:\
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:321:3: error: stray â€˜\377â€™ in program
+  321 | xX<ff>on#o<U+000B>0I0]<U+000B>/i
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:321:6: error: stray â€˜#â€™ in program
+  321 | xXÿon#o0I0]/i
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:321:9: error: invalid suffix "I0" on integer constant
+  321 | xXÿon#o0I0]/i
+      |         ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:322:2: warning: null character(s) ignored
+  322 | #<U+0000>       \
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:326:1: error: invalid preprocessing directive #oK
+  326 | oK
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:327:1: error: stray â€˜\377â€™ in program
+  327 | <ff>Ql$j
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:329:4: error: stray â€˜\370â€™ in program
+  329 | fMB<f8>GtU}\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:333:4: warning: null character(s) preserved in literal
+  333 | >C&"mC#hiB\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:333:4: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:333:4: error: missing terminating " character
+  333 | >C&"mC#hiB\
+      |    ^~~~~~~~
+  334 | e@i L\]NOsv~ì4ÿ~[\) u3 ]qTC  \\nw&(éj5sÿÿ0-@zW-\|
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:335:1: error: stray â€˜`â€™ in program
+  335 | `NJ8]M
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:336:2: error: invalid preprocessing directive #U
+  336 | #Uÿ-1AE         HxE&JyõJ `N\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:336:8: warning: null character(s) ignored
+  336 | #U<ff>-1AE<U+0000><U+0000>      HxE&Jy<f5>J `N\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:341:5: error: stray â€˜\314â€™ in program
+  341 | &:(V<cc>
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:342:1: error: stray â€˜\â€™ in program
+  342 | \ vR7!:
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:342:2: warning: null character(s) ignored
+  342 | \<U+0000>vR7!:
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:343:2: error: stray â€˜\â€™ in program
+  343 | ;\0[\<nÅ\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:343:5: error: stray â€˜\â€™ in program
+  343 | ;\0[\<nÅ\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:343:8: error: stray â€˜\305â€™ in program
+  343 | ;\0[\<n<c5>\
+  344 | q!\ih~\<U+0000><ff>5-
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:344:3: error: stray â€˜\â€™ in program
+  344 | q!\ih~\ ÿ5-
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:344:7: error: stray â€˜\â€™ in program
+  344 | q!\ih~\ ÿ5-
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:344:8: warning: null character(s) ignored
+  344 | q!\ih~\<U+0000><ff>5-
+      |        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:344:9: error: stray â€˜\377â€™ in program
+  344 | q!\ih~\<U+0000><ff>5-
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:348:5: error: stray â€˜\â€™ in program
+  348 | vw%h\j\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:357:4: error: invalid suffix "cMi" on integer constant
+  357 | O3>17cMi\
+  358 | \
+  359 | \
+  360 | \
+  361 | =( (\h\ÕI1SW\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:361:5: error: stray â€˜\â€™ in program
+  361 | =( (\h\ÕI1SW\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:361:7: error: stray â€˜\â€™ in program
+  361 | =( (\h\ÕI1SW\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:361:8: error: stray â€˜\325â€™ in program
+  361 | =( (\h\<d5>I1<U+000C>SW\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:4: error: stray â€˜\250â€™ in program
+  365 | 4hO<a8>Ti\c>Z\%^U@;<ff><U+0000>uE)<ff>p\6k
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:7: error: stray â€˜\â€™ in program
+  365 | 4hO¨Ti\c>Z\%^U@;ÿ uE)ÿp\6k
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:11: error: stray â€˜\â€™ in program
+  365 | 4hO¨Ti\c>Z\%^U@;ÿ uE)ÿp\6k
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:15: error: stray â€˜@â€™ in program
+  365 | 4hO¨Ti\c>Z\%^U@;ÿ uE)ÿp\6k
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:17: error: stray â€˜\377â€™ in program
+  365 | 4hO<a8>Ti\c>Z\%^U@;<ff><U+0000>uE)<ff>p\6k
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:18: warning: null character(s) ignored
+  365 | 4hO<a8>Ti\c>Z\%^U@;<ff><U+0000>uE)<ff>p\6k
+      |                        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:22: error: stray â€˜\377â€™ in program
+  365 | 4hO<a8>Ti\c>Z\%^U@;<ff><U+0000>uE)<ff>p\6k
+      |                                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:24: error: stray â€˜\â€™ in program
+  365 | 4hO¨Ti\c>Z\%^U@;ÿ uE)ÿp\6k
+      |                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:365:25: error: fixed-point constants are a GCC extension
+  365 | 4hO¨Ti\c>Z\%^U@;ÿ uE)ÿp\6k
+      |                         ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:4: error: stray â€˜\â€™ in program
+  366 | x \4P\"\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:5: error: invalid suffix "P" on integer constant
+  366 | x \4P\"\
+      |     ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:7: error: stray â€˜\â€™ in program
+  366 | x \4P\"\
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:8: warning: null character(s) preserved in literal
+  366 | x \4P\"\
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:8: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:366:8: error: missing terminating " character
+  366 | x \4P\"\
+      |        ^~
+  367 | \
+      | ~       
+  368 | \
+      | ~       
+  369 | B*\\Ä[= (
+      | ~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:2: error: stray â€˜\377â€™ in program
+  370 | E<ff>E>*w If:\i^G5U<ea>\<ff><U+0000>\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:11: error: stray â€˜\â€™ in program
+  370 | EÿE>*w If:\i^G5Uê\ÿ \
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:17: error: stray â€˜\352â€™ in program
+  370 | E<ff>E>*w If:\i^G5U<ea>\<ff><U+0000>\
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:18: error: stray â€˜\â€™ in program
+  370 | EÿE>*w If:\i^G5Uê\ÿ \
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:19: error: stray â€˜\377â€™ in program
+  370 | E<ff>E>*w If:\i^G5U<ea>\<ff><U+0000>\
+      |                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:370:20: warning: null character(s) ignored
+  370 | E<ff>E>*w If:\i^G5U<ea>\<ff><U+0000>\
+      |                             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:372:3: error: stray â€˜\377â€™ in program
+  372 | >8<ff>)\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:376:9: error: stray â€˜\â€™ in program
+  376 | aB      \Yc
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:377:3: error: stray â€˜\377â€™ in program
+  377 | <D<ff><U+000B>
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:378:1: error: stray â€˜\377â€™ in program
+  378 | <ff>8j  <d3>lK\<d5>k\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:378:2: error: imaginary constants are a GCC extension
+  378 | ÿ8j     ÓlK\Õk\
+      |  ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:378:9: error: stray â€˜\323â€™ in program
+  378 | <ff>8j  <d3>lK\<d5>k\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:378:12: error: stray â€˜\â€™ in program
+  378 | ÿ8j     ÓlK\Õk\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:378:13: error: stray â€˜\325â€™ in program
+  378 | <ff>8j  <d3>lK\<d5>k\
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:380:10: error: stray â€˜\377â€™ in program
+  380 | K~XSkA-{R<ff>lg 0
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:381:11: warning: null character(s) ignored
+  381 | L_IgpwT.<U+000B>L<U+0000>y<U+0000>\
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:381:13: warning: null character(s) ignored
+  381 | L_IgpwT.<U+000B>L<U+0000>y<U+0000>\
+      |                           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:1: error: imaginary constants are a GCC extension
+  384 | 7i`4TÿÿysT  |xL9-Jz\
+      | ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:3: error: stray â€˜`â€™ in program
+  384 | 7i`4TÿÿysT  |xL9-Jz\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:4: error: invalid suffix "T" on integer constant
+  384 | 7i`4TÿÿysT  |xL9-Jz\
+      |    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:6: error: stray â€˜\377â€™ in program
+  384 | 7i`4T<ff><ff>ysT<U+0000> |xL9-Jz\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:7: error: stray â€˜\377â€™ in program
+  384 | 7i`4T<ff><ff>ysT<U+0000> |xL9-Jz\
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:384:11: warning: null character(s) ignored
+  384 | 7i`4T<ff><ff>ysT<U+0000> |xL9-Jz\
+      |                 ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:388:3: error: stray â€˜\â€™ in program
+  388 | | \ C]\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:388:4: warning: null character(s) ignored
+  388 | | \<U+0000>C]\
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:392:2: error: stray â€˜\377â€™ in program
+  392 | 4<ff><ac><U+000B>8<aa>5<U+0000>k\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:392:3: error: stray â€˜\254â€™ in program
+  392 | 4<ff><ac><U+000B>8<aa>5<U+0000>k\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:392:6: error: stray â€˜\252â€™ in program
+  392 | 4<ff><ac><U+000B>8<aa>5<U+0000>k\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:392:8: warning: null character(s) ignored
+  392 | 4<ff><ac><U+000B>8<aa>5<U+0000>k\
+      |                        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:1: error: stray â€˜\â€™ in program
+  395 | \ÿBeKpR X[$-;{dr\ÿ!'\s; J+ÿ\*­A _ 
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:2: error: stray â€˜\377â€™ in program
+  395 | \<ff>BeKpR      X[$-;{dr\<ff>!'\s;<U+0000>J+<ff>\*<ad>A<U+0000>_<U+0000>
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:17: error: stray â€˜\â€™ in program
+  395 | \ÿBeKpR X[$-;{dr\ÿ!'\s; J+ÿ\*­A _ 
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:18: error: stray â€˜\377â€™ in program
+  395 | \<ff>BeKpR      X[$-;{dr\<ff>!'\s;<U+0000>J+<ff>\*<ad>A<U+0000>_<U+0000>
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:20: warning: null character(s) preserved in literal
+  395 | \ÿBeKpR X[$-;{dr\ÿ!'\s; J+ÿ\*­A _ 
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:20: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:395:20: error: missing terminating ' character
+  395 | \ÿBeKpR X[$-;{dr\ÿ!'\s; J+ÿ\*­A _ 
+      |                    ^~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:398:1: error: stray â€˜`â€™ in program
+  398 | `NH
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:407:3: warning: null character(s) ignored
+  407 | G$<U+0000> JJ_l<ff><U+000C>GxFx~4 <U+000B>?9\SW\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:407:9: error: stray â€˜\377â€™ in program
+  407 | G$<U+0000> JJ_l<ff><U+000C>GxFx~4 <U+000B>?9\SW\
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:407:21: error: stray â€˜\â€™ in program
+  407 | G$  JJ_lÿGxFx~4 ?9\SW\
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:1: error: stray â€˜\â€™ in program
+  411 | \2$^ 0Ï-ÿCptg &VUÿI%<4\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:2: error: invalid suffix "$" on integer constant
+  411 | \2$^ 0Ï-ÿCptg &VUÿI%<4\
+      |  ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:7: error: stray â€˜\317â€™ in program
+  411 | \2$^ 0<cf>-<ff>Cptg<U+0000>&VU<ff>I%<4\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:9: error: stray â€˜\377â€™ in program
+  411 | \2$^ 0<cf>-<ff>Cptg<U+0000>&VU<ff>I%<4\
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:14: warning: null character(s) ignored
+  411 | \2$^ 0<cf>-<ff>Cptg<U+0000>&VU<ff>I%<4\
+      |                    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:411:18: error: stray â€˜\377â€™ in program
+  411 | \2$^ 0<cf>-<ff>Cptg<U+0000>&VU<ff>I%<4\
+      |                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:1: error: stray â€˜\377â€™ in program
+  412 | <ff><ff>;V7Wp\)<U+000C>oH<U+0000>:<U+0000>#WB
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:2: error: stray â€˜\377â€™ in program
+  412 | <ff><ff>;V7Wp\)<U+000C>oH<U+0000>:<U+0000>#WB
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:8: error: stray â€˜\â€™ in program
+  412 | ÿÿ;V7Wp\)oH : #WB
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:13: warning: null character(s) ignored
+  412 | <ff><ff>;V7Wp\)<U+000C>oH<U+0000>:<U+0000>#WB
+      |                          ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:15: warning: null character(s) ignored
+  412 | <ff><ff>;V7Wp\)<U+000C>oH<U+0000>:<U+0000>#WB
+      |                                   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:412:16: error: stray â€˜#â€™ in program
+  412 | ÿÿ;V7Wp\)oH : #WB
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:413:4: error: stray â€˜\â€™ in program
+  413 | Y+5\p6Z7 :\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:413:9: warning: null character(s) ignored
+  413 | Y+5\p6Z7<U+0000>:\
+      |         ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:417:1: error: stray â€˜#â€™ in program
+  417 | #|}I{`ÿ !OT+\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:417:6: error: stray â€˜`â€™ in program
+  417 | #|}I{`ÿ !OT+\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:417:7: error: stray â€˜\377â€™ in program
+  417 | #|}I{`<ff><U+0000>!OT+\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:417:8: warning: null character(s) ignored
+  417 | #|}I{`<ff><U+0000>!OT+\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:421:2: error: stray â€˜\255â€™ in program
+  421 | V<ad>MjG<d7>dl<ff>D<ff>\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:421:6: error: stray â€˜\327â€™ in program
+  421 | V<ad>MjG<d7>dl<ff>D<ff>\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:421:9: error: stray â€˜\377â€™ in program
+  421 | V<ad>MjG<d7>dl<ff>D<ff>\
+      |               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:421:11: error: stray â€˜\377â€™ in program
+  421 | V<ad>MjG<d7>dl<ff>D<ff>\
+  422 | A<U+0000>\\5<91>$<f2>_24
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:422:2: warning: null character(s) ignored
+  422 | A<U+0000>\\5<91>$<f2>_24
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:422:3: error: stray â€˜\â€™ in program
+  422 | A \\5‘$ò_24
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:422:4: error: stray â€˜\â€™ in program
+  422 | A \\5‘$ò_24
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:422:6: error: stray â€˜\221â€™ in program
+  422 | A<U+0000>\\5<91>$<f2>_24
+      |             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:422:8: error: stray â€˜\362â€™ in program
+  422 | A<U+0000>\\5<91>$<f2>_24
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:423:1: error: stray â€˜\377â€™ in program
+  423 | <ff>\
+  424 | \
+  425 | \
+  426 | \
+  427 | 3<ff>'\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:427:2: error: stray â€˜\377â€™ in program
+  427 | 3<ff>'\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:427:3: error: missing terminating ' character
+  427 | 3ÿ'\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:427:3: error: missing terminating ' character
+  427 | 3ÿ'\
+      |   ^~
+  428 | \
+      | ~  
+  429 | \
+      | ~  
+  430 | \
+      | ~  
+  431 | kvqjÿnÿÿT\kmYÿ-NldBs Cr^\\\
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  432 | p\
+      | ~~ 
+  433 | \
+      | ~  
+  434 | \
+      | ~  
+  435 | \
+      | ~  
+  436 | {
+      | ~  
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:2: error: stray â€˜\223â€™ in program
+  440 | Z<93>S Lv&<84>V\<U+000B>>b       <ff>j]`"
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:8: error: stray â€˜\204â€™ in program
+  440 | Z<93>S Lv&<84>V\<U+000B>>b       <ff>j]`"
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:10: error: stray â€˜\â€™ in program
+  440 | Z“S Lv&„V\>b    ÿj]`"
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:18: error: stray â€˜\377â€™ in program
+  440 | Z<93>S Lv&<84>V\<U+000B>>b       <ff>j]`"
+      |                                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:21: error: stray â€˜`â€™ in program
+  440 | Z“S Lv&„V\>b    ÿj]`"
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:22: error: missing terminating " character
+  440 | Z“S Lv&„V\>b    ÿj]`"
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:440:22: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:441:1: error: stray â€˜\313â€™ in program
+  441 | <cb>v<U+000C><U+000B><U+000B>\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:445:2: warning: null character(s) ignored
+  445 | A<U+0000><U+000C>       S(B{<U+0000>/F >j\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:445:13: warning: null character(s) ignored
+  445 | A<U+0000><U+000C>       S(B{<U+0000>/F >j\
+      |                             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:446:2: error: stray â€˜#â€™ in program
+  446 | $#ÿh:\w\FMUI!
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:446:3: error: stray â€˜\377â€™ in program
+  446 | $#<ff>h:\w\FMUI!
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:446:6: error: stray â€˜\â€™ in program
+  446 | $#ÿh:\w\FMUI!
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:446:8: error: stray â€˜\â€™ in program
+  446 | $#ÿh:\w\FMUI!
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:447:3: error: stray â€˜\233â€™ in program
+  447 | %;<9b>_I\A6
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:447:6: error: stray â€˜\â€™ in program
+  447 | %;›_I\A6
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:448:2: error: stray â€˜\â€™ in program
+  448 | $\b ÿ<].\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:448:5: error: stray â€˜\377â€™ in program
+  448 | $\b <ff><].\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:3: error: stray â€˜\377â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:9: error: stray â€˜\321â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:12: error: stray â€˜\330â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:13: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:14: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:15: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:17: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:18: error: stray â€˜\377â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:19: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+      |                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:21: error: stray â€˜\226â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:24: warning: null character(s) ignored
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                                       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:27: error: stray â€˜\354â€™ in program
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                                                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:30: warning: null character(s) ignored
+  450 |  N<ff>C?p($<d1>}E<d8>\\\X\<ff>\P<96>/9<U+000B><U+0000>j<ec>a9<U+0000>tb:]\\
+      |                                                              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:450:35: error: stray â€˜\â€™ in program
+  450 |  NÿC?p($Ñ}EØ\\\X\ÿ\P–/9 jìa9 tb:]\\
+  451 | \
+  452 | \
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:3: warning: null character(s) ignored
+  453 | Us<U+0000>8<U+000C>Dda<U+0000>\<U+0000><U+0000><ff>#S bn-t\W=u+?dh<U+000B>%<U+0000>"`(q <ff><U+000C><U+0000><81><U+0000>+6NBT;<U+000C>
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:9: warning: null character(s) ignored
+  453 | Us<U+0000>8<U+000C>Dda<U+0000>\<U+0000><U+0000><ff>#S bn-t\W=u+?dh<U+000B>%<U+0000>"`(q <ff><U+000C><U+0000><81><U+0000>+6NBT;<U+000C>
+      |                       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:10: error: stray â€˜\â€™ in program
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:11: warning: null character(s) ignored
+  453 | Us<U+0000>8<U+000C>Dda<U+0000>\<U+0000><U+0000><ff>#S bn-t\W=u+?dh<U+000B>%<U+0000>"`(q <ff><U+000C><U+0000><81><U+0000>+6NBT;<U+000C>
+      |                                ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:13: error: stray â€˜\377â€™ in program
+  453 | Us<U+0000>8<U+000C>Dda<U+0000>\<U+0000><U+0000><ff>#S bn-t\W=u+?dh<U+000B>%<U+0000>"`(q <ff><U+000C><U+0000><81><U+0000>+6NBT;<U+000C>
+      |                                                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:14: error: stray â€˜#â€™ in program
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:21: error: stray â€˜\â€™ in program
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:31: warning: null character(s) ignored
+  453 | Us<U+0000>8<U+000C>Dda<U+0000>\<U+0000><U+0000><ff>#S bn-t\W=u+?dh<U+000B>%<U+0000>"`(q <ff><U+000C><U+0000><81><U+0000>+6NBT;<U+000C>
+      |                                                                            ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:32: warning: null character(s) preserved in literal
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+      |                                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:32: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:453:32: error: missing terminating " character
+  453 | Us 8Dda \  ÿ#S bn-t\W=u+?dh% "`(q ÿ  +6NBT;
+      |                                ^~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:1: error: stray â€˜\377â€™ in program
+  454 | <ff><U+000B><U+0000>T;@<f6>09<f8><ff> h<\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:2: warning: null character(s) ignored
+  454 | <ff><U+000B><U+0000>T;@<f6>09<f8><ff> h<\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:6: error: stray â€˜@â€™ in program
+  454 | ÿ T;@ö09øÿ h<\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:7: error: stray â€˜\366â€™ in program
+  454 | <ff><U+000B><U+0000>T;@<f6>09<f8><ff> h<\
+      |                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:8: error: invalid digit "9" in octal constant
+  454 | ÿ T;@ö09øÿ h<\
+      |        ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:10: error: stray â€˜\370â€™ in program
+  454 | <ff><U+000B><U+0000>T;@<f6>09<f8><ff> h<\
+      |                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:454:11: error: stray â€˜\377â€™ in program
+  454 | <ff><U+000B><U+0000>T;@<f6>09<f8><ff> h<\
+      |                                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:3: error: stray â€˜\210â€™ in program
+  457 | NL<88>[\_ tv\<ff><U+0000>`0<90>
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:5: error: stray â€˜\â€™ in program
+  457 | NLˆ[\_ tv\ÿ `0
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:10: error: stray â€˜\â€™ in program
+  457 | NLˆ[\_ tv\ÿ `0
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:11: error: stray â€˜\377â€™ in program
+  457 | NL<88>[\_ tv\<ff><U+0000>`0<90>
+      |              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:12: warning: null character(s) ignored
+  457 | NL<88>[\_ tv\<ff><U+0000>`0<90>
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:13: error: stray â€˜`â€™ in program
+  457 | NLˆ[\_ tv\ÿ `0
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:457:15: error: stray â€˜\220â€™ in program
+  457 | NL<88>[\_ tv\<ff><U+0000>`0<90>
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:458:3: warning: null character(s) ignored
+  458 | IW<U+0000><U+0000>5| ?v\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:461:2: error: stray â€˜#â€™ in program
+  461 | e#\XH\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:461:3: error: stray â€˜\â€™ in program
+  461 | e#\XH\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:2: error: stray â€˜\320â€™ in program
+  464 | m<d0>\<U+0000>YND<ff>6<85>fqyN<U+0000>
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:3: error: stray â€˜\â€™ in program
+  464 | mĞ\ YNDÿ6…fqyN 
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:4: warning: null character(s) ignored
+  464 | m<d0>\<U+0000>YND<ff>6<85>fqyN<U+0000>
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:8: error: stray â€˜\377â€™ in program
+  464 | m<d0>\<U+0000>YND<ff>6<85>fqyN<U+0000>
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:10: error: stray â€˜\205â€™ in program
+  464 | m<d0>\<U+0000>YND<ff>6<85>fqyN<U+0000>
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:464:15: warning: null character(s) ignored
+  464 | m<d0>\<U+0000>YND<ff>6<85>fqyN<U+0000>
+      |                               ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:466:1: warning: null character(s) preserved in literal
+  466 | ")ÿ0%=qDVIIÿ zj#\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:474:4: error: stray â€˜\â€™ in program
+  474 | eH{\lq bd\\
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:474:7: warning: null character(s) ignored
+  474 | eH{\lq<U+0000>bd\\
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:474:10: error: stray â€˜\â€™ in program
+  474 | eH{\lq bd\\
+  475 | \
+  476 | \
+  477 | \
+  478 | PDu\X~:
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:478:4: error: stray â€˜\â€™ in program
+  478 | PDu\X~:
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:479:3: warning: null character(s) preserved in literal
+  479 | G'}gTH=w\İ4E\;\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:479:3: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:479:3: error: missing terminating ' character
+  479 | G'}gTH=w\İ4E\;\
+      |   ^~~~~~~~~~~~~~
+  480 | \
+      | ~  
+  481 | \
+      | ~  
+  482 | u_ë sHg4x\uIC  \p80=9%$5aB*\6ÿ/6Àj
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:483:3: error: stray â€˜\â€™ in program
+  483 | 3\H:\:R.Ê#\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:483:6: error: stray â€˜\â€™ in program
+  483 | 3\H:\:R.Ê#\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:483:10: error: stray â€˜\312â€™ in program
+  483 | 3<U+000C>\H:\:R.<ca>#\
+      |                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:483:11: error: stray â€˜#â€™ in program
+  483 | 3\H:\:R.Ê#\
+  484 | ÿ)\wÿo4|†
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:484:1: error: stray â€˜\377â€™ in program
+  484 | <ff>)\w<ff>o4<U+000C>|<86>
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:484:3: error: stray â€˜\â€™ in program
+  484 | ÿ)\wÿo4|†
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:484:5: error: stray â€˜\377â€™ in program
+  484 | <ff>)\w<ff>o4<U+000C>|<86>
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:484:10: error: stray â€˜\206â€™ in program
+  484 | <ff>)\w<ff>o4<U+000C>|<86>
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:485:2: error: invalid suffix "c" on integer constant
+  485 |  3c^
+      |  ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:486:8: warning: null character(s) ignored
+  486 |         <U+0000>=<U+0000><y\
+      | ^       
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:486:11: warning: null character(s) ignored
+  486 |         <U+0000>=<U+0000><y\
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:487:3: warning: null character(s) ignored
+  487 | 2^<U+0000>\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:5: error: stray â€˜\â€™ in program
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:15: error: stray â€˜`â€™ in program
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:19: warning: null character(s) ignored
+  491 | fQXX\QU<U+000C>W/{<U+000B>.1`GH.<U+0000><96><ff>\=K<ff>\ECG'a{IN#<U+000B>tP&}42|pQ%}x+oc=Bv<ff>7A]8.\
+      |                                 ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:20: error: stray â€˜\226â€™ in program
+  491 | fQXX\QU<U+000C>W/{<U+000B>.1`GH.<U+0000><96><ff>\=K<ff>\ECG'a{IN#<U+000B>tP&}42|pQ%}x+oc=Bv<ff>7A]8.\
+      |                                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:21: error: stray â€˜\377â€™ in program
+  491 | fQXX\QU<U+000C>W/{<U+000B>.1`GH.<U+0000><96><ff>\=K<ff>\ECG'a{IN#<U+000B>tP&}42|pQ%}x+oc=Bv<ff>7A]8.\
+      |                                             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:22: error: stray â€˜\â€™ in program
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:25: error: stray â€˜\377â€™ in program
+  491 | fQXX\QU<U+000C>W/{<U+000B>.1`GH.<U+0000><96><ff>\=K<ff>\ECG'a{IN#<U+000B>tP&}42|pQ%}x+oc=Bv<ff>7A]8.\
+      |                                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:26: error: stray â€˜\â€™ in program
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |                          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:30: warning: null character(s) preserved in literal
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |                              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:30: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:491:30: error: missing terminating ' character
+  491 | fQXX\QUW/{.1`GH. –ÿ\=Kÿ\ECG'a{IN#tP&}42|pQ%}x+oc=Bvÿ7A]8.\
+      |                              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  492 | \
+      | ~                             
+  493 | \
+      | ~                             
+  494 | j R\
+      | ~~~~                          
+  495 | \
+      | ~                             
+  496 | X
+      | ~                             
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:4: warning: null character(s) ignored
+  497 | P^4<U+0000><U+000B><U+0000>\<\qv4<dc>E\{po <U+0000>t.8
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:7: error: stray â€˜\â€™ in program
+  497 | P^4  \<\qv4ÜE\{po  t.8
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:9: error: stray â€˜\â€™ in program
+  497 | P^4  \<\qv4ÜE\{po  t.8
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:13: error: stray â€˜\334â€™ in program
+  497 | P^4<U+0000><U+000B><U+0000>\<\qv4<dc>E\{po <U+0000>t.8
+      |                                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:15: error: stray â€˜\â€™ in program
+  497 | P^4  \<\qv4ÜE\{po  t.8
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:497:19: warning: null character(s) ignored
+  497 | P^4<U+0000><U+000B><U+0000>\<\qv4<dc>E\{po <U+0000>t.8
+      |                                           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:498:1: error: stray â€˜\320â€™ in program
+  498 | <d0>\
+  499 | }3o
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:499:2: error: invalid suffix "o" on integer constant
+  499 | }3o
+      |  ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:7: error: stray â€˜\344â€™ in program
+  501 | x T& ><e4>fGs<97><U+000B>\<U+000C>r<ff>Y<d9>$8#M<ff>;\s@\<U+000B>s&
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:11: error: stray â€˜\227â€™ in program
+  501 | x T& ><e4>fGs<97><U+000B>\<U+000C>r<ff>Y<d9>$8#M<ff>;\s@\<U+000B>s&
+      |              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:13: error: stray â€˜\â€™ in program
+  501 | x T& >äfGs—\rÿYÙ$8#Mÿ;\s@\s&
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:16: error: stray â€˜\377â€™ in program
+  501 | x T& ><e4>fGs<97><U+000B>\<U+000C>r<ff>Y<d9>$8#M<ff>;\s@\<U+000B>s&
+      |                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:18: error: stray â€˜\331â€™ in program
+  501 | x T& ><e4>fGs<97><U+000B>\<U+000C>r<ff>Y<d9>$8#M<ff>;\s@\<U+000B>s&
+      |                                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:21: error: stray â€˜#â€™ in program
+  501 | x T& >äfGs—\rÿYÙ$8#Mÿ;\s@\s&
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:23: error: stray â€˜\377â€™ in program
+  501 | x T& ><e4>fGs<97><U+000B>\<U+000C>r<ff>Y<d9>$8#M<ff>;\s@\<U+000B>s&
+      |                                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:25: error: stray â€˜\â€™ in program
+  501 | x T& >äfGs—\rÿYÙ$8#Mÿ;\s@\s&
+      |                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:27: error: stray â€˜@â€™ in program
+  501 | x T& >äfGs—\rÿYÙ$8#Mÿ;\s@\s&
+      |                           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:501:28: error: stray â€˜\â€™ in program
+  501 | x T& >äfGs—\rÿYÙ$8#Mÿ;\s@\s&
+      |                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:502:1: error: invalid suffix "go5" on integer constant
+  502 | 19go5ÿVUehÿo:o\^\
+      | ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:502:6: error: stray â€˜\377â€™ in program
+  502 | 19go5<ff>VUeh<ff>o<9d>:o\^\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:502:11: error: stray â€˜\377â€™ in program
+  502 | 19go5<ff>VUeh<ff>o<9d>:o\^\
+      |              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:502:13: error: stray â€˜\235â€™ in program
+  502 | 19go5<ff>VUeh<ff>o<9d>:o\^\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:502:16: error: stray â€˜\â€™ in program
+  502 | 19go5ÿVUehÿo:o\^\
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:3: error: stray â€˜\377â€™ in program
+  504 | ; <ff>pZ~zu{1>5eO1\#'m\E        <fc>rM<ff>U<U+0000><ff>TeWI<b7>XE<U+0000><U+0000>ywRxd\Z<ff>9n<U+000B>
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:12: error: exponent has no digits
+  504 | ; ÿpZ~zu{1>5eO1\#'m\E   ürMÿU ÿTeWI·XE  ywRxd\Zÿ9n
+      |            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:16: error: stray â€˜\â€™ in program
+  504 | ; ÿpZ~zu{1>5eO1\#'m\E   ürMÿU ÿTeWI·XE  ywRxd\Zÿ9n
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:17: error: stray â€˜#â€™ in program
+  504 | ; ÿpZ~zu{1>5eO1\#'m\E   ürMÿU ÿTeWI·XE  ywRxd\Zÿ9n
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:18: warning: null character(s) preserved in literal
+  504 | ; ÿpZ~zu{1>5eO1\#'m\E   ürMÿU ÿTeWI·XE  ywRxd\Zÿ9n
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:18: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:504:18: error: missing terminating ' character
+  504 | ; ÿpZ~zu{1>5eO1\#'m\E   ürMÿU ÿTeWI·XE  ywRxd\Zÿ9n
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:3: warning: null character(s) ignored
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:5: warning: null character(s) ignored
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |            ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:7: error: stray â€˜\255â€™ in program
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |                     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:16: error: stray â€˜\202â€™ in program
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:18: error: stray â€˜\377â€™ in program
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |                                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:20: error: stray â€˜\â€™ in program
+  505 | ?o % 1­S ;^hu|k‚eÿ2\iÚ\N{t
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:22: error: stray â€˜\332â€™ in program
+  505 | ?o<U+0000>%<U+0000>1<ad>S ;^hu|k<82>e<ff>2\i<da>\N{t
+      |                                             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:505:23: error: stray â€˜\â€™ in program
+  505 | ?o % 1­S ;^hu|k‚eÿ2\iÚ\N{t
+      |                       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:506:4: error: stray â€˜\277â€™ in program
+  506 | (CI<bf>\<ff>Ksn\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:506:5: error: stray â€˜\â€™ in program
+  506 | (CI¿\ÿKsn\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:506:6: error: stray â€˜\377â€™ in program
+  506 | (CI<bf>\<ff>Ksn\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:508:1: error: missing terminating " character
+  508 | ")g\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:508:1: error: missing terminating " character
+  508 | ")g\
+      | ^~~~
+  509 | \
+      | ~
+  510 | \
+      | ~
+  511 | t[
+      | ~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:2: error: unknown escape sequence: '\p'
+  512 | F'@0 5;R!9\p,<'O ÿÿVcIbCDÖKÿ]\
+      |  ^~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:2: warning: multi-character literal with 11 characters exceeds 'int' size of 4 bytes
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:17: warning: null character(s) ignored
+  512 | F'@0 5;R!9\p,<'O<U+0000><ff><ff>VcIbCD<d6>K<ff>]\
+      |                 ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:18: error: stray â€˜\377â€™ in program
+  512 | F'@0 5;R!9\p,<'O<U+0000><ff><ff>VcIbCD<d6>K<ff>]\
+      |                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:19: error: stray â€˜\377â€™ in program
+  512 | F'@0 5;R!9\p,<'O<U+0000><ff><ff>VcIbCD<d6>K<ff>]\
+      |                             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:26: error: stray â€˜\326â€™ in program
+  512 | F'@0 5;R!9\p,<'O<U+0000><ff><ff>VcIbCD<d6>K<ff>]\
+      |                                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:512:28: error: stray â€˜\377â€™ in program
+  512 | F'@0 5;R!9\p,<'O<U+0000><ff><ff>VcIbCD<d6>K<ff>]\
+      |                                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:4: warning: null character(s) ignored
+  521 | M2w<U+0000>p<U+000C>M<U+0000>T;<U+0000> <ff><ff>\<U+000C>\hFK|0 ~
+      |    ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:8: warning: null character(s) ignored
+  521 | M2w<U+0000>p<U+000C>M<U+0000>T;<U+0000> <ff><ff>\<U+000C>\hFK|0 ~
+      |                      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:11: warning: null character(s) ignored
+  521 | M2w<U+0000>p<U+000C>M<U+0000>T;<U+0000> <ff><ff>\<U+000C>\hFK|0 ~
+      |                                ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:13: error: stray â€˜\377â€™ in program
+  521 | M2w<U+0000>p<U+000C>M<U+0000>T;<U+0000> <ff><ff>\<U+000C>\hFK|0 ~
+      |                                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:14: error: stray â€˜\377â€™ in program
+  521 | M2w<U+0000>p<U+000C>M<U+0000>T;<U+0000> <ff><ff>\<U+000C>\hFK|0 ~
+      |                                             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:15: error: stray â€˜\â€™ in program
+  521 | M2w pM T;  ÿÿ\\hFK|0 ~
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:521:17: error: stray â€˜\â€™ in program
+  521 | M2w pM T;  ÿÿ\\hFK|0 ~
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:522:1: error: invalid suffix "RQ" on integer constant
+  522 | 3RQw!n
+      | ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:527:2: error: invalid suffix "g" on integer constant
+  527 | <3g     <¼  B
+      |  ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:527:10: error: stray â€˜\274â€™ in program
+  527 | <3g     <<bc><U+0000><U+0000>B
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:527:11: warning: null character(s) ignored
+  527 | <3g     <<bc><U+0000><U+0000>B
+      |              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:530:1: error: stray â€˜\377â€™ in program
+  530 | <ff>B6{d<U+000B>{<c8>
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:530:8: error: stray â€˜\310â€™ in program
+  530 | <ff>B6{d<U+000B>{<c8>
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:531:5: error: stray â€˜\â€™ in program
+  531 | bEYK\`  s4[j7a_—T3+]\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:531:6: error: stray â€˜`â€™ in program
+  531 | bEYK\`  s4[j7a_—T3+]\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:531:16: error: stray â€˜\227â€™ in program
+  531 | bEYK\`  s4[j7a_<97>T3+]\
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:3: warning: null character(s) ignored
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:11: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:12: error: stray â€˜\274â€™ in program
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:14: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:19: error: stray â€˜\313â€™ in program
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |                                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:20: error: stray â€˜\342â€™ in program
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |                                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:21: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |                     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:26: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |                          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:27: error: stray â€˜\255â€™ in program
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |                                                         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:30: error: stray â€˜\377â€™ in program
+  535 | _/<U+0000>9,;:i<U+000C>O\<bc>I\Hwg7<cb><e2>\Dd4<U+000C>\<ad>{]<ff>Q\\{\9<U+000B><6\
+      |                                                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:32: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |                                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:33: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |                                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:535:35: error: stray â€˜\â€™ in program
+  535 | _/ 9,;:iO\¼I\Hwg7Ëâ\Dd4\­{]ÿQ\\{\9<6\
+      |                                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:537:2: error: stray â€˜\â€™ in program
+  537 | :\04j   ¯I      5
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:537:3: error: imaginary constants are a GCC extension
+  537 | :\04j   ¯I      5
+      |   ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:537:9: error: stray â€˜\257â€™ in program
+  537 | :\04j   <af>I   5
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:538:3: error: stray â€˜`â€™ in program
+  538 | aV`X\?s Q:\\Qv+[UC"´¯?!        i\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:538:5: error: stray â€˜\â€™ in program
+  538 | aV`X\?s Q:\\Qv+[UC"´¯?!        i\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:538:11: error: stray â€˜\â€™ in program
+  538 | aV`X\?s Q:\\Qv+[UC"´¯?!        i\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:538:12: error: stray â€˜\â€™ in program
+  538 | aV`X\?s Q:\\Qv+[UC"´¯?!        i\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:538:20: warning: null character(s) preserved in literal
+  538 | aV`X\?s Q:\\Qv+[UC"´¯?!        i\
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:549:6: warning: null character(s) ignored
+  549 | R="ba<U+0000>bk'Q[<U+0000>      \\
+      |      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:549:9: warning: null character(s) preserved in literal
+  549 | R="ba bk'Q[     \\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:549:9: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:549:9: error: missing terminating ' character
+  549 | R="ba bk'Q[     \\
+      |         ^~~~~~~~~~
+  550 | ,>Ex1q&§kŠ
+      | ~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:551:3: error: stray â€˜`â€™ in program
+  551 | h.`^M2\ÿJ >o5
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:551:7: error: stray â€˜\â€™ in program
+  551 | h.`^M2\ÿJ >o5
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:551:8: error: stray â€˜\377â€™ in program
+  551 | h.`^M2\<ff>J<U+0000>>o5
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:551:10: warning: null character(s) ignored
+  551 | h.`^M2\<ff>J<U+0000>>o5
+      |             ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:552:3: error: stray â€˜\356â€™ in program
+  552 | [Y<ee>~_
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:554:1: error: stray â€˜\â€™ in program
+  554 | \;5G>{`4^
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:554:3: error: invalid suffix "G" on integer constant
+  554 | \;5G>{`4^
+      |   ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:554:7: error: stray â€˜`â€™ in program
+  554 | \;5G>{`4^
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:555:1: error: stray â€˜\352â€™ in program
+  555 | <ea>x_ <ff>&\
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:555:5: error: stray â€˜\377â€™ in program
+  555 | <ea>x_ <ff>&\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:559:4: warning: null character(s) ignored
+  559 | !<U+000B>c<U+0000>v-\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:560:1: warning: null character(s) preserved in literal
+  560 | '2{\
+      | ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:560:1: error: missing terminating ' character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:560:1: error: missing terminating ' character
+  560 | '2{\
+      | ^~~~~
+  561 | \
+      | ~
+  562 | OFG \ s Ò\8     l)[yÿ9™;î>ÿ*= fngÿ/b g/\I\^g=cÃ{V\
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  563 | \
+      | ~
+  564 | \
+      | ~
+  565 | U\\  \
+      | ~~~~~~
+  566 | \
+      | ~
+  567 | \
+      | ~
+  568 | \
+      | ~
+  569 | \ y\}Zk ixYÿO JkdLÿCR8Ifv\%()q+)!4(ÿ4
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:571:5: error: stray â€˜\373â€™ in program
+  571 | k ua<fb>d\
+      |     ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:6: error: stray â€˜`â€™ in program
+  573 | -cy`)zx Jqÿ `0y=/8U#ÎW2LcfI\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:10: warning: null character(s) ignored
+  573 | -<U+000B><U+000B>cy`)zx<U+0000>Jq<ff><U+0000>`0y=/8U#<ce>W2LcfI\
+      |                        ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:13: error: stray â€˜\377â€™ in program
+  573 | -<U+000B><U+000B>cy`)zx<U+0000>Jq<ff><U+0000>`0y=/8U#<ce>W2LcfI\
+      |                                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:14: warning: null character(s) ignored
+  573 | -<U+000B><U+000B>cy`)zx<U+0000>Jq<ff><U+0000>`0y=/8U#<ce>W2LcfI\
+      |                                      ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:15: error: stray â€˜`â€™ in program
+  573 | -cy`)zx Jqÿ `0y=/8U#ÎW2LcfI\
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:16: error: invalid suffix "y" on integer constant
+  573 | -cy`)zx Jqÿ `0y=/8U#ÎW2LcfI\
+      |                ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:22: error: stray â€˜#â€™ in program
+  573 | -cy`)zx Jqÿ `0y=/8U#ÎW2LcfI\
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:573:23: error: stray â€˜\316â€™ in program
+  573 | -<U+000B><U+000B>cy`)zx<U+0000>Jq<ff><U+0000>`0y=/8U#<ce>W2LcfI\
+      |                                                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:574:2: error: stray â€˜\377â€™ in program
+  574 | b<ff>=iC[7<U+0000>"oV\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:574:8: warning: null character(s) ignored
+  574 | b<ff>=iC[7<U+0000>"oV\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:574:9: error: missing terminating " character
+  574 | bÿ=iC[7 "oV\
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:574:9: error: missing terminating " character
+  574 | bÿ=iC[7 "oV\
+      |         ^~~~
+  575 | \
+      | ~        
+  576 | M\
+      | ~~       
+  577 | \
+      | ~        
+  578 | \
+      | ~        
+  579 | \
+      | ~        
+  580 | b
+      | ~        
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:581:1: error: invalid suffix "LzJy" on integer constant
+  581 | 6LzJy‡\í-&ÿ\
+      | ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:581:6: error: stray â€˜\207â€™ in program
+  581 | 6LzJy<87><U+000C>\<ed>-&<ff>\
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:581:8: error: stray â€˜\â€™ in program
+  581 | 6LzJy‡\í-&ÿ\
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:581:9: error: stray â€˜\355â€™ in program
+  581 | 6LzJy<87><U+000C>\<ed>-&<ff>\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:581:12: error: stray â€˜\377â€™ in program
+  581 | 6LzJy<87><U+000C>\<ed>-&<ff>\
+  582 | w\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:583:5: error: stray â€˜\â€™ in program
+  583 | *oMV\<ÛMbz)u |/\
+      |     ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:583:7: error: stray â€˜\333â€™ in program
+  583 | *oMV\<<db>Mbz)u<U+0000>|/\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:583:13: warning: null character(s) ignored
+  583 | *oMV\<<db>Mbz)u<U+0000>|/\
+      |                ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:586:5: warning: null character(s) ignored
+  586 | Po1b<U+0000><c8>er<U+0000><U+0000><U+0000>LjK\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:586:6: error: stray â€˜\310â€™ in program
+  586 | Po1b<U+0000><c8>er<U+0000><U+0000><U+0000>LjK\
+      |             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:586:9: warning: null character(s) ignored
+  586 | Po1b<U+0000><c8>er<U+0000><U+0000><U+0000>LjK\
+      |                   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:3: error: stray â€˜\377â€™ in program
+  588 | d6<ff>mkP<U+0000><U+000B>M=<ff>U\J<U+000B>^he{xM\)\     Zsf-}
+      |   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:7: warning: null character(s) ignored
+  588 | d6<ff>mkP<U+0000><U+000B>M=<ff>U\J<U+000B>^he{xM\)\     Zsf-}
+      |          ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:11: error: stray â€˜\377â€™ in program
+  588 | d6<ff>mkP<U+0000><U+000B>M=<ff>U\J<U+000B>^he{xM\)\     Zsf-}
+      |                            ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:13: error: stray â€˜\â€™ in program
+  588 | d6ÿmkP M=ÿU\J^he{xM\)\        Zsf-}
+      |             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:22: error: stray â€˜\â€™ in program
+  588 | d6ÿmkP M=ÿU\J^he{xM\)\        Zsf-}
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:588:24: error: stray â€˜\â€™ in program
+  588 | d6ÿmkP M=ÿU\J^he{xM\)\        Zsf-}
+      |                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:589:2: error: stray â€˜\252â€™ in program
+  589 |  <aa>V#G
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:589:4: error: stray â€˜#â€™ in program
+  589 |  ªV#G
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:591:2: error: stray â€˜#â€™ in program
+  591 | (#8<:
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:592:2: error: stray â€˜\361â€™ in program
+  592 | <U+000C><f1>qY\
+      |         ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:593:4: error: stray â€˜\â€™ in program
+  593 | Eg%\h//sx{QÄs
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:7: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:16: error: stray â€˜\262â€™ in program
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:25: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:26: warning: null character(s) ignored
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:27: error: stray â€˜\222â€™ in program
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:31: error: stray â€˜\344â€™ in program
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:32: warning: null character(s) ignored
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                                              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:36: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:38: error: stray â€˜#â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:39: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:57: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                                         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:58: error: stray â€˜\377â€™ in program
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                                                                                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:59: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                                           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:60: error: stray â€˜\â€™ in program
+  594 | O4mDD=\NF; $aoh²CAZ{R{\ ’O77ä Y2\i#\ ?~XjK.vvgi      \ÿ\\$o eN
+      |                                                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:594:63: warning: null character(s) ignored
+  594 | O4mDD=\NF; $aoh<b2><U+000C>C<U+000B>AZ{R{\<U+0000><92>O77<e4><U+0000>Y<U+000C>2\i#\     ?~XjK.vvgi      \<ff>\\$o<U+0000>eN<U+000C>
+      |                                                                                                                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:595:3: error: stray â€˜@â€™ in program
+  595 | /H@Ï)aÿ 0ÿX\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:595:4: error: stray â€˜\317â€™ in program
+  595 | /H@<cf>)a<ff><U+0000>0<ff>X\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:595:7: error: stray â€˜\377â€™ in program
+  595 | /H@<cf>)a<ff><U+0000>0<ff>X\
+      |          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:595:8: warning: null character(s) ignored
+  595 | /H@<cf>)a<ff><U+0000>0<ff>X\
+      |              ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:595:10: error: stray â€˜\377â€™ in program
+  595 | /H@<cf>)a<ff><U+0000>0<ff>X\
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:600:3: warning: null character(s) ignored
+  600 | NW<U+0000>b37F+<U+000B>n|
+      |   ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:601:2: error: stray â€˜@â€™ in program
+  601 | 9@A
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:2: error: stray â€˜\377â€™ in program
+  602 | j<ff>+<a8><U+0000><91>P4[t-\6\\\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:4: error: stray â€˜\250â€™ in program
+  602 | j<ff>+<a8><U+0000><91>P4[t-\6\\\
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:5: warning: null character(s) ignored
+  602 | j<ff>+<a8><U+0000><91>P4[t-\6\\\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:6: error: stray â€˜\221â€™ in program
+  602 | j<ff>+<a8><U+0000><91>P4[t-\6\\\
+      |                   ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:12: error: stray â€˜\â€™ in program
+  602 | jÿ+¨ ‘P4[t-\6\\\
+      |            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:14: error: stray â€˜\â€™ in program
+  602 | jÿ+¨ ‘P4[t-\6\\\
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:602:15: error: stray â€˜\â€™ in program
+  602 | jÿ+¨ ‘P4[t-\6\\\
+  603 | \
+  604 | \
+  605 | \
+  606 | W8@+m$oJWAÿL2ÿ <i@x}?rukt \R
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:3: error: stray â€˜@â€™ in program
+  606 | W8@+m$oJWAÿL2ÿ <i@x}?rukt \R
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:13: error: stray â€˜\377â€™ in program
+  606 | W8@<U+000B>+m$oJ<U+000C>WA<ff>L2<ff><U+0000><i@x}?rukt<U+0000>\R
+      |                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:16: error: stray â€˜\377â€™ in program
+  606 | W8@<U+000B>+m$oJ<U+000C>WA<ff>L2<ff><U+0000><i@x}?rukt<U+0000>\R
+      |                                 ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:17: warning: null character(s) ignored
+  606 | W8@<U+000B>+m$oJ<U+000C>WA<ff>L2<ff><U+0000><i@x}?rukt<U+0000>\R
+      |                                     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:20: error: stray â€˜@â€™ in program
+  606 | W8@+m$oJWAÿL2ÿ <i@x}?rukt \R
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:28: warning: null character(s) ignored
+  606 | W8@<U+000B>+m$oJ<U+000C>WA<ff>L2<ff><U+0000><i@x}?rukt<U+0000>\R
+      |                                                       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:606:29: error: stray â€˜\â€™ in program
+  606 | W8@+m$oJWAÿL2ÿ <i@x}?rukt \R
+      |                             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:2: error: stray â€˜\â€™ in program
+  607 | -\\ÿ<ÿC ã'\òxNG{?\
+      |  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:3: error: stray â€˜\â€™ in program
+  607 | -\\ÿ<ÿC ã'\òxNG{?\
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:4: error: stray â€˜\377â€™ in program
+  607 | -\\<ff><81><<ff>C<U+0000><e3>'\<U+000B><f2>xNG{?\
+      |    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:5: error: stray â€˜\201â€™ in program
+  607 | -\\<ff><81><<ff>C<U+0000><e3>'\<U+000B><f2>xNG{?\
+      |        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:7: error: stray â€˜\377â€™ in program
+  607 | -\\<ff><81><<ff>C<U+0000><e3>'\<U+000B><f2>xNG{?\
+      |             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:9: warning: null character(s) ignored
+  607 | -\\<ff><81><<ff>C<U+0000><e3>'\<U+000B><f2>xNG{?\
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:10: error: stray â€˜\343â€™ in program
+  607 | -\\<ff><81><<ff>C<U+0000><e3>'\<U+000B><f2>xNG{?\
+      |                          ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:11: error: missing terminating ' character
+  607 | -\\ÿ<ÿC ã'\òxNG{?\
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:607:11: error: missing terminating ' character
+  607 | -\\ÿ<ÿC ã'\òxNG{?\
+      |           ^~~~~~~~~~
+  608 | \
+      | ~          
+  609 | o*+u\
+      | ~~~~~      
+  610 | \
+      | ~          
+  611 | h;çm}\ GÿS
+      | ~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:615:2: warning: null character(s) ignored
+  615 | ><U+0000>       /<cd>]<U+000C>q\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:615:10: error: stray â€˜\315â€™ in program
+  615 | ><U+0000>       /<cd>]<U+000C>q\
+      |                  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:5: warning: null character(s) ignored
+  617 | ?Dx_<U+0000><ff>s<U+0000>]<be>*c        .\W0q<ff>\
+      |     ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:6: error: stray â€˜\377â€™ in program
+  617 | ?Dx_<U+0000><ff>s<U+0000>]<be>*c        .\W0q<ff>\
+      |             ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:8: warning: null character(s) ignored
+  617 | ?Dx_<U+0000><ff>s<U+0000>]<be>*c        .\W0q<ff>\
+      |                  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:10: error: stray â€˜\276â€™ in program
+  617 | ?Dx_<U+0000><ff>s<U+0000>]<be>*c        .\W0q<ff>\
+      |                           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:18: error: stray â€˜\â€™ in program
+  617 | ?Dx_ ÿs ]¾*c    .\W0qÿ\
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:617:22: error: stray â€˜\377â€™ in program
+  617 | ?Dx_<U+0000><ff>s<U+0000>]<be>*c        .\W0q<ff>\
+  618 | \
+  619 | _<ff> <U+0000>Ov+\
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:619:2: error: stray â€˜\377â€™ in program
+  619 | _<ff> <U+0000>Ov+\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:619:3: warning: null character(s) ignored
+  619 | _<ff> <U+0000>Ov+\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:2: error: stray â€˜\344â€™ in program
+  623 | z<e4>RI%SZ<U+0000>79g<d4><U+000C>a\*PR\\
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:8: warning: null character(s) ignored
+  623 | z<e4>RI%SZ<U+0000>79g<d4><U+000C>a\*PR\\
+      |           ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:9: error: invalid suffix "g" on integer constant
+  623 | zäRI%SZ 79gÔa\*PR\\
+      |         ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:12: error: stray â€˜\324â€™ in program
+  623 | z<e4>RI%SZ<U+0000>79g<d4><U+000C>a\*PR\\
+      |                      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:15: error: stray â€˜\â€™ in program
+  623 | zäRI%SZ 79gÔa\*PR\\
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:623:19: error: stray â€˜\â€™ in program
+  623 | zäRI%SZ 79gÔa\*PR\\
+  624 | \
+  625 | \
+  626 | \
+  627 | Z g
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:627:2: warning: null character(s) ignored
+  627 | Z<U+0000>g
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:632:2: error: stray â€˜\254â€™ in program
+  632 | ;<ac>W<U+0000><U+000C><ff>M}I*<ff>%AEqU<a0>x.c&n
+      |  ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:632:4: warning: null character(s) ignored
+  632 | ;<ac>W<U+0000><U+000C><ff>M}I*<ff>%AEqU<a0>x.c&n
+      |       ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:632:6: error: stray â€˜\377â€™ in program
+  632 | ;<ac>W<U+0000><U+000C><ff>M}I*<ff>%AEqU<a0>x.c&n
+      |                       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:632:11: error: stray â€˜\377â€™ in program
+  632 | ;<ac>W<U+0000><U+000C><ff>M}I*<ff>%AEqU<a0>x.c&n
+      |                               ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:632:17: error: stray â€˜\240â€™ in program
+  632 | ;<ac>W<U+0000><U+000C><ff>M}I*<ff>%AEqU<a0>x.c&n
+      |                                        ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:633:1: error: stray â€˜\377â€™ in program
+  633 | <ff>Z<f3>e
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:633:3: error: stray â€˜\363â€™ in program
+  633 | <ff>Z<f3>e
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:634:2: warning: null character(s) ignored
+  634 | _<U+0000>!?\
+      |  ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:637:18: error: stray â€˜\â€™ in program
+  637 | _L)Xwx D       T\tSq'$xÿ gF ^
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:637:22: error: missing terminating ' character
+  637 | _L)Xwx D       T\tSq'$xÿ gF ^
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-58.c:637:22: error: missing terminating ' character
+  637 | _L)Xwx D       T\tSq'$xÿ gF ^
+      |                      ^~~~~~~~~

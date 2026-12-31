@@ -11,7 +11,7 @@ make ctest
 make
 
 echo "== discovery =="
-./build/ctest discover --root . | tail -1
+./build/ctest discover --root .
 
 echo "== curated corpus =="
 ./build/ctest run --suite c23 --root . --jobs 4

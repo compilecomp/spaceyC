@@ -1,0 +1,11 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-39.c:5:15: error: stray ‘##’ in program
+    5 | int joined[JOI##N(LIMIT, 2)];
+      |               ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-39.c:5:12: error: ‘JOI’ undeclared here (not in a function); did you mean ‘JOIN’?
+    5 | int joined[JOI##N(LIMIT, 2)];
+      |            ^~~
+      |            JOIN
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-39.c:5:15: error: expected ‘]’ before ‘N’
+    5 | int joined[JOI##N(LIMIT, 2)];
+      |               ^ ~
+      |               ]

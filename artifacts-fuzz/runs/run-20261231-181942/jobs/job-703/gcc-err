@@ -1,0 +1,36 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:2:6: error: stray ‘\300’ in program
+    2 | typed<c0>f int *int_ptr;
+      |      ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:2:1: error: unknown type name ‘typed’; did you mean ‘typeof’?
+    2 | typed�f int *int_ptr;
+      | ^~~~~
+      | typeof
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:2:8: error: expected ‘;’ before ‘int’
+    2 | typed�f int *int_ptr;
+      |        ^~~~
+      |        ;
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:3:17: error: expected identifier or ‘(’ before ‘}’ token
+    3 | ulong_t counter;}
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:4:1: error: unknown type name ‘int_ptr’
+    4 | int_ptr table
+      | ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:4:14: error: expected ‘;’ before ‘const’
+    4 | int_ptr table
+      |              ^
+      |              ;
+    5 | const ulong_t *readonly_view;
+      | ~~~~~         
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:7:12: error: stray ‘\22’ in program
+    7 | int * restr<U+0012>ct only_path;
+      |            ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:7:13: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘ct’
+    7 | int * restrct only_path;
+      |             ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:7:13: error: unknown type name ‘ct’
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:8:8: error: expected identifier or ‘(’ before ‘{’ token
+    8 | ulong_t{ *const *const table_of_views;
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-100.c:9:13: error: invalid suffix "uble" on integer constant
+    9 | char buffer[0uble samples[1'024];
+      |             ^~~~~

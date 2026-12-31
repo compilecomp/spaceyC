@@ -1,0 +1,11 @@
+id = c23.declarations.long_double
+standard = c23
+category = declarations
+kind = compile_fail
+source = long_double.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = profile-rejection,decl
+# Valid C23 (GCC accepts); spaceyc0 diagnoses long double as
+# unsupported by design (design section 1.3).
