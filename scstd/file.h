@@ -31,6 +31,18 @@ SC_Status sc_file_size(const SC_File *file, uint64_t *size);
 SC_Status sc_file_map(SC_File *file, uint64_t offset, size_t length, bool writable, const void **mapping);
 SC_Status sc_file_unmap(const void *mapping, size_t length);
 SC_Status sc_file_rename(SC_String from, SC_String to);
+/*
+ * rename(2) over two caller-owned NUL-terminated C strings. This is
+ * the zero-copy commit path for callers that already hold C strings
+ * (argv operands, recovered /proc/self/fd names): no path-sized
+ * conversion windows are taken (ACS 16.1 elimination; the SC_String
+ * form must hold two PATH_MAX windows simultaneously).
+ * Kernel-facing behavior is identical to sc_file_rename: both make
+ * exactly one rename(2) call (POSIX.1-2008 removed EINTR from
+ * rename; review board W3C3-R4 F1), and a failed call maps to
+ * SC_IO_ERROR. NULL operands are invalid.
+ */
+SC_Status sc_file_rename_cstr(const char *from, const char *to);
 SC_Status sc_file_unlink(SC_String path);
 SC_Status sc_file_fsync(SC_File *file);
 SC_Status sc_file_flush_close(SC_File *file);

@@ -136,9 +136,18 @@ smoke: $(BIN)
 	printf 'int smoke_local ;\nint cli_macro_used ;\n' > $(BUILD)/smoke.expect
 	$(BIN) -E -D CLI_MACRO=1 -I $(BUILD) -o $(BUILD)/smoke.i $(BUILD)/smoke.c
 	cmp $(BUILD)/smoke.i $(BUILD)/smoke.expect
+	printf '#define SPLICE_STR "a\\\nb"\nSPLICE_STR\n' > $(BUILD)/smoke_splice.c
+	printf '"ab"\n' > $(BUILD)/smoke_splice.expect
+	$(BIN) -E -o $(BUILD)/smoke_splice.i $(BUILD)/smoke_splice.c
+	cmp $(BUILD)/smoke_splice.i $(BUILD)/smoke_splice.expect
 	$(BIN) -E -o $(BUILD)/missing_dir_out.i $(BUILD)/no_such.c > /dev/null 2>&1; [ $$? -eq 2 ]
 
 coverage:
+	# Start with a clean report directory: the no-gcovr fallback
+	# below copies raw .gcda/.gcno artifacts into $(COVERAGE_DIR)/raw,
+	# and a later gcovr run scans the tree and chokes on those stale
+	# files (found during the wave 3 checkpoint 3 gate rerun).
+	rm -rf $(COVERAGE_DIR)
 	$(MAKE) clean-build
 	$(MAKE) CFLAGS='$(CSTD) -O0 --coverage $(WARN) $(INCLUDE)' SANTEST='--coverage' $(BIN) test || { $(MAKE) clean-build; exit 1; }
 	if command -v gcovr >/dev/null 2>&1; then \

@@ -8,10 +8,12 @@
  * Coverage: create+write, read-back roundtrip, pread/pwrite at
  * explicit offsets, file_size, truncate grow/shrink, seek+read, temp
  * file creation and unlinkability, rename (old gone, new readable),
- * mmap roundtrip compared with sc_memcmp, close idempotency, open of
- * a nonexistent file without create, argument validation, fsync+
- * close, and mapping a zero-length file (which must succeed as a
- * {NULL, 0} mapping without ever calling mmap).
+ * rename_cstr (NULL operands rejected, C string rename with open
+ * verification, missing source an I/O error), mmap roundtrip compared
+ * with sc_memcmp, close idempotency, open of a nonexistent file
+ * without create, argument validation, fsync+close, and mapping a
+ * zero-length file (which must succeed as a {NULL, 0} mapping without
+ * ever calling mmap).
  *
  * No stdio, no <string.h> (scstd/string.h shadows it under -Iscstd).
  */
@@ -528,6 +530,98 @@ static void file_flush_close_on_written_file(void)
     file_test_unlink_quiet(path);
 }
 
+/*
+ * C4 (scstd/file.h wave 3 addition): sc_file_rename_cstr renames
+ * over two caller owned NUL terminated C strings. NULL operands
+ * are rejected with SC_INVALID_ARGUMENT (the header contract).
+ */
+static void file_rename_cstr_null_args(void)
+{
+    SC_Status status;
+
+    status = sc_file_rename_cstr(NULL, "/tmp/spaceyc_test_cstr_to.bin");
+    SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+    status = sc_file_rename_cstr("/tmp/spaceyc_test_cstr_from.bin", NULL);
+    SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+    status = sc_file_rename_cstr(NULL, NULL);
+    SC_TEST_ASSERT(status == SC_INVALID_ARGUMENT);
+}
+
+/*
+ * C4: a created file renames to a new name in the same directory
+ * (the publication shape of the -E output commit path): the old
+ * path is gone (an open without create fails) and the new path
+ * holds the original bytes.
+ */
+static void file_rename_cstr_moves(void)
+{
+    static const char old_path[] = "/tmp/spaceyc_test_cstr_old.bin";
+    static const char new_path[] = "/tmp/spaceyc_test_cstr_new.bin";
+    SC_File file;
+    SC_Status status;
+    char buf[12];
+    size_t got = 0u;
+
+    file_test_unlink_quiet(old_path);
+    file_test_unlink_quiet(new_path);
+
+    status = sc_file_open(&file, file_test_str(old_path), true, true, true,
+                          true);
+    SC_TEST_ASSERT(status == SC_OK);
+    status = sc_file_write(&file, "cstr-renamed", 12u, NULL);
+    SC_TEST_ASSERT(status == SC_OK);
+    sc_file_close(&file);
+
+    status = sc_file_rename_cstr(old_path, new_path);
+    SC_TEST_ASSERT(status == SC_OK);
+
+    /* Old path is really gone: an open without create must fail. */
+    status = sc_file_open(&file, file_test_str(old_path), true, false,
+                          false, false);
+    SC_TEST_ASSERT(status == SC_IO_ERROR);
+    SC_TEST_ASSERT(!file.valid);
+
+    /* New path exists and holds the original bytes. */
+    status = sc_file_open(&file, file_test_str(new_path), true, false,
+                          false, false);
+    SC_TEST_ASSERT(status == SC_OK);
+    status = sc_file_read(&file, buf, 12u, &got);
+    SC_TEST_ASSERT(status == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(got, 12u);
+    SC_TEST_ASSERT(sc_memcmp(buf, "cstr-renamed", 12u) == 0);
+    sc_file_close(&file);
+
+    file_test_unlink_quiet(old_path);
+    file_test_unlink_quiet(new_path);
+}
+
+/*
+ * C4: a nonexistent source path is an I/O error (rename(2)
+ * ENOENT), and the failed rename must not create the target.
+ */
+static void file_rename_cstr_missing_source(void)
+{
+    static const char missing[] = "/tmp/spaceyc_test_cstr_missing.bin";
+    static const char target[] = "/tmp/spaceyc_test_cstr_target.bin";
+    SC_File file;
+    SC_Status status;
+
+    file_test_unlink_quiet(missing);
+    file_test_unlink_quiet(target);
+
+    status = sc_file_rename_cstr(missing, target);
+    SC_TEST_ASSERT(status == SC_IO_ERROR);
+
+    /* No target was created by the failed rename. */
+    status = sc_file_open(&file, file_test_str(target), true, false, false,
+                          false);
+    SC_TEST_ASSERT(status == SC_IO_ERROR);
+    SC_TEST_ASSERT(!file.valid);
+
+    file_test_unlink_quiet(missing);
+    file_test_unlink_quiet(target);
+}
+
 /* ---- table ------------------------------------------------------------ */
 
 const SC_Test sc_file_test_table[] = {
@@ -537,6 +631,9 @@ const SC_Test sc_file_test_table[] = {
     {"file/seek_and_read", file_seek_and_read},
     {"file/temp_creation", file_temp_creation_and_unlink},
     {"file/rename_moves", file_rename_moves},
+    {"file/rename_cstr_null_args", file_rename_cstr_null_args},
+    {"file/rename_cstr_moves", file_rename_cstr_moves},
+    {"file/rename_cstr_missing_source", file_rename_cstr_missing_source},
     {"file/map_unmap_roundtrip", file_map_unmap_roundtrip},
     {"file/map_zero_length_file", file_map_zero_length_file},
     {"file/close_idempotent", file_close_idempotent},

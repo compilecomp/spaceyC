@@ -628,6 +628,20 @@ SC_ExitCode sc_parse_arguments(int argc, char **argv, SC_Options *options)
     options->input_path.data = input;
     options->input_path.length = sc_cstr_len(input);
     if (output != NULL) {
+        /*
+         * INVARIANT (the license for the sc_file_rename_cstr commit
+         * in sc_finish_temp_output): the -o operand slice always
+         * aliases ONE WHOLE argv element -- the parser stores
+         * argv[i + 1] verbatim above and accepts no joined "-oFILE"
+         * spelling -- and main's contract NUL-terminates every argv
+         * element. output_path.data is therefore already a C string
+         * whose strlen equals the sc_cstr_len stored below, so the
+         * -E publication path can pass it to rename(2) with zero
+         * copy and no path window (scstd/file.h rename_cstr
+         * contract; ACS 16.1: the SC_String rename form would
+         * rebuild the name into one of two 4096-byte buffers to
+         * recover what argv already provides).
+         */
         options->output_path.data = output;
         options->output_path.length = sc_cstr_len(output);
     }
@@ -710,8 +724,10 @@ static SC_String sc_output_directory(SC_String path)
  * sc_file_open_temp does not return the generated name, and
  * reconstructing "<dir>/<prefix>.<pid>.<attempt>" would be ambiguous
  * when a crashed leftover forced a later attempt: the kernel's link
- * target is authoritative. readlink does not NUL-terminate, and the
- * result is consumed as an SC_String, so only the length is stored.
+ * target is authoritative. readlink does not NUL-terminate, so only
+ * the length is stored; the -E publication caller NUL-terminates at
+ * [length] itself, which is in bounds because the truncation rule
+ * below guarantees link_len < capacity (review board W3C3-R4 F2).
  * False on any readlink failure or when the name would not fit
  * without truncation (link_len == capacity is indistinguishable
  * from truncation).
@@ -783,11 +799,19 @@ static bool sc_recover_temp_path(const SC_File *file, char *buffer,
  * descriptor is closed, so only a genuine crash may leave a temp
  * file behind.
  */
-static void sc_unlink_temp_candidates(SC_String directory)
+/*
+ * Caller-owned workspace (ACS 34.2/34.8; review board W3C3-R4 F3):
+ * the candidate paths are built in the caller's window instead of
+ * a second 4096 byte frame. Both call sites pass the finalization
+ * helper's temp_path window, whose contents are dead exactly when
+ * this runs (the recovery failed, so the recovered name was never
+ * read). The workspace contents are invalid after the call returns.
+ */
+static void sc_unlink_temp_candidates(SC_String directory, char *workspace,
+                                      size_t capacity)
 {
     static const char slash[] = "/";
     static const char dot[] = ".";
-    char path[SC_TEMP_PATH_MAX];
     char digits[21]; /* 20 digits + NUL slot */
     size_t used = 0u;
     size_t after_pid;
@@ -795,20 +819,21 @@ static void sc_unlink_temp_candidates(SC_String directory)
     uint64_t pid;
     uint32_t attempt;
 
-    if (directory.data == NULL || directory.length == 0u) {
+    if (directory.data == NULL || directory.length == 0u ||
+        workspace == NULL || capacity == 0u) {
         return;
     }
-    if (!sc_cli_buf_write(path, &used, sizeof(path), directory.data,
+    if (!sc_cli_buf_write(workspace, &used, capacity, directory.data,
                          directory.length) ||
-        !sc_cli_buf_append(path, &used, sizeof(path), slash) ||
-        !sc_cli_buf_append(path, &used, sizeof(path), SC_TEMP_PREFIX) ||
-        !sc_cli_buf_append(path, &used, sizeof(path), dot)) {
+        !sc_cli_buf_append(workspace, &used, capacity, slash) ||
+        !sc_cli_buf_append(workspace, &used, capacity, SC_TEMP_PREFIX) ||
+        !sc_cli_buf_append(workspace, &used, capacity, dot)) {
         return; /* the open itself could not have fit either */
     }
     pid = (uint64_t)getpid();
     pid_len = sc_u64_to_decimal(pid, digits);
-    if (!sc_cli_buf_write(path, &used, sizeof(path), digits, pid_len) ||
-        !sc_cli_buf_append(path, &used, sizeof(path), dot)) {
+    if (!sc_cli_buf_write(workspace, &used, capacity, digits, pid_len) ||
+        !sc_cli_buf_append(workspace, &used, capacity, dot)) {
         return;
     }
     after_pid = used;
@@ -816,12 +841,12 @@ static void sc_unlink_temp_candidates(SC_String directory)
         size_t len = after_pid;
         size_t attempt_len = sc_u64_to_decimal((uint64_t)attempt, digits);
 
-        if (!sc_cli_buf_write(path, &len, sizeof(path), digits,
+        if (!sc_cli_buf_write(workspace, &len, capacity, digits,
                               attempt_len)) {
-            break; /* longer than the path scratch: cannot exist */
+            break; /* longer than the workspace: cannot exist */
         }
         {
-            SC_String candidate = {path, len};
+            SC_String candidate = {workspace, len};
 
             (void)sc_file_unlink(candidate);
         }
@@ -1072,6 +1097,131 @@ static SC_ExitCode sc_run_syntax_only(const SC_Options *options)
 /* -E driver: preprocess only, emit preprocessed token text           */
 /* ------------------------------------------------------------------ */
 
+/*
+ * Finalizes the -E temporary output: the entire former tail of
+ * sc_run_preprocess_only, extracted so that the 4096-byte
+ * temp_path window exists only while finalization runs.
+ *
+ * WHY the extraction (wave-2 stack audit): sc_run_preprocess_only
+ * measured 4.22 KiB, dominated by temp_path, and the publication
+ * rename stacked sc_file_rename's two 4096-byte conversion windows
+ * (8.05 KiB frame) on top of the drain. Finalization runs AFTER
+ * the token drain has finished, so the peak drain stack carries
+ * neither frame (ACS 21.3 stack frame reduction; 34.3 lifetime
+ * schedule: temp_path's first use is the readlink below, its last
+ * use is the rename or unlink, and no pointer into it outlives
+ * this call). ACS 16.2 forbids making the buffer static merely to
+ * avoid stack consumption, so it stays automatic, scoped to this
+ * function -- the smallest region that needs it.
+ *
+ * temp is the open temporary output file (the sole caller invokes
+ * this only with a file sink). result is the drain verdict:
+ * SC_EXIT_OK attempts publication (recover name, flush+close,
+ * rename); any other code never publishes and only removes the
+ * temporary. The return value is the final exit code: publication
+ * failures downgrade result to SC_EXIT_RESOURCE_ERROR exactly like
+ * the former inlined block; a failing result is returned unchanged
+ * and never upgraded.
+ */
+static SC_ExitCode sc_finish_temp_output(SC_File *temp,
+                                         const SC_Options *options,
+                                         SC_ExitCode result)
+{
+    char temp_path[SC_TEMP_PATH_MAX];
+    size_t temp_path_len = 0u;
+    bool temp_path_known;
+
+    /*
+     * One recovery shared by both branches below; the former block
+     * recovered once per branch, and readlink changes no state, so
+     * hoisting the call is behavior-identical.
+     */
+    temp_path_known = sc_recover_temp_path(temp, temp_path,
+                                           sizeof(temp_path),
+                                           &temp_path_len);
+    if (temp_path_known) {
+        /*
+         * readlink(2) does not NUL-terminate, and
+         * sc_recover_temp_path's truncation rule guarantees
+         * link_len < capacity, so this write stays inside the
+         * buffer. The C-string view is what the zero-copy rename
+         * below consumes; the length-bounded SC_String unlinks
+         * never read the terminator.
+         */
+        temp_path[temp_path_len] = '\0';
+    }
+
+    if (result == SC_EXIT_OK) {
+        /* Publication path (design section 4.9): recover the temp
+         * name, check the close result, then rename; any failure
+         * unlinks the temporary and leaves a pre-existing output
+         * file untouched. */
+        if (!temp_path_known) {
+            sc_cli_error_literal(
+                "spaceyc: cannot resolve temporary output file path");
+            /* Remove this process's own candidates BEFORE closing:
+             * only a genuine crash may leave a temp file (design
+             * section 4.9, review R5-F15). The temp_path window is
+             * dead (recovery failed), so the candidate builder
+             * reuses it as its workspace (ACS 34.2). */
+            sc_unlink_temp_candidates(
+                sc_output_directory(options->output_path), temp_path,
+                sizeof(temp_path));
+            sc_file_close(temp);
+            return SC_EXIT_RESOURCE_ERROR;
+        }
+
+        {
+            SC_String from = {temp_path, temp_path_len};
+
+            if (sc_file_flush_close(temp) != SC_OK) {
+                sc_cli_error_literal(
+                    "spaceyc: cannot finalize temporary output file");
+                (void)sc_file_unlink(from);
+                return SC_EXIT_RESOURCE_ERROR;
+            }
+            /*
+             * Zero-copy publication: both operands are already
+             * NUL-terminated C strings -- temp_path was terminated
+             * above, and options->output_path.data aliases ONE
+             * WHOLE argv element (invariant documented at its
+             * assignment in sc_parse_arguments; main's contract
+             * NUL-terminates argv). No path window exists on this
+             * path (sc_file_rename_cstr, scstd/file.h), where the
+             * SC_String rename form materializes two 4096-byte
+             * buffers (ACS 16.1).
+             */
+            if (sc_file_rename_cstr(
+                    temp_path, options->output_path.data) != SC_OK) {
+                sc_cli_error_literal(
+                    "spaceyc: cannot publish output file");
+                (void)sc_file_unlink(from);
+                return SC_EXIT_RESOURCE_ERROR;
+            }
+        }
+        return result; /* SC_EXIT_OK here: published */
+    }
+
+    /* Failure: never publish. Best-effort temp removal: the
+     * recovered name when readlink cooperates, otherwise this
+     * process's own candidate names (design section 4.9, review
+     * R5-F15). */
+    if (temp_path_known) {
+        SC_String from = {temp_path, temp_path_len};
+
+        sc_file_close(temp);
+        (void)sc_file_unlink(from);
+    } else {
+        /* Recovery failed: the temp_path window is dead, so the
+         * candidate builder reuses it as its workspace (ACS 34.2). */
+        sc_unlink_temp_candidates(
+            sc_output_directory(options->output_path), temp_path,
+            sizeof(temp_path));
+        sc_file_close(temp);
+    }
+    return result;
+}
+
 static SC_ExitCode sc_run_preprocess_only(const SC_Options *options)
 {
     SC_SourceManager *mgr;
@@ -1081,9 +1231,6 @@ static SC_ExitCode sc_run_preprocess_only(const SC_Options *options)
     SC_Token token;
     SC_File temp;
     SC_File *sink_file; /* NULL: stdout sink */
-    char temp_path[SC_TEMP_PATH_MAX];
-    size_t temp_path_len = 0u;
-    bool temp_path_known = false;
     bool first_token = true;
     bool io_failed = false;
     bool resource_failed = false;
@@ -1150,6 +1297,25 @@ static SC_ExitCode sc_run_preprocess_only(const SC_Options *options)
                  * unaffected). */
                 continue;
             }
+            /* Classification probe (review board W3C3-R3 F4): a
+             * spelling failure for a non ERROR token is either the
+             * preprocessor's sticky resource latch (a desplice
+             * scratch exhaustion surfaces here first, as the
+             * documented {NULL, 0} unresolvable view) or a genuine
+             * internal inconsistency. One follow-up pull observes
+             * the latch: sc_pp_next checks the sticky fatal at entry
+             * and returns it, so a latched resource failure is
+             * classified SC_EXIT_RESOURCE_ERROR, not misreported as
+             * an internal compile error. The probe result is
+             * otherwise discarded; the drain ends here in both
+             * cases. */
+            {
+                SC_Token probe;
+                if (sc_pp_next(pp, &probe) != SC_OK) {
+                    resource_failed = true;
+                    break;
+                }
+            }
             sc_cli_error_literal(
                 "spaceyc: internal: cannot resolve token spelling for -E output");
             engine_failed = true;
@@ -1186,59 +1352,18 @@ static SC_ExitCode sc_run_preprocess_only(const SC_Options *options)
         result = SC_EXIT_OK;
     }
 
+    /*
+     * Temp-output finalization runs only after the drain above has
+     * finished, so the 4096-byte temp-path window it owns is dead
+     * for the whole token loop: the peak drain stack no longer
+     * carries it (window and drain never coexist; ACS 21.3 stack
+     * frame reduction, 34.3 lifetime schedule). ACS 16.2 forbids
+     * making that buffer static merely to avoid stack consumption;
+     * sc_finish_temp_output keeps it automatic inside the smallest
+     * region that needs it.
+     */
     if (sink_file != NULL) {
-        if (result == SC_EXIT_OK) {
-            /* Publication path (design section 4.9): recover the
-             * temp name, check the close result, then rename; any
-             * failure unlinks the temporary and leaves a
-             * pre-existing output file untouched. */
-            temp_path_known = sc_recover_temp_path(&temp, temp_path,
-                                                   sizeof(temp_path),
-                                                   &temp_path_len);
-            if (!temp_path_known) {
-                sc_cli_error_literal(
-                    "spaceyc: cannot resolve temporary output file path");
-                /* Remove this process's own candidates BEFORE closing:
-                 * only a genuine crash may leave a temp file (design
-                 * section 4.9, review R5-F15). */
-                sc_unlink_temp_candidates(
-                    sc_output_directory(options->output_path));
-                sc_file_close(&temp);
-                result = SC_EXIT_RESOURCE_ERROR;
-            } else {
-                SC_String from = {temp_path, temp_path_len};
-
-                if (sc_file_flush_close(&temp) != SC_OK) {
-                    sc_cli_error_literal(
-                        "spaceyc: cannot finalize temporary output file");
-                    (void)sc_file_unlink(from);
-                    result = SC_EXIT_RESOURCE_ERROR;
-                } else if (sc_file_rename(from, options->output_path) != SC_OK) {
-                    sc_cli_error_literal(
-                        "spaceyc: cannot publish output file");
-                    (void)sc_file_unlink(from);
-                    result = SC_EXIT_RESOURCE_ERROR;
-                }
-            }
-        } else {
-            /* Failure: never publish. Best-effort temp removal: the
-             * recovered name when readlink cooperates, otherwise
-             * this process's own candidate names (design section
-             * 4.9, review R5-F15). */
-            temp_path_known = sc_recover_temp_path(&temp, temp_path,
-                                                   sizeof(temp_path),
-                                                   &temp_path_len);
-            if (temp_path_known) {
-                SC_String from = {temp_path, temp_path_len};
-
-                sc_file_close(&temp);
-                (void)sc_file_unlink(from);
-            } else {
-                sc_unlink_temp_candidates(
-                    sc_output_directory(options->output_path));
-                sc_file_close(&temp);
-            }
-        }
+        result = sc_finish_temp_output(sink_file, options, result);
     }
 
     sc_pp_destroy(pp);

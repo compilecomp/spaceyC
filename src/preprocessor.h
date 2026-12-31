@@ -49,7 +49,8 @@ typedef struct SC_Preprocessor SC_Preprocessor;
  * Synthetic file id for tokens whose bytes live in the preprocessor's
  * own directive-line workspace (the `defined X` / `defined(X)` results
  * substituted before #if expression expansion). It must not collide
- * with real source-manager file ids (1..256) nor SC_MACRO_FILE_ID.
+ * with real source-manager file ids (1..file_count; the wave 3
+ * manager has no fixed capacity) nor SC_MACRO_FILE_ID.
  */
 #define SC_PP_LINE_FILE_ID ((uint32_t)0xfffffffeu)
 
@@ -110,10 +111,26 @@ SC_Status sc_pp_locate(const SC_Preprocessor *pp, uint32_t file_id,
  * (main file: the caller-owned mapping passed at create; includes:
  * mappings owned by the process source manager); macro owned tokens
  * (file_id == SC_MACRO_FILE_ID) read the macro table spelling arena
- * or, for identifiers, the interner. The view borrows that backing
- * storage and remains valid until sc_pp_destroy (mappings are held
+ * or, for identifiers, the interner. Those views borrow their backing
+ * storage and remain valid until sc_pp_destroy (mappings are held
  * for the whole translation unit; interner and table live until
  * destroy).
+ *
+ * EXCEPTED: a source token whose spelling contains backslash newline
+ * splices is served from a per-call exact-size allocation out of
+ * the preprocessor's per-directive-line scratch arena (C23 phase 2
+ * removal; the mapping itself is read-only, so the joined bytes
+ * cannot be served in place). Such a view remains valid only until
+ * the next sc_pp_spelling call OR the next sc_pp_next call on the
+ * same preprocessor, whichever comes first: the scratch arena is
+ * reset as directive lines end, and that reset is the real
+ * invalidation event. (The wave 3 memory checkpoint replaced the
+ * fixed 4096-byte window whose until-destroy promise was never
+ * actually delivered for despliced views.) Callers consume one
+ * spelling before the next pull or resolution; every current
+ * consumer (the -E writer, diagnostics, directive operands, and
+ * the macro engine's spelling callback, which copies the bytes it
+ * must keep) does.
  */
 SC_Status sc_pp_spelling(const SC_Preprocessor *pp, const SC_Token *token,
                          SC_String *out);

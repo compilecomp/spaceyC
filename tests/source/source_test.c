@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE /* mkdir(2)/rmdir(2) for the deep path test */
 #include "source.h"
 #include "scstd/base.h"
 #include "scstd/diagnostic.h"
@@ -5,6 +6,8 @@
 #include "test_harness.h"
 
 #include <stddef.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 /*
  * Source manager tests: create real files under /tmp, register, map,
@@ -23,6 +26,18 @@
  * and on a full manager destroy and create cycle, the offset equal
  * to the file size, and the path identity dedup that keeps repeated
  * registration of one path from consuming file table slots.
+ *
+ * Wave 3 memory checkpoint coverage (source.h storage contract):
+ * the fixed 256 entry file table and the 4096 byte path window
+ * are gone, so the tests pin the growth and boundary behavior:
+ * 300 distinct real files register on the arena grown record
+ * array (the 257th distinct file is no longer a limit), an
+ * unopenable path longer than the scstd file layer's 4096 byte
+ * PATH_MAX window fails SC_IO_ERROR at the size probe (the old
+ * SC_LIMIT_EXCEEDED resource guard is gone), and a real openable
+ * path of exactly 4095 bytes (built through nested directories,
+ * because one filename component is bounded by NAME_MAX)
+ * registers and dedups at the exact boundary of that window.
  */
 
 #define SOURCE_TEST_DIR "/tmp/spaceyc_source_test"
@@ -539,7 +554,10 @@ static void locate_unmap_remap_invalidates(void)
  * row with the whole file line and column. The same test drives the
  * path identity dedup: more than 256 registrations over at most
  * 256 distinct paths must all succeed and hold the same ids
- * without consuming a table slot per call. */
+ * without consuming a record per call (the wave 3 memory
+ * checkpoint removed the fixed table, so re-registration consumes
+ * no storage at all; the count therefore stays EXACTLY at the
+ * distinct path count, reviewed by the board in W3C3-R5 F13). */
 static void locate_at_exact_size_twice(void)
 {
     const char *path = SOURCE_TEST_DIR "_p.c";
@@ -575,7 +593,10 @@ static void locate_at_exact_size_twice(void)
             }
             SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), base_count);
         }
-        SC_TEST_ASSERT(sc_source_file_count(mgr) <= 256u);
+        /* The pre-wave-3 code asserted "<= 256" here (vacuous since
+         * the fixed bound is gone); the in-loop exact-count assert
+         * above already proves no re-registration consumed storage,
+         * so no final bound assert remains (W3C3-R5 F13). */
     }
     remove_file(path);
     remove_file(path_repeat);
@@ -605,6 +626,282 @@ static void register_same_path_dedup(void)
     remove_file(path);
 }
 
+/* ---- wave 3: growth and path boundary ---------------------------------- */
+
+/*
+ * Registers 300 distinct real files: the wave 1 files[256] table
+ * rejected the 257th distinct path with SC_LIMIT_EXCEEDED; the
+ * wave 3 arena grown record array has no distinct file count
+ * limit (source.h storage contract). The shared manager is reset
+ * first so the count assertions are exact (the destroy/create
+ * cycle follows the locate_unmap_remap_invalidates precedent).
+ */
+#define SOURCE_GROWTH_FILES 300u
+
+static uint32_t growth_ids[SOURCE_GROWTH_FILES];
+static bool growth_seen[SOURCE_GROWTH_FILES + 1u];
+
+/* Appends text[0..len) at dst+used; returns the new used length. */
+static size_t source_append(char *dst, size_t used, const char *text,
+                            size_t len)
+{
+    size_t i;
+
+    for (i = 0u; i < len; ++i) {
+        dst[used + i] = text[i];
+    }
+    return used + len;
+}
+
+/* Appends count copies of ch at dst+used; returns the new used
+ * length. Every caller sizes its own buffer for the request. */
+static size_t source_fill(char *dst, size_t used, char ch, size_t count)
+{
+    size_t i;
+
+    for (i = 0u; i < count; ++i) {
+        dst[used + i] = ch;
+    }
+    return used + count;
+}
+
+/* Builds SOURCE_TEST_DIR "_g_<index>.c" in path (NUL terminated)
+ * and returns its length; every index yields a distinct path. */
+static size_t growth_file_path(char *path, uint32_t index)
+{
+    static const char prefix[] = SOURCE_TEST_DIR "_g_";
+    char digits[10];
+    size_t digit_count = 0u;
+    size_t used = 0u;
+
+    used = source_append(path, used, prefix, sizeof(prefix) - 1u);
+    do {
+        digits[digit_count++] = (char)('0' + (index % 10u));
+        index /= 10u;
+    } while (index != 0u && digit_count < sizeof(digits));
+    while (digit_count != 0u) {
+        path[used++] = digits[--digit_count];
+    }
+    path[used++] = '.';
+    path[used++] = 'c';
+    path[used] = '\0';
+    return used;
+}
+
+static void growth_beyond_old_bound(void)
+{
+    static char path[64];
+    uint32_t id = 0u;
+    uint32_t again = 0u;
+    uint32_t probe;
+    uint32_t k;
+    size_t i;
+
+    /* Reset the shared manager: earlier suite tests registered
+     * files on it, and this test asserts exact counts. */
+    sc_source_destroy(mgr);
+    mgr = sc_source_create();
+    SC_TEST_ASSERT(mgr != NULL);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), 0u);
+
+    for (k = 0u; k <= SOURCE_GROWTH_FILES; ++k) {
+        growth_seen[k] = false;
+    }
+
+    for (i = 0u; i < SOURCE_GROWTH_FILES; ++i) {
+        (void)growth_file_path(path, (uint32_t)i);
+        SC_TEST_ASSERT(write_file(path, "int g;\n") == SC_OK);
+        register_ok(mgr, path, &id);
+        /* ids are 1..file_count (stable ids, source.h contract);
+         * uniqueness is proven with the seen set rather than
+         * assumed sequential. */
+        SC_TEST_ASSERT(id <= (uint32_t)(i + 1u));
+        SC_TEST_ASSERT(!growth_seen[id]);
+        growth_seen[id] = true;
+        growth_ids[i] = id;
+        SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), i + 1u);
+    }
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr),
+                          (uint64_t)SOURCE_GROWTH_FILES);
+
+    /* Re-registration of a few existing paths returns the same
+     * ids (dedup by exact byte compare) and consumes no records;
+     * the size probe still opens each file, so the files must
+     * still exist here. */
+    for (probe = 0u; probe < 4u; ++probe) {
+        uint32_t index = probe * 99u; /* 0, 99, 198, 297 */
+
+        (void)growth_file_path(path, index);
+        register_ok(mgr, path, &again);
+        SC_TEST_ASSERT_EQ_U64(again, growth_ids[index]);
+        SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr),
+                              (uint64_t)SOURCE_GROWTH_FILES);
+    }
+
+    /* The 300th file maps and locates like any other record. */
+    {
+        SC_Bytes bytes;
+
+        bytes.data = NULL;
+        bytes.length = 0u;
+        SC_TEST_ASSERT(sc_source_map(mgr,
+                                      growth_ids[SOURCE_GROWTH_FILES - 1u],
+                                      &bytes) == SC_OK);
+        SC_TEST_ASSERT_EQ_U64(bytes.length, 7u); /* "int g;\n" */
+        SC_TEST_ASSERT(bytes.data != NULL);
+        assert_locate(mgr, growth_ids[SOURCE_GROWTH_FILES - 1u], 0u, 1u,
+                      1u);
+        sc_source_unmap(mgr, growth_ids[SOURCE_GROWTH_FILES - 1u]);
+    }
+
+    for (i = 0u; i < SOURCE_GROWTH_FILES; ++i) {
+        (void)growth_file_path(path, (uint32_t)i);
+        remove_file(path);
+    }
+
+    /* Destroy releases the 300 records and their path copies
+     * (sc_source_destroy returns void; the follow up create plus
+     * the zero count is the observable success). */
+    sc_source_destroy(mgr);
+    mgr = sc_source_create();
+    SC_TEST_ASSERT(mgr != NULL);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), 0u);
+}
+
+/*
+ * A path longer than the scstd file layer's 4096 byte PATH_MAX
+ * window cannot exist and must fail at the size probe with
+ * SC_IO_ERROR: the wave 3 contract routes every unopenable path
+ * through the same OS error (the wave 1 code answered this shape
+ * with the SC_LIMIT_EXCEEDED resource guard that the checkpoint
+ * removed), and the manager must keep working afterwards.
+ */
+#define OVERSIZE_PATH_BYTES 4200u
+
+static void oversize_path_is_os_error(void)
+{
+    static char huge[OVERSIZE_PATH_BYTES + 1u];
+    size_t before = sc_source_file_count(mgr);
+    size_t i;
+    uint32_t file_id = 0u;
+    uint32_t again = 0u;
+    SC_String path;
+    SC_Status status;
+
+    for (i = 0u; i < OVERSIZE_PATH_BYTES; ++i) {
+        huge[i] = 'p';
+    }
+    huge[OVERSIZE_PATH_BYTES] = '\0';
+    path.data = huge;
+    path.length = OVERSIZE_PATH_BYTES;
+
+    status = sc_source_register(mgr, path, &file_id);
+    SC_TEST_ASSERT(status == SC_IO_ERROR);
+    /* Not the removed resource guard, and no record was taken. */
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), before);
+
+    /* The manager still accepts a normal file afterwards. */
+    SC_TEST_ASSERT(write_file(SOURCE_TEST_DIR "_big_ok.c", "int ok;\n") ==
+                   SC_OK);
+    register_ok(mgr, SOURCE_TEST_DIR "_big_ok.c", &file_id);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), before + 1u);
+    path.data = SOURCE_TEST_DIR "_big_ok.c";
+    path.length = test_strlen(SOURCE_TEST_DIR "_big_ok.c");
+    SC_TEST_ASSERT(sc_source_register(mgr, path, &again) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(again, file_id);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), before + 1u);
+    remove_file(SOURCE_TEST_DIR "_big_ok.c");
+}
+
+/*
+ * A real openable path of exactly 4095 bytes (the longest the
+ * scstd file layer accepts: its window requires length < 4096)
+ * registers and dedups like any other path. One filename
+ * component is bounded by NAME_MAX (255), so the length is
+ * reached through nested directories; scstd has no directory
+ * primitive, so the chain is created with mkdir(2) directly
+ * (file_test.c uses readlink(2) the same way) and EEXIST
+ * leftovers of a previously failed run are tolerated: the
+ * write_file assertion below proves the chain is usable.
+ */
+#define SOURCE_LONG_BASE "/tmp/spaceyc_source_test_lp"
+#define SOURCE_LONG_BASE_LEN (sizeof(SOURCE_LONG_BASE) - 1u)
+#define SOURCE_LONG_LEVELS 16u
+#define SOURCE_LONG_PART 250u
+#define SOURCE_LONG_LEAF 51u
+/* base + 16 levels + leaf = 27 + 16 * 251 + 1 + 51 = 4095 */
+#define SOURCE_LONG_TOTAL \
+    (SOURCE_LONG_BASE_LEN + SOURCE_LONG_LEVELS * (1u + SOURCE_LONG_PART) + \
+     1u + SOURCE_LONG_LEAF)
+
+static char long_path_buf[SOURCE_LONG_TOTAL + 1u];
+static size_t long_level_len[SOURCE_LONG_LEVELS + 1u];
+
+static void long_real_path_identity(void)
+{
+    size_t before = sc_source_file_count(mgr);
+    size_t used = 0u;
+    uint32_t first_id = 0u;
+    uint32_t second_id = 0u;
+    uint32_t level;
+    SC_String path;
+
+    used = source_append(long_path_buf, used, SOURCE_LONG_BASE,
+                         SOURCE_LONG_BASE_LEN);
+    long_path_buf[used] = '\0';
+    long_level_len[0u] = used;
+    (void)mkdir(long_path_buf, 0755);
+    for (level = 1u; level <= SOURCE_LONG_LEVELS; ++level) {
+        long_path_buf[used++] = '/';
+        used = source_fill(long_path_buf, used, 'd', SOURCE_LONG_PART);
+        long_path_buf[used] = '\0';
+        (void)mkdir(long_path_buf, 0755);
+        long_level_len[level] = used;
+    }
+    long_path_buf[used++] = '/';
+    used = source_append(long_path_buf, used, "leaf_", 5u);
+    used = source_fill(long_path_buf, used, 'q', SOURCE_LONG_LEAF - 5u);
+    long_path_buf[used] = '\0';
+    /* Layout self check: the pin is the exact 4095 byte boundary. */
+    SC_TEST_ASSERT_EQ_U64(used, 4095u);
+
+    SC_TEST_ASSERT(write_file(long_path_buf, "z\n") == SC_OK);
+    register_ok(mgr, long_path_buf, &first_id);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), before + 1u);
+
+    /* Dedup by exact byte compare over the full 4095 bytes. */
+    path.data = long_path_buf;
+    path.length = used;
+    SC_TEST_ASSERT(sc_source_register(mgr, path, &second_id) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(second_id, first_id);
+    SC_TEST_ASSERT_EQ_U64(sc_source_file_count(mgr), before + 1u);
+
+    {
+        SC_Bytes bytes;
+
+        bytes.data = NULL;
+        bytes.length = 0u;
+        SC_TEST_ASSERT(sc_source_map(mgr, first_id, &bytes) == SC_OK);
+        SC_TEST_ASSERT_EQ_U64(bytes.length, 2u);
+        SC_TEST_ASSERT(bytes.data != NULL);
+        SC_TEST_ASSERT(test_memcmp((const char *)bytes.data, "z\n",
+                                   2u) == 0);
+        sc_source_unmap(mgr, first_id);
+    }
+
+    /* Cleanup: the leaf file first, then the chain deepest first
+     * (rmdir only removes empty directories). */
+    remove_file(long_path_buf);
+    level = SOURCE_LONG_LEVELS;
+    while (level > 0u) {
+        long_path_buf[long_level_len[level]] = '\0';
+        (void)rmdir(long_path_buf);
+        --level;
+    }
+    long_path_buf[long_level_len[0u]] = '\0';
+    (void)rmdir(long_path_buf);
+}
+
 /* ---- suite ------------------------------------------------------------ */
 
 const SC_Test sc_source_test_table[] = {
@@ -630,6 +927,9 @@ const SC_Test sc_source_test_table[] = {
       locate_unmap_remap_invalidates },
     { "source/locate_at_exact_size_twice", locate_at_exact_size_twice },
     { "source/register_same_path_dedup", register_same_path_dedup },
+    { "source/growth_beyond_old_bound", growth_beyond_old_bound },
+    { "source/oversize_path_is_os_error", oversize_path_is_os_error },
+    { "source/long_real_path_identity", long_real_path_identity },
 };
 
 /* The aggregate sc_source_tests / sc_source_tests_count are owned by

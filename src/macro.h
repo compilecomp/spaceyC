@@ -124,10 +124,13 @@ typedef SC_String (*SC_SpellingFn)(void *user, const SC_Token *token);
 
 /*
  * Relexes one joined spelling for ## pasting (C23 6.10.5.3). On
- * success *out holds the single relexed token. A spelling that
- * does not form exactly one valid preprocessing token MUST be
- * signaled by SC_OK with out->kind == SC_TOKEN_ERROR or by a non
- * SC_OK status; the engine then diagnoses the invalid paste.
+ * success *out holds the single relexed token. The spelling view and
+ * its backing bytes remain valid for the DURATION of the call (the
+ * engine's join buffer outlives the callback), so the callback may
+ * lex the slice directly without copying. A spelling that does not
+ * form exactly one valid preprocessing token MUST be signaled by
+ * SC_OK with out->kind == SC_TOKEN_ERROR or SC_TOKEN_EOF, or by a
+ * non SC_OK status; the engine then diagnoses the invalid paste.
  */
 typedef SC_Status (*SC_RelexFn)(void *user, SC_String spelling, SC_Token *out);
 
@@ -205,7 +208,9 @@ size_t sc_macro_count(const SC_MacroTable *table);
  * Copies one spelling into the macro spelling arena (translation
  * unit lifetime) and returns its offset. Used by the expander for
  * stringize and paste results that may outlive the scratch arena.
- * Returns false when the spelling exceeds the documented bound.
+ * Returns false on uint32 spelling stream offset space exhaustion
+ * or arena failure; no byte ceiling exists (wave 3 memory
+ * checkpoint removed the former 4096 byte bound).
  */
 bool sc_macro_intern_spelling(SC_MacroTable *table, SC_String spelling,
                               uint32_t *offset);

@@ -16,8 +16,20 @@ void sc_source_destroy(SC_SourceManager *mgr);
 /*
  * Registers a file by path and returns its stable file ID.
  * Registering an already registered path returns the existing id
- * (path identity: one slot per distinct path). The file is opened
+ * (path identity: one record per distinct path). The file is opened
  * and its size recorded; the mapping itself is taken at read time.
+ *
+ * Storage contract (wave 3 memory checkpoint): the file table is
+ * an arena-grown append-only record array with no fixed capacity,
+ * and path bytes are copied into a manager-owned arena with no
+ * byte-length ceiling. The register limit is the OS layer: a path
+ * the kernel cannot accept (longer than the scstd file layer's
+ * PATH_MAX window) fails with SC_IO_ERROR at the size probe, and
+ * an unreachable or unopenable path fails the same way. Resource
+ * exhaustion fails with SC_OUT_OF_MEMORY, and the unreachable
+ * uint32 file ID space overflow fails loudly with
+ * SC_LIMIT_EXCEEDED; no distinct-file count or path length is
+ * silently truncated.
  */
 SC_Status sc_source_register(SC_SourceManager *mgr, SC_String path, uint32_t *file_id);
 

@@ -145,12 +145,20 @@
 #define SC_MACRO_STACK_INITIAL 16u   /* work stack frame capacity */
 
 /*
- * Byte bound for one stringize or paste spelling, and for one
- * source token spelling copied into the table. Matches the source
- * manager's path byte bound (source.c SC_SOURCE_MAX_PATH_BYTES,
- * 4096). A longer spelling reports SC_LIMIT_EXCEEDED.
+ * Spelling storage bounds (review objective W3C3): there is NO
+ * byte ceiling on a single spelling anymore. The former
+ * SC_MACRO_SPELLING_MAX (4096, inherited from the source manager's
+ * path byte bound, which no longer governs macro storage) and the
+ * two fixed stack windows it sized (the stringize build buffer and
+ * the paste join buffer) are gone; spelling storage is arena
+ * proportional. The remaining limits are structural and both
+ * checked (ACS 20.6): the uint32 spelling stream offset space
+ * (offsets are uint32 stream positions in both the table and the
+ * expander scratch stream) and the uint32 token length field. Their
+ * exhaustion is a resource failure, never a diagnostic: the scratch
+ * stream guard reports SC_LIMIT_EXCEEDED, the table reserve reports
+ * false and its callers map that to SC_OUT_OF_MEMORY.
  */
-#define SC_MACRO_SPELLING_MAX 4096u
 
 /*
  * Internal flag (no overlap with SC_TOKEN_FLAG_*): the token's
@@ -410,26 +418,46 @@ static const char *sc_macro_table_resolve(const SC_MacroTableImpl *mt,
 }
 
 /*
- * Copies one spelling into the table's spelling arena. Returns the
- * stream offset (the pre copy cursor); false on the byte bound,
- * the uint32 offset space bound, or arena failure.
+ * Reserves length bytes at the tip of the table spelling stream and
+ * reports the writable destination (bytes_out) plus the stream
+ * offset of the reservation (offset_out: the PRE reservation cursor,
+ * so offsets are stable stream positions). This is the ONE place
+ * that owns the table stream's storage protocol: the uint32 offset
+ * space guard, the predicted landing address check, and the block
+ * origin ledger update (review FIX 1). sc_macro_table_copy_spelling
+ * is reserve + sc_memcpy; sc_macro_stringize has no source buffer to
+ * copy from, so it reserves once and fills the bytes with its two
+ * pass exact size build. The ledger logic exists only here.
+ *
+ * There is no byte ceiling anymore (the former 4096 bound is gone,
+ * W3C3): the limits are the uint32 offset space below and arena
+ * failure. A zero length reservation fails because sc_arena_alloc
+ * answers NULL + SC_OK for size zero (no storage consumed), which
+ * is indistinguishable from failure here; no caller needs a zero
+ * length table spelling.
+ *
+ * Failed reservation honesty: when the ledger append fails AFTER
+ * the arena allocation succeeded, the allocated bytes stay as arena
+ * debris, the stream cursor does NOT advance, and the next
+ * reservation lands past the debris; the predicted address check
+ * notices and opens a fresh ledger entry, so a failed reservation
+ * never corrupts the resolvable prefix of the stream.
  */
-static bool sc_macro_table_copy_spelling(SC_MacroTableImpl *mt,
-                                         SC_String spelling,
-                                         uint32_t *offset_out)
+static bool sc_macro_table_reserve_spelling(SC_MacroTableImpl *mt,
+                                            size_t length,
+                                            uint32_t *offset_out,
+                                            char **bytes_out)
 {
-    char *copy;
     const SC_MacroOrigin *last;
+    char *bytes;
 
-    if (spelling.length > (size_t)SC_MACRO_SPELLING_MAX) {
-        return false;
-    }
     /* Offset space guard (ACS 20.6: allocation arithmetic is
      * checked before storage is touched): the handed out offset and
-     * the post copy cursor must both stay inside the uint32
-     * spelling stream. */
+     * the post reservation cursor must both stay inside the uint32
+     * spelling stream. This is a genuine checked bound (offsets are
+     * uint32 stream positions), not a byte ceiling on spellings. */
     if (mt->spellings_off > (size_t)UINT32_MAX ||
-        spelling.length > (size_t)UINT32_MAX - mt->spellings_off) {
+        length > (size_t)UINT32_MAX - mt->spellings_off) {
         return false;
     }
     if (mt->spell_origin_count == 0u) {
@@ -440,23 +468,44 @@ static bool sc_macro_table_copy_spelling(SC_MacroTableImpl *mt,
      * the newest block keeps serving, addresses track the stream
      * cursor exactly. */
     last = &mt->spell_origins[mt->spell_origin_count - 1u];
-    copy = (char *)sc_arena_alloc(&mt->spellings_arena, spelling.length, 1u);
-    if (copy == NULL) {
+    bytes = (char *)sc_arena_alloc(&mt->spellings_arena, length, 1u);
+    if (bytes == NULL) {
         return false;
     }
-    if (copy != last->base + (mt->spellings_off - (size_t)last->start_off)) {
-        /* Review FIX 1: the copy did not land at the predicted
+    if (bytes != last->base + (mt->spellings_off - (size_t)last->start_off)) {
+        /* Review FIX 1: the reservation did not land at the predicted
          * stream position, so a NEW (non adjacent) arena block
          * received it. Start a ledger entry so the flat stream
          * offset stays resolvable across the block boundary. */
-        if (!sc_macro_table_origin_push(mt, copy,
+        if (!sc_macro_table_origin_push(mt, bytes,
                                         (uint32_t)mt->spellings_off)) {
             return false;
         }
     }
-    sc_memcpy(copy, spelling.data, spelling.length);
     *offset_out = (uint32_t)mt->spellings_off;
-    mt->spellings_off += spelling.length;
+    *bytes_out = bytes;
+    mt->spellings_off += length;
+    return true;
+}
+
+/*
+ * Copies one spelling into the table's spelling arena: one reserve
+ * plus one sc_memcpy. Storage is arena proportional; there is no
+ * byte bound anymore, the limits are the uint32 offset space and
+ * arena failure (sc_macro_table_reserve_spelling). Returns the
+ * stream offset (the pre copy cursor); false on either limit.
+ */
+static bool sc_macro_table_copy_spelling(SC_MacroTableImpl *mt,
+                                         SC_String spelling,
+                                         uint32_t *offset_out)
+{
+    char *bytes;
+
+    if (!sc_macro_table_reserve_spelling(mt, spelling.length, offset_out,
+                                         &bytes)) {
+        return false;
+    }
+    sc_memcpy(bytes, spelling.data, spelling.length);
     return true;
 }
 
@@ -793,15 +842,15 @@ SC_Status sc_macro_define_from_stream(
         } else {
             uint32_t off = 0u;
             SC_String spelling = spell(spell_user, &tok);
-            if (spelling.length > (size_t)SC_MACRO_SPELLING_MAX) {
-                sc_arena_rewind(&mt->records_arena, body_mark);
-                return SC_LIMIT_EXCEEDED;
-            }
+            /* No byte bound anymore (W3C3): an arbitrarily long
+             * literal (a 5000 byte string, say) stores like any
+             * other; the only failure modes are the uint32 stream
+             * offset space and arena exhaustion, both resource
+             * failures, so the body rewind is followed by
+             * SC_OUT_OF_MEMORY. */
             if (!sc_macro_table_copy_spelling(mt, spelling, &off)) {
                 sc_arena_rewind(&mt->records_arena, body_mark);
-                return spelling.length > (size_t)SC_MACRO_SPELLING_MAX
-                           ? SC_LIMIT_EXCEEDED
-                           : SC_OUT_OF_MEMORY;
+                return SC_OUT_OF_MEMORY;
             }
             owned.kind = tok.kind;
             owned.flags = tok.flags &
@@ -809,7 +858,17 @@ SC_Status sc_macro_define_from_stream(
                                      SC_TOKEN_FLAG_PREFIXED);
             owned.value = 0u;
             owned.spelling_off = off;
-            owned.length = tok.length;
+            /* The stored length is the length of the bytes actually
+             * copied, not the raw source span: the spelling callback
+             * hands out the DESPLICED logical spelling (C23 phase 2;
+             * review board W3C3-R2 F1), and a spliced literal's raw
+             * span (tok.length) is LONGER than its despliced bytes.
+             * Recording the span length would promise bytes never
+             * written and let sc_macro_table_view read past the
+             * stored payload into the next spelling. The reserve
+             * guard above already proved spelling.length fits the
+             * uint32 length field. */
+            owned.length = (uint32_t)spelling.length;
             owned.param_index = SC_MACRO_NO_PARAM;
         }
         body[body_count] = owned;
@@ -1326,13 +1385,12 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
         SC_String spelling = ex->spell(ex->spell_user, tok);
         char *copy;
         const SC_MacroOrigin *last;
-        if (spelling.length > (size_t)SC_MACRO_SPELLING_MAX) {
-            return SC_LIMIT_EXCEEDED;
-        }
         /* Offset space guard (ACS 20.6: allocation arithmetic is
          * checked before storage is touched): the handed out offset
          * and the post copy cursor must both stay inside the uint32
-         * spelling stream. */
+         * spelling stream. No byte bound anymore (W3C3): the scratch
+         * spelling stream grows arena proportionally and this guard
+         * is the genuine checked limit. */
         if (ex->spelling_off > (size_t)UINT32_MAX ||
             spelling.length > (size_t)UINT32_MAX - ex->spelling_off) {
             return SC_LIMIT_EXCEEDED;
@@ -1369,7 +1427,14 @@ static SC_Status sc_macro_own_source_token(SC_MacroExpanderImpl *ex,
                      SC_MACRO_FLAG_SCRATCH_SPELLING;
         out->value = 0u;
         out->spelling_off = (uint32_t)ex->spelling_off;
-        out->length = tok->length;
+        /* Copied byte count, not the raw source span: the spelling
+         * view is the DESPLICED logical spelling (C23 phase 2), so a
+         * spliced literal's span (tok->length) exceeds the bytes
+         * actually stored; recording the span would make every
+         * later view read past this payload (review board W3C3-R2
+         * F1). The offset space guard above already proved the
+         * copied length fits the uint32 field. */
+        out->length = (uint32_t)spelling.length;
         out->param_index = SC_MACRO_NO_PARAM;
         ex->spelling_off += spelling.length;
     }
@@ -1541,6 +1606,56 @@ static SC_Status sc_macro_collect_args(SC_MacroExpanderImpl *ex,
 }
 
 /*
+ * One raw argument token's contribution to a # stringize literal
+ * (C23 6.10.5.2): a single leading space when a token already
+ * contributed (wrote_any), then the spelling bytes with every " and
+ * \ escaped. The SAME walker serves both stringize passes: dst ==
+ * NULL only COUNTS the contribution into *cursor (sizing pass); dst
+ * != NULL WRITES the bytes at *cursor and advances it (fill pass).
+ * Routing both passes through one walker is stronger than the
+ * counting/fill mirror discipline of sc_macro_substitute: the two
+ * passes cannot drift because they are the same code. All size
+ * arithmetic is checked: uint32 token lengths summed over a uint32
+ * token count can in theory leave the size_t space, and an oversized
+ * literal must fail as a resource limit, not miscount.
+ */
+static bool sc_macro_stringize_walk(SC_MacroExpanderImpl *ex,
+                                    const SC_MacroToken *token,
+                                    bool wrote_any, char *dst,
+                                    size_t *cursor)
+{
+    SC_String spelling = sc_macro_owned_spelling_ex(ex, token);
+    size_t pos = *cursor;
+    size_t j;
+
+    if (wrote_any) {
+        if (!sc_checked_add(pos, (size_t)1u, &pos)) {
+            return false;
+        }
+        if (dst != NULL) {
+            dst[pos - 1u] = ' '; /* single space between tokens */
+        }
+    }
+    for (j = 0u; j < spelling.length; ++j) {
+        size_t width = (spelling.data[j] == '"' ||
+                        spelling.data[j] == '\\')
+                           ? (size_t)2u
+                           : (size_t)1u;
+        if (!sc_checked_add(pos, width, &pos)) {
+            return false;
+        }
+        if (dst != NULL) {
+            if (width == 2u) {
+                dst[pos - 2u] = '\\';
+            }
+            dst[pos - 1u] = spelling.data[j];
+        }
+    }
+    *cursor = pos;
+    return true;
+}
+
+/*
  * Builds a stringize literal (C23 6.10.5.2) for the argument at
  * span index p. Spelling: leading/trailing argument whitespace is
  * already gone (the collector only kept tokens), internal
@@ -1551,83 +1666,86 @@ static SC_Status sc_macro_collect_args(SC_MacroExpanderImpl *ex,
  * offset must reference stable storage (protocol section), so it
  * cannot live in the invocation scratch.
  *
+ * Two pass exact size build (W3C3, replaces the former fixed 4096
+ * byte stack buffer): the sizing pass counts the exact byte total
+ * through sc_macro_stringize_walk, sc_macro_table_reserve_spelling
+ * carves exactly that much out of the table spelling stream (also
+ * proving the total fits the uint32 token length field), and the
+ * fill pass writes the escaped bytes straight into the stream.
+ * Storage is arena proportional; there is no byte ceiling.
+ *
  * PREFIXED survives from the argument's first token when present.
- * Returns false only on resource limits (byte bound, arena).
+ * Returns false only on resource limits (offset space, arena).
  */
 static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
                                const SC_Invocation *inv, uint32_t p,
                                SC_MacroToken *out)
 {
     SC_MacroTableImpl *mt = &sc_macro_table_instance;
-    char buf[SC_MACRO_SPELLING_MAX];
+    const SC_MacroToken *raw_arg = inv->raw + inv->spans[p].start;
+    uint32_t raw_count = inv->spans[p].count;
+    uint32_t off = 0u;
+    char *dst = NULL;
+    size_t total = (size_t)1u; /* opening quote */
     size_t used = 0u;
     uint32_t i;
     bool wrote_any = false;
-
-    if (used + 1u >= sizeof(buf)) {
-        return false;
-    }
-    buf[used++] = '"';
 
     /*
      * C23 6.10.5.2: the # operand is the parameter's argument
      * WITHOUT macro expansion (the raw argument prescan exception),
      * so the RAW series builds the string, not inv->expanded.
      */
-    {
-        const SC_MacroToken *raw_arg = inv->raw + inv->spans[p].start;
-        uint32_t raw_count = inv->spans[p].count;
-        for (i = 0u; i < raw_count; ++i) {
-        const SC_MacroToken *token = &raw_arg[i];
-        SC_String spelling = sc_macro_owned_spelling_ex(ex, token);
-        size_t j;
-        if (wrote_any) {
-            if (used + 1u >= sizeof(buf)) {
-                return false;
-            }
-            buf[used++] = ' '; /* single space between tokens */
-        }
-        for (j = 0u; j < spelling.length; ++j) {
-            char c = spelling.data[j];
-            if (c == '"' || c == '\\') {
-                if (used + 2u >= sizeof(buf)) {
-                    return false;
-                }
-                buf[used++] = '\\';
-            } else if (used + 1u >= sizeof(buf)) {
-                return false;
-            }
-            buf[used++] = c;
+
+    /* Sizing pass: the exact byte count, quotes included. */
+    for (i = 0u; i < raw_count; ++i) {
+        if (!sc_macro_stringize_walk(ex, &raw_arg[i], wrote_any, NULL,
+                                     &total)) {
+            return false;
         }
         wrote_any = true;
     }
+    if (!sc_checked_add(total, (size_t)1u, &total)) {
+        return false; /* closing quote */
     }
 
-    if (used + 2u > sizeof(buf)) {
+    /* Reserve the exact total in the TABLE spelling stream (the
+     * result may feed ## and the emitted offset must reference
+     * stable storage; see the banner). The reserve's uint32 offset
+     * guard is what proves total fits out->length's uint32. */
+    if (!sc_macro_table_reserve_spelling(mt, total, &off, &dst)) {
         return false;
     }
-    buf[used++] = '"';
-    /* out->length below counts the closing quote; the NUL is not
-     * part of the literal. */
 
-    {
-        SC_String result;
-        uint32_t off = 0u;
-        result.data = buf;
-        result.length = used;
-        if (!sc_macro_table_copy_spelling(mt, result, &off)) {
+    /* Fill pass: the identical walk, now writing. used reaches total
+     * exactly (same walker, same inputs, checked adds that pass 1
+     * already proved fit); a false here is unreachable and would
+     * only leave the reserved bytes as unwritten stream debris,
+     * never a wrong offset or a short literal. out->length counts
+     * both quotes; no terminator is stored (spellings are length
+     * delimited). */
+    dst[used] = '"';
+    ++used;
+    wrote_any = false;
+    for (i = 0u; i < raw_count; ++i) {
+        if (!sc_macro_stringize_walk(ex, &raw_arg[i], wrote_any, dst,
+                                     &used)) {
             return false;
         }
-        out->kind = (uint16_t)SC_TOKEN_STRING_CONST;
-        out->flags = inv->spans[p].count != 0u
-                         ? (inv->raw[inv->spans[p].start].flags &
-                            (uint16_t)SC_TOKEN_FLAG_PREFIXED)
-                         : SC_TOKEN_FLAG_NONE;
-        out->value = 0u;
-        out->spelling_off = off;
-        out->length = (uint32_t)used;
-        out->param_index = SC_MACRO_NO_PARAM;
+        wrote_any = true;
     }
+    dst[used] = '"';
+    ++used; /* used == total by the single walker invariant */
+
+    out->kind = (uint16_t)SC_TOKEN_STRING_CONST;
+    out->flags = inv->spans[p].count != 0u
+                     ? (inv->raw[inv->spans[p].start].flags &
+                        (uint16_t)SC_TOKEN_FLAG_PREFIXED)
+                     : SC_TOKEN_FLAG_NONE;
+    out->value = 0u;
+    out->spelling_off = off;
+    out->length = (uint32_t)used;
+    out->param_index = SC_MACRO_NO_PARAM;
     return true;
 }
 
@@ -1640,6 +1758,12 @@ static bool sc_macro_stringize(SC_MacroExpanderImpl *ex,
  * flags come from the callback; the joined bytes are authoritative
  * for the stored spelling. When the callback reports a multi token
  * or invalid spelling the engine diagnoses the invalid paste.
+ *
+ * The join buffer is an exact size allocation from the EXPANDER
+ * scratch arena (W3C3: the former fixed 4096 byte stack window is
+ * gone; the frame now holds a few dozen bytes of locals and no
+ * buffer); the join is consumed entirely during the call, so its
+ * scratch lifetime is sound (see the allocation comment below).
  */
 static SC_Status sc_macro_paste(SC_MacroExpanderImpl *ex,
                                 const SC_MacroToken *left,
@@ -1666,23 +1790,47 @@ static SC_Status sc_macro_paste(SC_MacroExpanderImpl *ex,
     {
         SC_String ls = sc_macro_owned_spelling_ex(ex, left);
         SC_String rs = sc_macro_owned_spelling_ex(ex, right);
-        char joined[SC_MACRO_SPELLING_MAX];
+        char *joined = NULL;
         size_t total;
         SC_String spelling;
         SC_Token relexed;
         uint32_t off = 0u;
 
-        if (ls.length > (size_t)SC_MACRO_SPELLING_MAX ||
-            rs.length > (size_t)SC_MACRO_SPELLING_MAX ||
-            !sc_checked_add(ls.length, rs.length, &total) ||
-            total > (size_t)SC_MACRO_SPELLING_MAX) {
-            sc_macro_diag("pasting forms an invalid token");
-            return SC_ERROR;
+        /* The join is bounded only by checked arithmetic and the
+         * uint32 token length field (out->length must carry total).
+         * An oversize join is a RESOURCE matter, not an invalid
+         * paste: the operands were individually legal tokens, so
+         * exhaustion reports SC_OUT_OF_MEMORY like every other
+         * resource failure in this engine. The former 4096 byte
+         * window (which misdiagnosed this as "invalid token") is
+         * gone. */
+        if (!sc_checked_add(ls.length, rs.length, &total) ||
+            total > (size_t)UINT32_MAX) {
+            return SC_OUT_OF_MEMORY;
         }
         if (total != 0u) {
+            /* Exact size join buffer from the EXPANDER scratch arena
+             * (field `scratch`: expansion work arena, rewound when
+             * the invocation's frames drain). Frame lifetime is sound
+             * because both consumers run DURING this call: the relex
+             * callback (the frozen SC_RelexFn contract keeps the
+             * joined spelling view valid for the duration of the
+             * callback) and the table copy below, which moves the
+             * bytes into stable storage. The emitted token references
+             * the TABLE stream offset, never this buffer. */
+            joined = (char *)sc_arena_alloc(&ex->scratch, total, 1u);
+            if (joined == NULL) {
+                return SC_OUT_OF_MEMORY;
+            }
             sc_memcpy(joined, ls.data, ls.length);
             sc_memcpy(joined + ls.length, rs.data, rs.length);
         }
+        /* total == 0 (both operands spell zero bytes; defensive
+         * only, real tokens are never empty) keeps joined NULL: a
+         * zero size arena allocation is a NULL + SC_OK no op that
+         * must not be read as failure, and the SC_RelexFn contract
+         * answers a zero length spelling as the invalid paste
+         * signal below. */
         spelling.data = joined;
         spelling.length = total;
 
@@ -1690,11 +1838,26 @@ static SC_Status sc_macro_paste(SC_MacroExpanderImpl *ex,
             sc_macro_diag("pasting forms an invalid token");
             return SC_ERROR;
         }
-        if (ex->relex(ex->relex_user, spelling, &relexed) != SC_OK ||
-            relexed.kind == SC_TOKEN_EOF ||
-            relexed.kind == SC_TOKEN_ERROR) {
-            sc_macro_diag("pasting forms an invalid token");
-            return SC_ERROR;
+        {
+            SC_Status relex_status = ex->relex(ex->relex_user, spelling,
+                                               &relexed);
+            /* Resource failures from the callback are NOT invalid
+             * pastes (review board W3C3-R2 F4): exhaustion is a
+             * resource failure, never a diagnostic. Latch the sticky
+             * engine fatal and propagate, exactly like every other
+             * engine allocation site; only a genuine SC_ERROR (or a
+             * relexed ERROR/EOF token) diagnoses the invalid paste.
+             * The pp core's own fatal latch ends the unit as well. */
+            if (relex_status == SC_OUT_OF_MEMORY ||
+                relex_status == SC_LIMIT_EXCEEDED) {
+                ex->fatal = relex_status;
+                return relex_status;
+            }
+            if (relex_status != SC_OK || relexed.kind == SC_TOKEN_EOF ||
+                relexed.kind == SC_TOKEN_ERROR) {
+                sc_macro_diag("pasting forms an invalid token");
+                return SC_ERROR;
+            }
         }
 
         if (!sc_macro_table_copy_spelling(mt, spelling, &off)) {
@@ -2436,11 +2599,19 @@ static SC_Status sc_macro_step_frame_token(SC_MacroExpanderImpl *ex,
             sc_macro_lookup(NULL, (uint32_t)owned->value);
         if (macro != NULL && !sc_macro_is_blue(ex, (uint32_t)owned->value)) {
             if (!macro->function_like) {
+                /* Loud, never silent (review board W3C3-R2 F5): a
+                 * body whose token count exceeds the uint32 frame
+                 * span field fails as a structural resource limit
+                 * instead of being clamped to a prefix. Unreachable
+                 * before arena exhaustion (each stored body token
+                 * costs tens of bytes), but the clamp was a silent
+                 * truncation pattern the codebase rejects. */
+                if (macro->body_count > (size_t)UINT32_MAX) {
+                    ex->fatal = SC_LIMIT_EXCEEDED;
+                    return SC_LIMIT_EXCEEDED;
+                }
                 return sc_macro_frame_push(
-                    ex, macro->body,
-                    macro->body_count > (size_t)UINT32_MAX
-                        ? UINT32_MAX
-                        : (uint32_t)macro->body_count,
+                    ex, macro->body, (uint32_t)macro->body_count,
                     macro->name_id, SC_MACRO_FRAME_BODY, NULL, 0u, NULL,
                     0u);
             }
@@ -2625,13 +2796,20 @@ SC_Status sc_macro_expand_next(SC_MacroExpander *expander, SC_Token *out)
                 macro = sc_macro_lookup(NULL, id);
                 if (macro != NULL && !sc_macro_is_blue(ex, id)) {
                     if (!macro->function_like) {
-                        status = sc_macro_frame_push(
-                            ex, macro->body,
-                            macro->body_count > (size_t)UINT32_MAX
-                                ? UINT32_MAX
-                                : (uint32_t)macro->body_count,
-                            macro->name_id, SC_MACRO_FRAME_BODY, NULL, 0u,
-                            NULL, 0u);
+                        /* Loud, never silent (review board W3C3-R2
+                         * F5): see the matching guard at the frame
+                         * span push site; the uint32 span field is a
+                         * structural limit, not a clamp. */
+                        if (macro->body_count > (size_t)UINT32_MAX) {
+                            ex->fatal = SC_LIMIT_EXCEEDED;
+                            status = SC_LIMIT_EXCEEDED;
+                        } else {
+                            status = sc_macro_frame_push(
+                                ex, macro->body,
+                                (uint32_t)macro->body_count,
+                                macro->name_id, SC_MACRO_FRAME_BODY,
+                                NULL, 0u, NULL, 0u);
+                        }
                         if (status != SC_OK) {
                             if (status == SC_ERROR) {
                                 *out = tok;

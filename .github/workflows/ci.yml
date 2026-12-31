@@ -32,11 +32,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y binutils gcc-14
           gcc-14 --version | head -n 1
-          # The coverage gate uses the Makefile's --txt-metrics
-          # interface, which the gcovr 7.x line provides (the
-          # distribution package is 6.x and the 8.x line changed the
-          # interface). The version is pinned and printed for
-          # provenance.
+          # The coverage gate uses the Makefile's gcovr 7.2
+          # interface (--txt report plus --fail-under-line), which
+          # the 7.x line provides (the distribution package is 6.x
+          # and the 8.x line changed the interface; review board
+          # W3C3-R5 F15 corrected this comment, which still named
+          # the removed --txt-metrics flag). The version is pinned
+          # and printed for provenance.
           pipx install "gcovr==7.2" || pip install --break-system-packages "gcovr==7.2"
           gcovr --version | head -n 1
 

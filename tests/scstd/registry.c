@@ -147,9 +147,9 @@ static void sc_registry_append(
             /* The loud write(2) above is the primary signal; the
              * array is full, so no sentinel fits — the stderr report
              * is the contract here, and the capacity constants are
-             * sized with checked headroom (scstd 79/256, lexer 44/256,
-             * source 12/128, the wave-2 preprocessor aggregate at
-             * 205/512, and the wave-3 types aggregate at 92/256 as of
+             * sized with checked headroom (scstd 82/256, lexer 48/256,
+             * source 22/128, the wave-3 preprocessor aggregate at
+             * 250/512, and the wave-3 types aggregate at 92/256 as of
              * this writing) */
             return;
         }

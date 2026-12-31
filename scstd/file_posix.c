@@ -1,10 +1,14 @@
 /*
- * POSIX file layer (design section 4.9). No stdio anywhere: every
- * operation is a direct POSIX call with partial-transfer and EINTR
- * handling. File descriptors have explicit ownership through the
- * valid flag; sc_file_close is idempotent. Paths arrive as
- * SC_String slices and are converted through a bounded stack buffer
- * because the kernel needs NUL-terminated names.
+ * POSIX file layer (design section 4.9). No stdio anywhere.
+ * Transfer operations (read, write, pread, pwrite) and the
+ * interruptible calls that keep an fd (open, fsync) retry EINTR;
+ * the one-shot NAME operations (rename, unlink) make exactly one
+ * kernel call because POSIX.1-2008 removed EINTR from them
+ * (review board W3C3-R4 F4). File descriptors have explicit
+ * ownership through the valid flag; sc_file_close is idempotent.
+ * Paths arrive as SC_String slices and are converted through a
+ * bounded stack buffer because the kernel needs NUL-terminated
+ * names.
  *
  * Feature macros: O_CLOEXEC needs _GNU_SOURCE (or _POSIX_C_SOURCE
  * 200809L with _XOPEN_SOURCE); pread/pwrite, mmap, and fsync need
@@ -27,12 +31,11 @@
 #include <unistd.h>
 
 /*
- * POSIX file layer (design section 4.9). No stdio anywhere: every
- * operation is a direct POSIX call with partial-transfer and EINTR
- * handling. File descriptors have explicit ownership through the
- * valid flag; sc_file_close is idempotent. Paths arrive as
- * SC_String slices and are converted through a bounded stack buffer
- * because the kernel needs NUL-terminated names.
+ * The one-shot name operations below (rename, unlink) and the
+ * position/size queries make exactly one kernel call each: POSIX
+ * reserves EINTR retrying for the transfer and fd-holding calls
+ * (see the module banner). The bounded path windows are a kernel
+ * PATH_MAX target property (design section 4; ACS 21.2).
  */
 
 /* Bounded stack scratch for path conversion (stack max ~4096 bytes). */
@@ -534,6 +537,32 @@ SC_Status sc_file_rename(SC_String from, SC_String to)
     }
 
     if (sc_posix_rename(from_buf, to_buf) != 0) {
+        return SC_IO_ERROR;
+    }
+    return SC_OK;
+}
+
+/*
+ * rename(2) over two caller-owned NUL-terminated C strings (the
+ * contract comment in scstd/file.h is authoritative): the zero-copy
+ * commit path for callers that already hold C strings -- argv
+ * operands, recovered /proc/self/fd names. No path-sized conversion
+ * window is taken here, where sc_file_rename must materialize two
+ * SC_FILE_PATH_MAX buffers simultaneously (ACS 16.1: eliminate the
+ * duplicate representation instead of paying to rebuild it).
+ * Kernel-facing behavior, EINTR included, is identical to
+ * sc_file_rename because both make exactly one sc_posix_rename call
+ * with the operands they were given. NULL operands are invalid:
+ * rename(2) requires real pointers, and passing NULL would be
+ * undefined at the syscall boundary.
+ */
+SC_Status sc_file_rename_cstr(const char *from, const char *to)
+{
+    if (from == NULL || to == NULL) {
+        return SC_INVALID_ARGUMENT;
+    }
+
+    if (sc_posix_rename(from, to) != 0) {
         return SC_IO_ERROR;
     }
     return SC_OK;

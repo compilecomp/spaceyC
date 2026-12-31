@@ -61,7 +61,14 @@
  *     - angle include header name joins and include candidate
  *       paths;
  *     - built diagnostic text ("cannot open include file: <name>");
- *     - the relex join buffer for ## pasting;
+ *     - exact size DESPLICED spelling views (sc_pp_desplice; the
+ *       wave 3 memory checkpoint replaced the fixed 4096 byte
+ *       window here). Each view is valid until the next spelling
+ *       request (preprocessor.h contract) and every consumer drains
+ *       one view before the next request, so the per directive line
+ *       rewind stays compatible. ## relex inputs need no pp storage
+ *       at all: the engine's join bytes are consumed in place
+ *       (macro.h SC_RelexFn contract);
  *     - #define parameter arrays and CLI define token arrays while
  *       those calls are in flight.
  *   The scratch arena is reset after every directive line (and once
@@ -183,12 +190,14 @@
  *   - Directive locations in diagnostics come from sc_source_locate
  *     (physical lines); #line adjustments apply to sc_pp_locate only.
  *   - An include whose registration succeeded but whose mapping
- *     failed keeps its consumed source manager file id; the
- *     manager's fixed 256 file table (source.c wave 1 bound) is
- *     reported as a loud resource diagnostic when exhausted.
- *   - Include candidates longer than the manager's 4096 byte path
- *     bound are treated as nonexistent (the manager could never
- *     register them); a header NAME longer than that bound is
+ *     failed keeps its consumed source manager file id; a source
+ *     manager registration resource failure is reported as a loud
+ *     diagnostic (the wave 3 manager grows its file records without
+ *     a fixed capacity, so exhaustion is a hard resource failure).
+ *   - Include candidates longer than SC_PP_MAX_PATH (the kernel
+ *     PATH_MAX class bound for include path candidate names) are
+ *     treated as nonexistent: a name that long is not a viable
+ *     filesystem name. A header NAME longer than that bound is
  *     diagnosed as too long. Nothing is silently truncated.
  *   - sc_pp_error_count counts every diagnostic the pp core emits
  *     plus the already diagnosed failures it observes in its own
@@ -216,12 +225,21 @@
  * checked; every loop is bounded by a documented invariant.
  */
 
-/* ---- operational bounds (fixed algorithmic windows) -------------------- */
+/* ---- operational bounds (fixed algorithmic limits) -------------------- */
 
 #define SC_PP_MAX_INCLUDE_DEPTH 200u /* loud include nesting resource guard */
-#define SC_PP_MAX_PATH 4096u         /* source manager path bound (source.c) */
+/*
+ * SC_PP_MAX_PATH is the kernel PATH_MAX class bound for include
+ * path CANDIDATE NAMES: the pp joins directory and header bytes
+ * into candidate strings it hands to the filesystem, and a name
+ * past the OS path limit is not openable. It is a filesystem name
+ * bound, not a source manager capacity (the wave 3 manager grows
+ * its file records without a fixed count); the candidate buffer
+ * itself is a per directive line pp->scratch allocation
+ * (sc_pp_handle_include).
+ */
+#define SC_PP_MAX_PATH 4096u
 #define SC_PP_ERROR_MSG_MAX 256u     /* #error raw message buffer */
-#define SC_PP_RELEX_MAX 4096u        /* matches sc_macro_paste's join bound */
 #define SC_PP_DIRECTIVE_MSG_MAX 64u  /* "'#<name>' is not supported" buffer */
 #define SC_PP_LINE_MAX 2147483647u   /* C23 line number upper bound */
 #define SC_PP_CLI_NAME_MAX 1024u     /* command line macro name sanity bound */
@@ -283,21 +301,21 @@ typedef struct SC_PpState {
 
     SC_Arena arena;   /* long lived storage (banner table) */
     SC_Arena scratch;
-    /* Fixed reused window for ## re-lex inputs (design section 4:
-     * a fixed algorithmic window, not a per call allocation; the
-     * joined spelling is bounded by the engine's paste limit). */
-    char relex_buf[SC_PP_RELEX_MAX]; /* reused ## relex window */
-
     /*
-     * Reused window for SPLICED spelling views (C23 phase 2: a
-     * backslash newline pair is removed before directive and macro
-     * processing). Tokens keep honest spans over the original
-     * bytes, so spellings that contain splices are served from this
-     * buffer with the pairs removed; longer views fall back to the
-     * raw slice (documented: a desPLICED spelling longer than the
-     * window is pathological input).
+     * Wave 3 memory checkpoint: the two fixed 4096 byte windows
+     * this state used to pin (a ## relex copy window and a desplice
+     * join window, together 8 KiB of the ~9 KiB singleton) are
+     * ELIMINATED, dropping the singleton to ~600 B (measured
+     * sizeof; review board W3C3-R5 F3). Design section
+     * 4 still permits fixed algorithmic windows in general, but the
+     * honest decision here was that both windows copied bytes the
+     * caller already guarantees, so copying bought nothing:
+     *   - ## relex inputs are the engine's join bytes, guaranteed
+     *     for the duration of the relex callback (macro.h SC_RelexFn
+     *     contract); the transient lexer reads the slice in place;
+     *   - despliced spellings are exact size, per call allocations
+     *     from pp->scratch (sc_pp_desplice), never resident state.
      */
-    char desplice_buf[SC_PP_RELEX_MAX];
 
     /* configuration queues (pp->arena) */
     SC_String *include_paths;
@@ -538,7 +556,7 @@ static SC_Status sc_pp_copy_string(SC_PpState *pp, SC_String view,
  * sc_pp_spelling all route here. Classification by file_id:
  *   - the main file: slice pp->main_bytes;
  *   - an include: linear scan of the file table (bounded by the
- *     source manager's fixed 256 entry table);
+ *     source manager's registered file records);
  *   - SC_PP_LINE_FILE_ID: the `defined` result buffer;
  *   - SC_MACRO_FILE_ID: identifiers through the interner, everything
  *     else through the macro table spelling arena.
@@ -546,31 +564,18 @@ static SC_Status sc_pp_copy_string(SC_PpState *pp, SC_String view,
  * that is an error. Slice bounds are checked against the mapping.
  */
 /*
- * Returns the LOGICAL spelling of a mapping slice: backslash newline
- * splices are removed per C23 phase 2, because directive names,
- * macro names, operands, and body spellings are all compared and
- * stored in their spliced (joined) form. Fast path: a slice with no
- * backslash is returned directly (no copy). A desPLICED length
- * exceeding the window returns the raw slice (documented
- * pathological fallback).
+ * One desplice pass over view: skips backslash newline and
+ * backslash carriage return newline splices, counts the KEPT bytes,
+ * and copies them to out when out != NULL. Both the counting pass
+ * and the copy pass of sc_pp_desplice run through this single
+ * scanner so the allocated size and the copied size cannot drift
+ * apart (the second pass writes exactly what the first counted).
  */
-static SC_String sc_pp_desplice(SC_PpState *pp, SC_String view)
+static size_t sc_pp_desplice_pass(SC_String view, char *out)
 {
     size_t i;
     size_t used = 0u;
-    size_t backslashes = 0u;
 
-    if (view.data == NULL) {
-        return view;
-    }
-    for (i = 0u; i < view.length; ++i) {
-        if (view.data[i] == (char)'\\') {
-            ++backslashes;
-        }
-    }
-    if (backslashes == 0u) {
-        return view; /* fast path: nothing to join */
-    }
     for (i = 0u; i < view.length;) {
         if (view.data[i] == (char)'\\' && i + 1u < view.length &&
             view.data[i + 1u] == (char)'\n') {
@@ -583,15 +588,95 @@ static SC_String sc_pp_desplice(SC_PpState *pp, SC_String view)
             i += 3u; /* backslash carriage return newline */
             continue;
         }
-        if (used >= sizeof(pp->desplice_buf)) {
-            return view; /* pathological: keep the raw slice */
+        if (out != NULL) {
+            out[used] = view.data[i];
         }
-        pp->desplice_buf[used] = view.data[i];
         ++used;
         ++i;
     }
-    view.data = pp->desplice_buf;
-    view.length = used;
+    return used;
+}
+
+/*
+ * Returns the LOGICAL spelling of a mapping slice: backslash newline
+ * splices are removed per C23 phase 2, because directive names,
+ * macro names, operands, and body spellings are all compared and
+ * stored in their spliced (joined) form. Fast path: a slice with no
+ * backslash is returned directly (no copy; the mapping stays live
+ * for the whole unit). A slice with splices is served from a per
+ * call EXACT SIZE pp->scratch allocation:
+ *
+ *   Wave 3 memory checkpoint: this used to copy into a fixed 4096
+ *   byte state window and serve the raw SPLICED slice for longer
+ *   spellings, silently comparing and storing unjoined bytes (wrong
+ *   semantics) while pinning 4 KiB in the singleton. Despliced
+ *   spellings of ANY length are now served exactly.
+ *
+ * Exact two pass (ACS 16.1: work proportional to the slice, no
+ * slack): the counting pass computes the joined length with the
+ * SAME splice recognition as the copy pass (the shared scanner
+ * above), the allocation is exactly that many bytes, and the copy
+ * pass fills it. The one pass upper bound alternative (allocate
+ * view.length, since desplicing only removes bytes, and return the
+ * trimmed view) was rejected: the exact size costs one cheap
+ * rescan and keeps scratch occupation honest; either way the per
+ * directive line rewind bounds accumulation.
+ *
+ * View validity: until the next sc_pp_spelling call OR the next
+ * sc_pp_next call, whichever comes first (frozen preprocessor.h
+ * contract; review board W3C3-R3 F1): the scratch arena resets as
+ * directive lines end, and that reset is the real invalidation
+ * event. This is compatible because every consumer (the -E writer,
+ * diagnostics, directive operands, and the macro engine's
+ * SC_SpellingFn, which copies the bytes it must keep before the
+ * next pull) consumes each view before requesting the next
+ * spelling or pulling the next token.
+ *
+ * Failure protocol: arena exhaustion must NOT fall back to the raw
+ * spliced slice (that would silently compare and store spliced
+ * bytes, the exact wrong semantics the window fallback had). The
+ * sticky fatal latch is set to SC_OUT_OF_MEMORY like every other
+ * resource failure in this module, and the documented unresolvable
+ * view {NULL, 0} is returned; callers decide (the public spelling
+ * service reports the empty view; the -E drain classifies the
+ * failure through one follow-up pull that observes the latch, and
+ * later sc_pp_next calls end the unit loudly either way).
+ */
+static SC_String sc_pp_desplice(SC_PpState *pp, SC_String view)
+{
+    size_t i;
+    size_t backslashes = 0u;
+    size_t joined;
+    char *joined_bytes;
+
+    if (view.data == NULL) {
+        return view;
+    }
+    for (i = 0u; i < view.length; ++i) {
+        if (view.data[i] == (char)'\\') {
+            ++backslashes;
+        }
+    }
+    if (backslashes == 0u) {
+        return view; /* fast path: nothing to join */
+    }
+    joined = sc_pp_desplice_pass(view, NULL);
+    if (joined == 0u) {
+        /* Every byte of the slice is a splice pair: the joined
+         * spelling is empty, so there are no bytes to serve. A real
+         * token always keeps at least one byte (phase 3 produces no
+         * empty token); defensive only, and NOT a fatal path. */
+        return sc_pp_empty_view();
+    }
+    joined_bytes = (char *)sc_arena_alloc(&pp->scratch, joined, 1u);
+    if (joined_bytes == NULL) {
+        pp->fatal = SC_OUT_OF_MEMORY; /* sticky, like every fatal path */
+        return sc_pp_empty_view();    /* {NULL, 0}: callers decide */
+    }
+    /* Writes exactly `joined` bytes (same scanner, same view). */
+    (void)sc_pp_desplice_pass(view, joined_bytes);
+    view.data = joined_bytes;
+    view.length = joined;
     return view;
 }
 
@@ -891,6 +976,16 @@ static SC_Status sc_pp_hand_out(SC_PpState *pp, SC_Token *tok)
     if (tok->kind == (uint16_t)SC_TOKEN_IDENTIFIER) {
         uint32_t id = 0u;
         SC_String spelling = sc_pp_spell_of(pp, tok);
+        /* A NULL view for an identifier can only be the desplice
+         * failure signal (review board W3C3-R3 F5): identifiers
+         * always have at least one byte, and the interner would
+         * otherwise accept the empty spelling and mint a bogus id
+         * for a token whose bytes were never resolved. Fail loudly
+         * with the latched resource status instead. */
+        if (spelling.data == NULL) {
+            pp->fatal = SC_OUT_OF_MEMORY;
+            return SC_OUT_OF_MEMORY;
+        }
         SC_Status status = sc_interner_intern(pp->interner, spelling, &id);
         if (status != SC_OK) {
             pp->fatal = status;
@@ -1017,12 +1112,23 @@ static SC_Status sc_pp_expr_expanded_source(void *user, SC_Token *out)
 
 /*
  * ## relex: mirrors tests/preprocessor/macro_test.c mem_relex. The
- * joined spelling is copied into a scratch buffer (macro.c bounds
- * pastes to SC_PP_RELEX_MAX bytes; a longer spelling is answered as
- * an invalid paste defensively), the ACTIVE lexer is snapshotted
- * around the transient lexer so the include state survives, exactly
- * one token must lex, and identifiers are interned with their value
- * stored (macro.h PUSH/PULL protocol).
+ * joined spelling is fed to the transient lexer DIRECTLY, with no
+ * copy: the frozen SC_RelexFn contract (macro.h) guarantees the
+ * spelling view and its backing bytes for the DURATION of this
+ * call, and the transient lexer is created and destroyed inside
+ * this call, so nothing that reads the slice can outlive the
+ * guaranteed bytes. (Wave 3 memory checkpoint: the fixed 4096 byte
+ * copy window this callback used to fill is gone together with its
+ * length rejection; a paste of ANY length is now relexed.) The
+ * ACTIVE lexer is snapshotted around the transient lexer so the
+ * include state survives, exactly one token must lex, and
+ * identifiers are interned with their value stored (macro.h
+ * PUSH/PULL protocol). Relexed token offsets stay RELATIVE to the
+ * spelling slice and are DISCARDED by the engine (review board
+ * W3C3-R3 F2): sc_macro_paste stores the whole joined spelling in
+ * the table spelling stream and keeps only the relexed kind, flags,
+ * and (for identifiers) the interned id, so no slice-relative
+ * offset ever escapes this callback.
  */
 static SC_Status sc_pp_core_relex(void *user, SC_String spelling,
                                   SC_Token *out)
@@ -1030,7 +1136,6 @@ static SC_Status sc_pp_core_relex(void *user, SC_String spelling,
     SC_PpState *pp = (SC_PpState *)user;
     SC_LexerSnapshot snapshot;
     bool snapshotted;
-    char *buffer; /* points at pp->relex_buf for the call */
     SC_Bytes input;
     SC_LexerInput lexer_input;
     SC_Lexer *transient;
@@ -1045,17 +1150,14 @@ static SC_Status sc_pp_core_relex(void *user, SC_String spelling,
     out->length = 0u;
     out->file_id = pp->input.file_id;
 
-    if (spelling.length == 0u || spelling.length > (size_t)SC_PP_RELEX_MAX ||
+    if (spelling.length == 0u ||
         (spelling.data == NULL && spelling.length != 0u)) {
         return SC_OK; /* invalid paste signal per the SC_RelexFn contract */
     }
 
     snapshotted = sc_lexer_snapshot(pp->lexer, &snapshot) == SC_OK;
 
-    buffer = pp->relex_buf; /* fixed reused window; no allocation */
-    sc_memcpy(buffer, spelling.data, spelling.length);
-
-    input.data = buffer;
+    input.data = spelling.data; /* borrowed join bytes (macro.h contract) */
     input.length = spelling.length;
     lexer_input.file_id = pp->input.file_id;
     lexer_input.input = &input;
@@ -1090,7 +1192,7 @@ static SC_Status sc_pp_core_relex(void *user, SC_String spelling,
     if (first.kind == (uint16_t)SC_TOKEN_IDENTIFIER) {
         SC_String view;
         uint32_t id = 0u;
-        view.data = buffer + first.offset;
+        view.data = spelling.data + first.offset;
         view.length = first.length;
         status = sc_interner_intern(pp->interner, view, &id);
         if (status != SC_OK) {
@@ -1283,7 +1385,15 @@ static SC_Status sc_pp_prescan_if_line(SC_PpState *pp, SC_Token **buffer_out,
                 }
             }
             /* Remaining identifier: intern (rule 9) and test for
-             * macro presence to decide whether the dance is needed. */
+             * macro presence to decide whether the dance is needed.
+             * A NULL spelling view is the desplice failure signal
+             * (W3C3-R3 F5, mirrored from sc_pp_hand_out): fail with
+             * the latched resource status instead of interning the
+             * empty spelling. */
+            if (spelling.data == NULL) {
+                pp->fatal = SC_OUT_OF_MEMORY;
+                return SC_OUT_OF_MEMORY;
+            }
             {
                 uint32_t id = 0u;
                 SC_Status intern_status =
@@ -1617,6 +1727,14 @@ static SC_Status sc_pp_handle_define(SC_PpState *pp, const SC_Token *name,
                     uint32_t id = 0u;
                     size_t i;
                     SC_String spelling = sc_pp_spell_of(pp, &tok);
+                    /* NULL view = desplice failure signal
+                     * (W3C3-R3 F5, mirrored from sc_pp_hand_out):
+                     * never intern the empty spelling for an
+                     * identifier parameter name. */
+                    if (spelling.data == NULL) {
+                        pp->fatal = SC_OUT_OF_MEMORY;
+                        return SC_OUT_OF_MEMORY;
+                    }
                     status = sc_interner_intern(pp->interner, spelling, &id);
                     if (status != SC_OK) {
                         pp->fatal = status;
@@ -2088,9 +2206,10 @@ static SC_Status sc_pp_handle_include(SC_PpState *pp, const SC_Token *name,
                 continue; /* candidate does not exist */
             }
             if (status != SC_OK) {
-                /* SC_LIMIT_EXCEEDED: the manager's fixed 256 file
-                 * table is full; every further register fails alike,
-                 * so stop the search loudly. */
+                /* Resource failure: the manager's file records are
+                 * arena grown, so exhaustion is a hard failure and
+                 * every further register fails alike; stop the
+                 * search loudly. */
                 sc_pp_diag_token(pp, name,
                                  "the translation unit has too many files");
                 return sc_pp_consume_line(pp, term);

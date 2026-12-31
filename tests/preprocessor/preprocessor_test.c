@@ -44,7 +44,12 @@
  *
  * Fixed documented caps: 128 drained tokens, 64 spelling bytes per
  * token, 16 registered files, 96 path bytes, 4 include paths,
- * 4 CLI defines, 4 CLI undefs, 160 captured message bytes.
+ * 4 CLI defines, 4 CLI undefs, 160 captured message bytes. The
+ * wave 3 tests add file scope long input buffers (16 KiB) and
+ * drive sc_pp_next/sc_pp_spelling directly: the 64 byte spelling
+ * copy of the shared drain cannot represent a view beyond 4096
+ * bytes, and a despliced view is valid only until the next
+ * sc_pp_spelling call, so those views are compared in place.
  *
  * Main and header files live under build/pp_test_*.c and
  * build/pp_test_*.h, created and removed by each test. The test
@@ -2182,12 +2187,225 @@ static void pp_keyword_operands_evaluate(void)
     SC_TEST_ASSERT_EQ_U64(result_count_spell("kw_bool"), 0u);
 }
 
+/* ---- wave 3: spellings beyond the removed fixed windows ------------------ */
+
+/* Appends count copies of ch at dst+used; returns the new used
+ * length. Every caller sizes its own buffer for the request. */
+static size_t pp_append_run(char *dst, size_t used, char ch, size_t count)
+{
+    size_t i;
+
+    for (i = 0u; i < count; ++i) {
+        dst[used + i] = ch;
+    }
+    return used + count;
+}
+
+/* Appends total copies of ch at dst+used with a backslash newline
+ * splice after every run bytes (never a trailing splice), so the
+ * emitted body deslices to exactly total logical bytes (C23
+ * phase 2). Returns the new used length. */
+static size_t pp_append_spliced(char *dst, size_t used, char ch,
+                                size_t total, size_t run)
+{
+    size_t emitted = 0u;
+
+    while (emitted < total) {
+        size_t n = total - emitted;
+        size_t i;
+
+        if (n > run) {
+            n = run;
+        }
+        for (i = 0u; i < n; ++i) {
+            dst[used++] = ch;
+        }
+        emitted += n;
+        if (emitted < total) {
+            dst[used++] = '\\';
+            dst[used++] = '\n';
+        }
+    }
+    return used;
+}
+
+/*
+ * Long input buffers for the wave 3 spelling tests. Both tests
+ * bypass the shared run_pp drain on purpose: its 64 byte spelling
+ * copy cannot represent a view beyond the removed 4096 byte
+ * window, and a despliced view is valid only until the next
+ * sc_pp_spelling call, so the views are compared in place right
+ * after each resolution.
+ */
+#define PP_SPLICE_RUN 64u
+#define PP_DESPLICE_A 4200u
+#define PP_DESPLICE_B 4600u
+#define PP_PASTE_HALF 2050u
+#define PP_PASTE_JOIN (2u * PP_PASTE_HALF) /* 4100 > 4096 */
+
+/* 4200 + 65 splices + space + 4600 + 71 splices + newline + NUL
+ * stay far below 16 KiB. */
+static char pp_long_content[16384u];
+static char pp_desplice_expect_a[PP_DESPLICE_A];
+static char pp_desplice_expect_b[PP_DESPLICE_B];
+static char pp_paste_content[64u + 2u * PP_PASTE_HALF];
+static char pp_paste_expected[PP_PASTE_JOIN];
+
+static void desplice_exact_beyond_old_window(void)
+{
+    PP_Run run;
+    PP_Options opts;
+    SC_Token tok;
+    SC_String view;
+    size_t used = 0u;
+    uint32_t errors_before;
+
+    pp_env_reset();
+    pp_opts_init(&opts);
+    errors_before = test_diag_errors;
+
+    used = pp_append_spliced(pp_long_content, used, 'a', PP_DESPLICE_A,
+                             PP_SPLICE_RUN);
+    pp_long_content[used++] = ' ';
+    used = pp_append_spliced(pp_long_content, used, 'b', PP_DESPLICE_B,
+                             PP_SPLICE_RUN);
+    pp_long_content[used++] = '\n';
+    pp_long_content[used] = '\0';
+    (void)pp_append_run(pp_desplice_expect_a, 0u, 'a', PP_DESPLICE_A);
+    (void)pp_append_run(pp_desplice_expect_b, 0u, 'b', PP_DESPLICE_B);
+
+    /* C3 (preprocessor.h sc_pp_spelling): backslash newline
+     * spliced spellings are served EXACT for any length. The wave
+     * 2 resolver returned the RAW slice (backslashes and newlines
+     * included) whenever the despliced length exceeded its fixed
+     * 4096 byte window; wave 3 deslices into an exact size per
+     * call scratch allocation. */
+    SC_TEST_ASSERT(pp_begin(&run, "build/pp_test_main.c", pp_long_content,
+                            &opts));
+    SC_TEST_ASSERT(sc_pp_next(run.pp, &tok) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(tok.kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_pp_spelling(run.pp, &tok, &view) == SC_OK);
+    /* Consume immediately: the view dies at the next spelling
+     * call (narrowed wave 3 contract). */
+    SC_TEST_ASSERT_EQ_U64(view.length, PP_DESPLICE_A);
+    SC_TEST_ASSERT(pp_bytes_equal(view.data, view.length,
+                                  pp_desplice_expect_a, PP_DESPLICE_A));
+
+    /* The second spliced token resolves exactly as well: the per
+     * call scratch is reused, and the second request is LARGER
+     * than the first, so a stale window sized for token one
+     * cannot serve it. */
+    SC_TEST_ASSERT(sc_pp_next(run.pp, &tok) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(tok.kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_pp_spelling(run.pp, &tok, &view) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(view.length, PP_DESPLICE_B);
+    SC_TEST_ASSERT(pp_bytes_equal(view.data, view.length,
+                                  pp_desplice_expect_b, PP_DESPLICE_B));
+
+    SC_TEST_ASSERT(sc_pp_next(run.pp, &tok) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(tok.kind, SC_TOKEN_EOF);
+    pp_end(&run);
+    SC_TEST_ASSERT_EQ_U64(test_diag_errors, errors_before);
+}
+
+static void paste_long_relex(void)
+{
+    PP_Run run;
+    PP_Options opts;
+    SC_Token tok;
+    SC_String view;
+    size_t used = 0u;
+    uint32_t errors_before;
+
+    pp_env_reset();
+    pp_opts_init(&opts);
+    errors_before = test_diag_errors;
+
+    used += pp_copy_bounded(pp_paste_content + used,
+                            sizeof(pp_paste_content) - used,
+                            "#define CAT(a,b) a##b\n",
+                            pp_strlen("#define CAT(a,b) a##b\n"));
+    used += pp_copy_bounded(pp_paste_content + used,
+                            sizeof(pp_paste_content) - used, "CAT(",
+                            pp_strlen("CAT("));
+    used = pp_append_run(pp_paste_content, used, 'a', PP_PASTE_HALF);
+    used = pp_append_run(pp_paste_content, used, ',', 1u);
+    used = pp_append_run(pp_paste_content, used, 'b', PP_PASTE_HALF);
+    used = pp_append_run(pp_paste_content, used, ')', 1u);
+    used = pp_append_run(pp_paste_content, used, '\n', 1u);
+    pp_paste_content[used] = '\0';
+    used = pp_append_run(pp_paste_expected, 0u, 'a', PP_PASTE_HALF);
+    (void)pp_append_run(pp_paste_expected, used, 'b', PP_PASTE_HALF);
+
+    /* C3: the ## relex callback accepts spellings of any length
+     * (the wave 2 core rejected joins over its 4096 byte relex
+     * window as invalid pastes). End to end through the pp, a
+     * 4100 byte join of two 2050 byte identifier arguments must
+     * deliver ONE identifier token with the exact joined bytes. */
+    SC_TEST_ASSERT(pp_begin(&run, "build/pp_test_main.c", pp_paste_content,
+                            &opts));
+    SC_TEST_ASSERT(sc_pp_next(run.pp, &tok) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(tok.kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(tok.file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT(sc_pp_spelling(run.pp, &tok, &view) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(view.length, PP_PASTE_JOIN);
+    SC_TEST_ASSERT(pp_bytes_equal(view.data, view.length,
+                                  pp_paste_expected, PP_PASTE_JOIN));
+
+    SC_TEST_ASSERT(sc_pp_next(run.pp, &tok) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(tok.kind, SC_TOKEN_EOF);
+    pp_end(&run);
+    SC_TEST_ASSERT_EQ_U64(test_diag_errors, errors_before);
+}
+
+/*
+ * Spliced NON-identifier tokens through the macro engine (review
+ * board W3C3-R2 F1 regression): a backslash newline splice inside a
+ * string literal (a #define body), inside a stringize argument, and
+ * inside a paste argument (a pp-number). The engine copies the
+ * DESPLICED logical spelling but the pre-fix code recorded the RAW
+ * source span length, so every later view read past the stored
+ * payload (bleeding the next stream bytes or failing the bounds
+ * check). All three spellings must resolve exactly, with no
+ * diagnostics, and the following macro's stored bytes must stay
+ * intact (no bleed).
+ */
+static void spliced_literal_macro_tokens(void)
+{
+    PP_Options opts;
+
+    pp_env_reset();
+    pp_opts_init(&opts);
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c",
+                          "#define S \"a\\\nb\"\n"
+                          "#define STR(x) #x\n"
+                          "#define CAT(a,b) a##b\n"
+                          "S\n"
+                          "STR(\"p\\\nq\")\n"
+                          "CAT(1\\\n2, 3)\n",
+                          &opts));
+    SC_TEST_ASSERT_EQ_U64(g_result.error_delta, 0u);
+    SC_TEST_ASSERT_EQ_U64(g_result.non_ok_status, 0u);
+    SC_TEST_ASSERT_EQ_U64(g_result.bad_spelling, 0u);
+    /* Three delivered tokens: the body literal `"ab"`, the
+     * stringized argument `"\"pq\""` (quotes escaped), and the
+     * pasted pp-number `123`. */
+    SC_TEST_ASSERT_EQ_U64(g_result.count, 3u);
+    SC_TEST_ASSERT(result_kind_is(0u, (uint16_t)SC_TOKEN_STRING_CONST));
+    SC_TEST_ASSERT(result_spell_is(0u, "\"ab\""));
+    SC_TEST_ASSERT(result_kind_is(1u, (uint16_t)SC_TOKEN_STRING_CONST));
+    SC_TEST_ASSERT(result_spell_is(1u, "\"\\\"pq\\\"\""));
+    SC_TEST_ASSERT(result_kind_is(2u, (uint16_t)SC_TOKEN_PP_NUMBER));
+    SC_TEST_ASSERT(result_spell_is(2u, "123"));
+}
+
 /* ---- suite ------------------------------------------------------------------------------------ */
 
 const SC_Test sc_preprocessor_test_table[] = {
     { "pp/suite_setup", pp_suite_setup },
     { "pp/pass_through_plain_text", pass_through_plain_text },
     { "pp/object_macro_repeats_expansion", object_macro_repeats_expansion },
+    { "pp/spliced_literal_macro_tokens", spliced_literal_macro_tokens },
     { "pp/object_macro_multi_token_body", object_macro_multi_token_body },
     { "pp/object_macro_empty_body", object_macro_empty_body },
     { "pp/object_macro_in_context", object_macro_in_context },
@@ -2291,6 +2509,9 @@ const SC_Test sc_preprocessor_test_table[] = {
     { "pp/spliced_directive_line_diagnosed",
       spliced_directive_line_diagnosed },
     { "pp/pp_keyword_operands_evaluate", pp_keyword_operands_evaluate },
+    { "pp/desplice_exact_beyond_old_window",
+      desplice_exact_beyond_old_window },
+    { "pp/paste_long_relex", paste_long_relex },
 };
 
 const size_t sc_preprocessor_test_table_count =

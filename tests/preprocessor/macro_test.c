@@ -33,7 +33,10 @@
  * most MEM_MAX_TOKENS 64 tokens, expand_drain caps the recorded
  * expansion output at TEST_MAX_OUTPUT 32 tokens, the relex capture
  * buffer holds 128 bytes, and the define driver accepts at most 8
- * parameters.
+ * parameters. The wave 3 spelling tests add a second relex capture
+ * buffer (8192 bytes) whose callback lexes the joined slice in
+ * place (macro.h keeps the join bytes alive for the duration of
+ * the call), so the 128 byte limit stays local to mem_relex.
  */
 
 static uint32_t test_diag_errors;
@@ -1617,6 +1620,327 @@ static void boundary_invocation_diagnosed(void)
     test_interner = NULL;
 }
 
+/* ---- spellings beyond the removed 4096 byte window (wave 3) ------------- */
+
+/*
+ * The wave 3 macro contract removes the 4096 byte spelling bound
+ * (macro.c is bounded only by uint32 offsets and arena failure),
+ * so the paste relex path must accept joined spellings of any
+ * size: this callback lexes the joined slice IN PLACE (the
+ * SC_RelexFn contract keeps the bytes alive for the duration of
+ * the call) and records them in a larger capture buffer for the
+ * exact byte assertions below. MEM_BIG_SPELL_MAX bounds only the
+ * TEST capture, not the engine; a longer spelling sets
+ * capture_big_truncated so a test can never mistake a captured
+ * prefix for the full joined bytes.
+ */
+#define MEM_BIG_SPELL_MAX 8192u
+
+static char capture_big_buf[MEM_BIG_SPELL_MAX];
+static size_t capture_big_len;
+static bool capture_big_valid;
+static bool capture_big_truncated;
+
+static void capture_big_reset(void)
+{
+    capture_big_valid = false;
+    capture_big_truncated = false;
+    capture_big_len = 0u;
+}
+
+static SC_Status mem_relex_big(void *user, SC_String spelling,
+                               SC_Token *out)
+{
+    SC_Bytes input;
+    SC_LexerInput lexer_input;
+    SC_Lexer *lexer;
+    SC_Token first;
+    SC_Token second;
+    size_t i;
+
+    (void)user;
+    out->kind = SC_TOKEN_ERROR;
+    out->flags = SC_TOKEN_FLAG_NONE;
+
+    capture_big_len = spelling.length;
+    capture_big_truncated = spelling.length > sizeof(capture_big_buf);
+    for (i = 0u; i < spelling.length && i < sizeof(capture_big_buf); ++i) {
+        capture_big_buf[i] = spelling.data[i];
+    }
+    capture_big_valid = true;
+
+    /* No length rejection and no copy: the contract guarantees the
+     * join bytes for the duration of the call. */
+    input.data = spelling.data;
+    input.length = spelling.length;
+    lexer_input.file_id = 1u;
+    lexer_input.input = &input;
+    lexer = sc_lexer_create(&lexer_input);
+    if (lexer == NULL) {
+        return SC_INVALID_ARGUMENT;
+    }
+    if (sc_lexer_next(lexer, &first) != SC_OK) {
+        sc_lexer_destroy(lexer);
+        return SC_OK; /* invalid paste signal per the contract */
+    }
+    if (first.kind == SC_TOKEN_EOF) {
+        *out = first;
+        sc_lexer_destroy(lexer);
+        return SC_OK;
+    }
+    if (sc_lexer_next(lexer, &second) != SC_OK) {
+        sc_lexer_destroy(lexer);
+        return SC_OK;
+    }
+    sc_lexer_destroy(lexer);
+    if (second.kind != SC_TOKEN_EOF) {
+        return SC_OK; /* multiple tokens: an invalid paste per C23 */
+    }
+    if (first.kind == SC_TOKEN_IDENTIFIER) {
+        SC_String view;
+        uint32_t id = 0u;
+
+        view.data = spelling.data + first.offset;
+        view.length = first.length;
+        if (sc_interner_intern(test_interner, view, &id) != SC_OK) {
+            return SC_OUT_OF_MEMORY;
+        }
+        first.value = id;
+    }
+    *out = first;
+    return SC_OK;
+}
+
+/* Like expand_begin, but bound to the length unbounded relex
+ * callback for the beyond 4096 paste tests. */
+static SC_MacroExpander *expand_begin_big(const char *text,
+                                          SC_MacroTable *table)
+{
+    mem_text(&driver_mem, text);
+    return sc_macro_expand_create(table, mem_source_pull, &driver_mem,
+                                  mem_spell, &driver_mem, mem_relex_big,
+                                  NULL);
+}
+
+/* Writes count copies of ch at dst+used; returns the new used
+ * length. Every caller sizes its own buffer for the request. */
+static size_t macro_fill(char *dst, size_t used, char ch, size_t count)
+{
+    size_t i;
+
+    for (i = 0u; i < count; ++i) {
+        dst[used + i] = ch;
+    }
+    return used + count;
+}
+
+/* Two 2050 byte identifier arguments paste to one 4100 byte
+ * identifier: the wave 2 engine rejected joins at its 4096 byte
+ * spelling window; wave 3 bounds them only by uint32 offsets and
+ * arena failure (macro.c contract). The relex callback must see
+ * the exact joined bytes and the emitted identifier must carry
+ * the full spelling. */
+#define PASTE_HALF 2050u
+#define PASTE_JOIN (2u * PASTE_HALF) /* 4100 > 4096 */
+
+static void paste_join_beyond_4096(void)
+{
+    static char invocation[4u + PASTE_JOIN + 3u];
+    static char expected[PASTE_JOIN];
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    size_t used = 0u;
+    uint32_t errors_before;
+    SC_String joined;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+
+    invocation[used++] = 'C';
+    invocation[used++] = 'A';
+    invocation[used++] = 'T';
+    invocation[used++] = '(';
+    used = macro_fill(invocation, used, 'a', PASTE_HALF);
+    invocation[used++] = ',';
+    used = macro_fill(invocation, used, 'b', PASTE_HALF);
+    invocation[used++] = ')';
+    invocation[used] = '\0';
+    (void)macro_fill(expected, 0u, 'a', PASTE_HALF);
+    (void)macro_fill(expected, PASTE_HALF, 'b', PASTE_HALF);
+
+    SC_TEST_ASSERT(define_from_text(table, "CAT(a,b) a##b") == SC_OK);
+    errors_before = test_diag_errors;
+    capture_big_reset();
+    ex = expand_begin_big(invocation, table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(test_diag_errors, errors_before);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    /* The relex callback saw the exact 4100 joined bytes. */
+    SC_TEST_ASSERT(capture_big_valid);
+    SC_TEST_ASSERT(!capture_big_truncated);
+    SC_TEST_ASSERT_EQ_U64(capture_big_len, PASTE_JOIN);
+    SC_TEST_ASSERT(sc_str_equal((SC_String){capture_big_buf,
+                                            capture_big_len},
+                                (SC_String){expected, PASTE_JOIN}));
+    /* The emitted identifier resolves to the same full spelling
+     * through the interner. */
+    SC_TEST_ASSERT(result.tokens[0].value != 0u);
+    joined = sc_interner_spelling(in, (uint32_t)result.tokens[0].value);
+    SC_TEST_ASSERT_EQ_U64(joined.length, PASTE_JOIN);
+    SC_TEST_ASSERT(sc_str_equal(joined, (SC_String){expected,
+                                                    PASTE_JOIN}));
+
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+/* STR(<4200 a's>) must produce one 4202 byte string literal: the
+ * wave 2 engine dropped stringize results at its 4096 byte
+ * window; wave 3 stores them in the macro spelling arena with no
+ * byte ceiling. Identifier bytes need no escaping, so the
+ * expected literal is the argument spelling between the two
+ * enclosing quotes. */
+#define STRINGIZE_ARG 4200u
+#define STRINGIZE_RESULT (STRINGIZE_ARG + 2u) /* 4202 > 4096 */
+
+static void stringize_beyond_4096(void)
+{
+    static char invocation[4u + STRINGIZE_ARG + 2u];
+    static char expected[STRINGIZE_RESULT];
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    size_t used = 0u;
+    SC_String view;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+
+    invocation[used++] = 'S';
+    invocation[used++] = 'T';
+    invocation[used++] = 'R';
+    invocation[used++] = '(';
+    used = macro_fill(invocation, used, 'a', STRINGIZE_ARG);
+    invocation[used++] = ')';
+    invocation[used] = '\0';
+    expected[0] = '"';
+    (void)macro_fill(expected, 1u, 'a', STRINGIZE_ARG);
+    expected[STRINGIZE_RESULT - 1u] = '"';
+
+    SC_TEST_ASSERT(define_from_text(table, "STR(x) #x") == SC_OK);
+    ex = expand_begin(invocation, table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_STRING_CONST);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, STRINGIZE_RESULT);
+    /* The full literal bytes resolve through the macro spelling
+     * arena (the output token is macro owned). */
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){expected,
+                                                  STRINGIZE_RESULT}));
+
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+/* A #define body that IS one string literal longer than 4096
+ * bytes: the definition stores the body spelling in the macro
+ * spelling arena (wave 3 removed the byte ceiling; wave 2 failed
+ * the define), and one expansion emits the full literal. */
+#define BODY_LITERAL 4100u
+#define BODY_TOTAL (BODY_LITERAL + 2u) /* 4102 > 4096 */
+
+static void define_body_long_string_literal(void)
+{
+    static char text[8u + BODY_TOTAL + 1u]; /* "LONGSTR " + literal */
+    static char expected[BODY_TOTAL];
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+    SC_MacroExpander *ex;
+    ExpansionResult result;
+    size_t count;
+    size_t used = 0u;
+    uint32_t id = 0u;
+    const SC_MacroRecord *record;
+    SC_String view;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+
+    used = macro_fill(text, used, 'L', 1u);
+    used = macro_fill(text, used, 'O', 1u);
+    used = macro_fill(text, used, 'N', 1u);
+    used = macro_fill(text, used, 'G', 1u);
+    used = macro_fill(text, used, 'S', 1u);
+    used = macro_fill(text, used, 'T', 1u);
+    used = macro_fill(text, used, 'R', 1u);
+    used = macro_fill(text, used, ' ', 1u);
+    text[used++] = '"';
+    used = macro_fill(text, used, 'x', BODY_LITERAL);
+    text[used++] = '"';
+    text[used] = '\0';
+    expected[0] = '"';
+    (void)macro_fill(expected, 1u, 'x', BODY_LITERAL);
+    expected[BODY_TOTAL - 1u] = '"';
+
+    SC_TEST_ASSERT(define_from_text(table, text) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64(sc_macro_count(table), 1u);
+    /* The stored body is one string literal token with the full
+     * spelling length. */
+    SC_TEST_ASSERT(sc_interner_intern(in, (SC_String){"LONGSTR", 7u},
+                                      &id) == SC_OK);
+    record = sc_macro_lookup(table, id);
+    SC_TEST_ASSERT(record != NULL);
+    SC_TEST_ASSERT_EQ_U64(record->body_count, 1u);
+    SC_TEST_ASSERT_EQ_U64(record->body[0].kind, SC_TOKEN_STRING_CONST);
+    SC_TEST_ASSERT_EQ_U64(record->body[0].length, BODY_TOTAL);
+
+    ex = expand_begin("LONGSTR", table);
+    SC_TEST_ASSERT(ex != NULL);
+    count = expand_drain(ex, &result);
+    sc_macro_expand_destroy(ex);
+
+    SC_TEST_ASSERT_EQ_U64(count, 1u);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].kind, SC_TOKEN_STRING_CONST);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].file_id, SC_MACRO_FILE_ID);
+    SC_TEST_ASSERT_EQ_U64(result.tokens[0].length, BODY_TOTAL);
+    view = sc_macro_table_view(table,
+                               (uint32_t)result.tokens[0].offset,
+                               result.tokens[0].length);
+    SC_TEST_ASSERT(view.data != NULL);
+    SC_TEST_ASSERT(sc_str_equal(view, (SC_String){expected,
+                                                  BODY_TOTAL}));
+
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
 /* ---- suite ----------------------------------------------------------------- */
 
 const SC_Test sc_macro_test_table[] = {
@@ -1668,6 +1992,10 @@ const SC_Test sc_macro_test_table[] = {
     { "macro/table_view_unit", table_view_unit },
     { "macro/relex_null_pastes_diagnosed", relex_null_pastes_diagnosed },
     { "macro/boundary_invocation_diagnosed", boundary_invocation_diagnosed },
+    { "macro/paste_join_beyond_4096", paste_join_beyond_4096 },
+    { "macro/stringize_beyond_4096", stringize_beyond_4096 },
+    { "macro/define_body_long_string_literal",
+      define_body_long_string_literal },
 };
 
 const size_t sc_macro_test_table_count =
