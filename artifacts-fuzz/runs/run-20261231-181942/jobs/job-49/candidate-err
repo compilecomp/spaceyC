@@ -1,8 +1,0 @@
-file:1 line:1 col:1 error: expected a declaration
-file:1 line:4 col:1 error: declaration requires at least one type specifier
-file:1 line:0 col:0 error: unterminated character constant
-file:1 line:6 col:1 error: declaration requires at least one type specifier
-file:1 line:7 col:22 error: expected a declaration
-file:1 line:0 col:0 error: unterminated string literal
-file:1 line:9 col:1 error: enum specifiers are unsupported until milestone M8: forward references to enum types are forbidden and member lists are not implemented
-file:1 line:10 col:1 error: expected a declaration

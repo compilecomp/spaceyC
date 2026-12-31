@@ -1,7 +1,0 @@
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-76.c:8:7: error: stray ‘#’ in program
-    8 | long r#define X(educe(int count, int *values);
-      |       ^
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-76.c:8:8: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘define’
-    8 | long r#define X(educe(int count, int *values);
-      |        ^~~~~~
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-76.c:8:8: error: unknown type name ‘define’

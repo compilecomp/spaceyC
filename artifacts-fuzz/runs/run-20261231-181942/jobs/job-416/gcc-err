@@ -1,3 +1,0 @@
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-59.c:1:19: error: expected ‘;’, ‘,’ or ‘)’ before 'c'
-    1 | int apply(int valu'c'e, int (*op)(int));
-      |                   ^~~

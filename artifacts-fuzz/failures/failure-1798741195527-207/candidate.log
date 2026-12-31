@@ -1,4 +1,0 @@
-file:1 line:2 col:35 error: unexpected token in the declarator
-file:1 line:6 col:21 error: declaration requires at least one type specifier
-file:1 line:7 col:18 error: declaration requires at least one type specifier
-file:1 line:0 col:0 error: unterminated character constant

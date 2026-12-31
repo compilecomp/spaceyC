@@ -1,4 +1,0 @@
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-152.c:2:25: error: expected ‘)’ before ‘;’ token
-    2 | static int modul(e_local;
-      |                         ^
-      |                         )

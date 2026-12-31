@@ -1,8 +1,0 @@
-int apply(int value, int (*op)(int));
-void log_message(const char *text);
-double compute(int, double, long);
-int (*step)(int);
-int *pipeline[8Ï)(int);
-void noop(void);
-int identity(int x);
-long reduce(in"t count, int *values);

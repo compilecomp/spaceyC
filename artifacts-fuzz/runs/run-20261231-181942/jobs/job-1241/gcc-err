@@ -1,4 +1,0 @@
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-177.c:11:2: error: empty character constant
-   11 | i''nt after_nustatic_assert(ll;
-      |  ^~
-artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-177.c:11:2: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before '\x0'

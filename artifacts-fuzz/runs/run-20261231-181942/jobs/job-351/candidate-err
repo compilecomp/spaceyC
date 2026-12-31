@@ -1,5 +1,0 @@
-file:1 line:5 col:7 error: declaration requires at least one type specifier
-file:1 line:6 col:23 error: expected ',' or ';' after the declaration
-file:1 line:7 col:1 error: declaration requires at least one type specifier
-file:1 line:8 col:22 error: expected ',' or ';' in the declaration
-file:1 line:9 col:10 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)

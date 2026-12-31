@@ -1,9 +1,0 @@
-file:1 line:0 col:0 error: unsupported source character
-file:1 line:1 col:26 error: unexpected token in the declarator
-file:1 line:2 col:1 error: declaration requires at least one type specifier
-file:1 line:3 col:1 error: declaration requires at least one type specifier
-file:1 line:4 col:1 error: declaration requires at least one type specifier
-file:1 line:5 col:7 error: declaration requires at least one type specifier
-file:1 line:0 col:0 error: unsupported source character
-file:1 line:7 col:33 error: expected ',' or ';' in the declaration
-file:1 line:8 col:1 error: declaration requires at least one type specifier
