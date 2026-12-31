@@ -2580,8 +2580,47 @@ static void argument_error_token_captures_cleanly(void)
 }
 
 
+/*
+ * Review board W4-R1 F16 (GCC-probed): the stringized token takes
+ * the # body position's whitespace context, so a chained stringize
+ * reproduces the source spacing exactly: W(D(1)) spells
+ * "y \"1\"" (GCC byte identical), not "y\"1\"".
+ */
+static void chained_stringize_keeps_hash_context(void)
+{
+    static const char source[] =
+        "#define W(x) #x\n"
+        "#define D(x) W(y #x)\n"
+        "const char *s = D(1);\n";
+
+    SC_TEST_ASSERT(run_pp("build/pp_test_main.c", source, NULL));
+    {
+        size_t i;
+        bool saw = false;
+
+        for (i = 0u; i < g_result.count; ++i) {
+            if (g_result.tokens[i].kind == SC_TOKEN_STRING_CONST &&
+                g_result.spelling_lengths[i] >= 8u) {
+                const char *v = g_result.spellings[i];
+
+                /* "y \"1\"": quote, y, SPACE, backslash, quote —
+                 * the space before the # must survive the chain. */
+                if (v[0] == '"' && v[1] == 'y' && v[2] == ' ' &&
+                    v[3] == '\\' && v[4] == '"') {
+                    saw = true;
+                }
+            }
+        }
+        SC_TEST_ASSERT(saw);
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)g_result.pp_error_count, 0u);
+}
+
+
 
 const SC_Test sc_preprocessor_test_table[] = {
+    {"preprocessor/chained_stringize_hash_context",
+      chained_stringize_keeps_hash_context},
     {"preprocessor/define_body_error_token_diagnosed",
       define_body_error_token_is_diagnosed},
     {"preprocessor/argument_error_token_captures_cleanly",

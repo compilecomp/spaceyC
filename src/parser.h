@@ -41,8 +41,12 @@
  * the C23 specifier combination rules, and diagnostics. It borrows
  * the preprocessor (token stream, spellings, locations), the
  * interner (identifier ids), the M3 type table, and the M3 symbol
- * table; it creates none of them. All three singletons plus a live
- * preprocessor must exist when sc_parser_run is called.
+ * table; it creates none of them. The declarator op stack is the one
+ * exception: sc_parser_create borrows the live singleton when one
+ * exists and creates (and then owns, releasing it at destroy) when
+ * none does (src/declarator.h records the accessor). All three
+ * singletons plus a live preprocessor must exist when
+ * sc_parser_run is called.
  *
  * Diagnostics: emitted through sc_diag_emit with locations resolved
  * through sc_pp_locate. Error recovery skips to the next semicolon

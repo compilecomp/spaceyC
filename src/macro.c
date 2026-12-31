@@ -731,7 +731,18 @@ static bool sc_macro_definitions_identical(
     for (i = 0u; i < new_count; ++i) {
         const SC_MacroToken *a = &old->body[i];
         const SC_MacroToken *b = &new_body[i];
-        if (a->kind != b->kind || a->flags != b->flags ||
+        /*
+         * HAD_WS is stringize spelling metadata, not token identity:
+         * C23 6.10.5p2 compares replacement lists as token
+         * sequences and whitespace is transparent (review board
+         * W4-R1 F3: `#define M 1+2` vs `#define M 1 + 2` are the
+         * same definition; the raw flag compare rejected it).
+         * DIGRAPH participates via the spelling bytes compared
+         * below (a digraph is a different spelling).
+         */
+        if (a->kind != b->kind ||
+            (a->flags & ~(uint16_t)SC_TOKEN_FLAG_HAD_WS) !=
+                (b->flags & ~(uint16_t)SC_TOKEN_FLAG_HAD_WS) ||
             a->param_index != b->param_index || a->value != b->value ||
             a->length != b->length) {
             return false;
@@ -1959,7 +1970,18 @@ static bool sc_macro_promote_copy(SC_MacroExpanderImpl *ex,
     }
     {
         SC_String spelling = sc_macro_owned_spelling_ex(ex, token);
-        if (!sc_macro_table_copy_spelling(mt, spelling, &off)) {
+        if (spelling.length == 0u) {
+            /*
+             * The zero length spelling is legal (the synthetic ERROR
+             * token; review board W4-R1 F2, completing the rawbytes
+             * fix): the table copy would ask the arena for zero
+             * bytes, which returns NULL by contract and was misread
+             * as exhaustion — latching the sticky resource fatal for
+             * a diagnosed condition. Store the empty spelling at the
+             * current stream position.
+             */
+            off = (uint32_t)mt->spellings_off;
+        } else if (!sc_macro_table_copy_spelling(mt, spelling, &off)) {
             return false;
         }
     }
@@ -2099,6 +2121,19 @@ static SC_Status sc_macro_substitute(SC_MacroExpanderImpl *ex,
                                     &stringized)) {
                 return SC_OUT_OF_MEMORY;
             }
+            /*
+             * The stringized token occupies the `#` position in the
+             * replacement list: its leading whitespace context is
+             * the `#`'s (review board W4-R1 F16; GCC probe: with
+             * `#define W(x) #x` and `#define D(x) W(y #x)`, `D(1)`
+             * stringizes through W as "y \"1\"" — the space before
+             * the # in D's body survives the chain).
+             */
+            stringized.flags =
+                (uint16_t)((stringized.flags &
+                            ~(uint16_t)SC_TOKEN_FLAG_HAD_WS) |
+                           (body[i].flags &
+                            (uint16_t)SC_TOKEN_FLAG_HAD_WS));
             result[result_count++] = stringized;
             ++i; /* consume the parameter token */
             last_series_empty_param = false;

@@ -2046,8 +2046,34 @@ static void define_body_long_string_literal(void)
 }
 
 /* ---- suite ----------------------------------------------------------------- */
+/*
+ * Review board W4-R1 F3: redefinition comparison is whitespace
+ * transparent (C23 6.10.5p2). `#define M 1+2` followed by
+ * `#define M 1 + 2` is the SAME definition (token sequences equal;
+ * the HAD_WS spelling metadata must not participate). The pre-fix
+ * comparator rejected it.
+ */
+static void redefine_whitespace_transparent(void)
+{
+    SC_Interner *in = sc_interner_create();
+    SC_MacroTable *table;
+
+    SC_TEST_ASSERT(in != NULL);
+    test_interner = in;
+    table = sc_macro_table_create(in);
+    SC_TEST_ASSERT(table != NULL);
+    SC_TEST_ASSERT(define_from_text(table, "M 1+2") == SC_OK);
+    SC_TEST_ASSERT(define_from_text(table, "M 1 + 2") == SC_OK);
+    sc_macro_table_destroy(table);
+    sc_interner_destroy(in);
+    test_interner = NULL;
+}
+
+
 
 const SC_Test sc_macro_test_table[] = {
+    {"macro/redefine_whitespace_transparent",
+      redefine_whitespace_transparent},
     { "macro/suite_setup", macro_suite_setup },
     { "macro/table_create_and_counts", table_create_and_counts },
     { "macro/define_object_like_lookup", define_object_like_lookup },

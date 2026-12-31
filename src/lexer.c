@@ -1022,9 +1022,9 @@ uint32_t sc_lexer_token_count(const SC_Lexer *lexer)
 bool sc_token_is_keyword(uint16_t kind)
 {
     /*
-     * The frozen token.h enum declares 58 keywords but reserved only
-     * 17..47, so KW_AUTO..KW_TYPEOF_UNQUAL actually enumerate to
-     * 18..75 and overlap the punctuator block (PUNCT_FIRST=64).
+     * token.h: keywords KW_AUTO..KW_TYPEOF_UNQUAL enumerate 18..75
+     * (58 keywords; KEYWORD_FIRST=17 puts AUTO at 18) and
+     * PUNCT_FIRST is 96, so the ranges do not overlap.
      * Predicates follow actual enumerator values; the keyword check
      * therefore also returns true for kinds 64..75, which in this
      * enum are KW__DECIMAL128..KW__THREAD_LOCAL spellings, not

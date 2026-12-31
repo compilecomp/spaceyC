@@ -29,7 +29,9 @@
  *     over the range and the suffix bucket descending over the range
  *     yields, for every level, pointer ops in token order and
  *     array/function ops in reverse token order without any nested
- *     scan: two passes over the range total.
+ *     scan. A pass one and a half (linear) rejects empty paren
+ *     groups first, so the whole pre-application work is three
+ *     linear passes over the range.
  *   - Application walks levels from 0 (the outermost binding layer)
  *     inward, folding each op into the running type id: the level's
  *     POINTER ops first, then the level's ARRAY/FUNCTION ops. This
@@ -67,9 +69,10 @@
  *
  * COMPLEXITY (C standard section 24.1): push is amortized O(1) with
  * a worst case O(n) doubling copy; count/get/rewind/reset are O(1);
- * apply is worst case O(n) in the op count for the two passes plus
- * the per level application, with O(n) auxiliary space in the same
- * arena, released before returning. Maximum recursion depth is zero.
+ * apply is worst case O(n) in the op count for its three linear
+ * passes plus the per level application walk, with O(n) auxiliary
+ * space in the same arena, released before returning. Maximum
+ * recursion depth is zero.
  *
  * No stdio, no malloc, no VLA, no recursion. All loops are bounded
  * by the op count or the level count; all size arithmetic is
@@ -480,8 +483,14 @@ SC_DeclStatus sc_declarator_apply(SC_DeclStack *stack, size_t lo,
         return SC_DECL_E_SYNTAX; /* range outside the live sequence */
     }
     range = hi - lo;
-    if (range == 0u || range > SC_DECL_MAX_RANGE) {
-        return SC_DECL_E_SYNTAX; /* empty range; or scratch width */
+    /*
+     * The scratch slots store ABSOLUTE op indexes as uint32 (review
+     * board W4-R1 F9): the range length cap alone left lo >= 2^32
+     * truncating in the casts below. The absolute cap makes the
+     * width check true as written.
+     */
+    if (range == 0u || hi > SC_DECL_MAX_RANGE) {
+        return SC_DECL_E_SYNTAX; /* empty range; or index width */
     }
     types = sc_type_table_handle();
     if (types == NULL || sc_type_get(types, base_type_id) == NULL) {

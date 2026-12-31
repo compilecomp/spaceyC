@@ -1129,8 +1129,113 @@ static void null_contracts(void)
 }
 
 /* ---- table -------------------------------------------------------------- */
+/* ---- review board W4-R1 constraint regressions ---------------------- */
+
+/* GCC 14.2 probe: `signed float` and `unsigned double` are rejected
+ * ("both 'signed' and 'float' in declaration specifiers"). The
+ * collector previously admitted one sign specifier on the floating
+ * types and silently typed the declaration. */
+static void review_signed_float_rejected(void)
+{
+    if (!pt_run("signed float f1;\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(g_pt.errors >= 1u);
+    if (!pt_run("unsigned double d;\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(g_pt.errors >= 1u);
+}
+
+/* GCC probe: `int f(const void);` is rejected ("'void' as only
+ * parameter may not be qualified"); the unqualified lone void stays
+ * the zero-parameter prototype. */
+static void review_qualified_lone_void_rejected(void)
+{
+    if (!pt_run("int f(const void);\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(pt_message_contains("only parameter"));
+    SC_TEST_ASSERT(!g_pt.run_ok);
+}
+
+/* GCC probes: parameters accept `register` and reject every other
+ * storage class ("storage class specified for parameter"); the
+ * shared file-scope rules previously produced a nonsense message
+ * here. A named void parameter is ACCEPTED by GCC in declarations
+ * (probed) and stays accepted. */
+static void review_parameter_storage_rules(void)
+{
+    if (!pt_run("int f(register int x);\n")) {
+        return;
+    }
+    SC_TEST_ASSERT_EQ_U64(g_pt.errors, 0u);
+    if (!pt_run("int f(auto int x);\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(pt_message_contains("storage class specified for"
+                                       " parameter"));
+    if (!pt_run("int f(static int y);\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(pt_message_contains("storage class specified for"
+                                       " parameter"));
+    if (!pt_run("int f(void z);\n")) {
+        return;
+    }
+    SC_TEST_ASSERT_EQ_U64(g_pt.errors, 0u);
+}
+
+/* Review board W4-R1 F7: `int a[3+4];` previously diagnosed the M5
+ * deferral AND still bound `a` as int[3] (the partial literal);
+ * the declaration must now bind nothing. */
+static void review_bound_expression_binds_nothing(void)
+{
+    if (!pt_run("int a[3+4];\n"
+                "int a[3];\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(g_pt.errors >= 1u);
+    SC_TEST_ASSERT(!pt_message_contains("conflicting types"));
+}
+
+/* Review board W4-R1 F15: `[[deprecated]] int x;` is diagnosed with
+ * the attribute message (a real peek decides), not a generic one. */
+static void review_attribute_message(void)
+{
+    if (!pt_run("[[deprecated]] int x;\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(pt_message_contains("attribute specifiers"));
+}
+
+/* Review board W4-R1 F1: composed diagnostics must be NUL
+ * terminated; the second declaration's composed message must not
+ * carry trailing garbage (previously an over-read of stale arena
+ * bytes). Assert the exact spelling. */
+static void review_composed_message_terminated(void)
+{
+    /* A KIND clash (typedef name vs object) exercises the composed
+     * diagnostic; `int x; void x;` is a type clash and carries a
+     * different message. */
+    if (!pt_run("typedef int T;\n"
+                "int T;\n")) {
+        return;
+    }
+    SC_TEST_ASSERT(g_pt.errors >= 1u);
+    SC_TEST_ASSERT(pt_message_contains("redeclared as different kind"
+                                       " of symbol: 'T'"));
+}
+
+
 
 const SC_Test sc_parser_test_table[] = {
+    {"parser/review.signed_float", review_signed_float_rejected},
+    {"parser/review.qualified_lone_void", review_qualified_lone_void_rejected},
+    {"parser/review.parameter_storage", review_parameter_storage_rules},
+    {"parser/review.bound_expression", review_bound_expression_binds_nothing},
+    {"parser/review.attribute_message", review_attribute_message},
+    {"parser/review.composed_message", review_composed_message_terminated},
     {"parser.positive.scalars", positive_scalars},
     {"parser.positive.storage", positive_storage},
     {"parser.positive.declarators", positive_declarators},

@@ -124,14 +124,18 @@ size_t sc_decl_stack_count(const SC_DeclStack *stack);
 /*
  * Pushes one op. Copy semantics: the op value is copied; the
  * param_ids view of a FUNCTION op is borrowed from the caller and
- * must stay valid until the matching apply. Growth is checked
- * (SC_OVERFLOW) and preserves the live sequence on failure.
+ * must stay valid until the matching apply. Growth is checked and
+ * preserves the live sequence on failure; the capacity doubling
+ * reports SC_OVERFLOW, and a capacity that can no longer double
+ * reports SC_LIMIT_EXCEEDED.
  */
 SC_Status sc_decl_stack_push(SC_DeclStack *stack, const SC_DeclOp *op);
 
 /*
- * Op at index i. An out of range index aborts the contract; test
- * builds assert.
+ * Op at index i. An out of range index is a caller bug reported as
+ * a fatal diagnostic with a NULL return (the codebase has no abort
+ * mechanism on these paths; the defensive behavior is the documented
+ * contract, matching src/declarator.c).
  */
 const SC_DeclOp *sc_decl_stack_get(const SC_DeclStack *stack, size_t i);
 
@@ -164,8 +168,10 @@ SC_Status sc_decl_stack_rewind(SC_DeclStack *stack, size_t mark);
  * On success out_type_id receives the constructed type id and
  * out_name_id receives the IDENT op's interned name, or 0 when the
  * range is an abstract declarator. out_name_id may be NULL. NULL
- * out_type_id is a contract violation (test builds assert). A range
- * containing more than one IDENT op is SC_DECL_E_SYNTAX.
+ * out_type_id is a contract violation reported as a fatal diagnostic
+ * with SC_DECL_E_SYNTAX (no abort mechanism exists; matching the
+ * implementation). A range containing more than one IDENT op is
+ * SC_DECL_E_SYNTAX.
  *
  * Constraint checks run during application: a function whose return
  * type would be an array or function, an array of functions, a

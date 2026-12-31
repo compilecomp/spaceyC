@@ -271,12 +271,6 @@ static void sc_parser_error_loc(ScParserState *p, SC_SourceLocation location,
 /* ------------------------------------------------------------------ */
 
 /*
- * Pulls the next preprocessed token into the current slot. The old
- * current token moves to the lookahead slot (mark/rewind for the
- * declarator paren decision). Returns false on a resource failure,
- * which sets the parser's oom flag and stops the run.
- */
-/*
  * Pulls the next preprocessed token into the current slot; the
  * lookahead slot is untouched (it stays invalid, holding no token).
  * Returns false on a resource failure, which sets the parser's oom
@@ -599,6 +593,18 @@ static ScLiteral sc_parser_constant(ScParserState *p)
  * append, and a failed growth returns false, which aborts the parse
  * with a resource diagnostic (state is never truncated).
  */
+/* Checked size_t multiplication (ACS 20.6; the scstd/hash.c house
+ * pattern — the growth sites below must not rely on address space
+ * running out first, and the banner claims checked arithmetic). */
+static bool sc_parser_checked_mul(size_t a, size_t b, size_t *out)
+{
+    if (a != 0u && b > SIZE_MAX / a) {
+        return false;
+    }
+    *out = a * b;
+    return true;
+}
+
 static bool sc_parser_grow_frames(ScParserState *p)
 {
     size_t new_cap;
@@ -614,9 +620,16 @@ static bool sc_parser_grow_frames(ScParserState *p)
     if (new_cap == 0u) {
         new_cap = 8u;
     }
-    grown = (ScFrame *)sc_arena_alloc(&p->scratch,
-                                      new_cap * sizeof(ScFrame),
-                                      _Alignof(ScFrame));
+    {
+        size_t bytes = 0u;
+
+        if (!sc_parser_checked_mul(new_cap, sizeof(ScFrame),
+                                   &bytes)) {
+            return false;
+        }
+        grown = (ScFrame *)sc_arena_alloc(&p->scratch, bytes,
+                                          _Alignof(ScFrame));
+    }
     if (grown == NULL) {
         return false;
     }
@@ -662,6 +675,16 @@ static void sc_parser_unwind_frames(ScParserState *p, size_t target_count)
         if (frame->kind == SC_FRAME_PARAMS) {
             (void)sc_symbol_scope_pop(p->symbols);
         }
+        if (frame->kind == SC_FRAME_DECL) {
+            /*
+             * An abandoned declarator's op range is garbage (review
+             * board W4-R1 F10): without this rewind every malformed
+             * declarator's ops persisted below all later watermarks
+             * for the rest of the translation unit (ACS 16.2:
+             * storage retained after final use).
+             */
+            (void)sc_decl_stack_rewind(p->decl_stack, frame->mark_lo);
+        }
         p->frame_count--;
     }
 }
@@ -682,9 +705,16 @@ static bool sc_parser_grow_groups(ScParserState *p, ScFrame *frame)
     if (new_cap == 0u) {
         new_cap = 4u;
     }
-    grown = (ScGroup *)sc_arena_alloc(&p->scratch,
-                                      new_cap * sizeof(ScGroup),
-                                      _Alignof(ScGroup));
+    {
+        size_t bytes = 0u;
+
+        if (!sc_parser_checked_mul(new_cap, sizeof(ScGroup),
+                                   &bytes)) {
+            return false;
+        }
+        grown = (ScGroup *)sc_arena_alloc(&p->scratch, bytes,
+                                          _Alignof(ScGroup));
+    }
     if (grown == NULL) {
         return false;
     }
@@ -712,9 +742,16 @@ static bool sc_parser_grow_params(ScParserState *p, ScFrame *frame)
     if (new_cap == 0u) {
         new_cap = 4u;
     }
-    grown = (uint32_t *)sc_arena_alloc(&p->scratch,
-                                       new_cap * sizeof(uint32_t),
-                                       _Alignof(uint32_t));
+    {
+        size_t bytes = 0u;
+
+        if (!sc_parser_checked_mul(new_cap, sizeof(uint32_t),
+                                   &bytes)) {
+            return false;
+        }
+        grown = (uint32_t *)sc_arena_alloc(&p->scratch, bytes,
+                                           _Alignof(uint32_t));
+    }
     if (grown == NULL) {
         return false;
     }
@@ -740,12 +777,13 @@ static SC_String sc_parser_compose(ScParserState *p, const char *prefix,
     char *buffer;
 
     if (prefix_len > SIZE_MAX - middle.length ||
-        prefix_len + middle.length > SIZE_MAX - suffix_len) {
+        prefix_len + middle.length > SIZE_MAX - suffix_len ||
+        prefix_len + middle.length + suffix_len == SIZE_MAX) {
         return sc_parser_cstr(prefix);
     }
     buffer = (char *)sc_arena_alloc(&p->scratch,
                                     prefix_len + middle.length +
-                                        suffix_len,
+                                        suffix_len + 1u,
                                     1u);
     if (buffer == NULL) {
         p->oom = true;
@@ -760,6 +798,11 @@ static SC_String sc_parser_compose(ScParserState *p, const char *prefix,
     for (size_t i = 0u; i < suffix_len; ++i) {
         buffer[prefix_len + middle.length + i] = suffix[i];
     }
+    /* NUL terminate: every consumer hands message.data to the
+     * cstr-length diagnostic path (review board W4-R1 F1: the exact
+     * allocation left strlen reading stale arena bytes past the
+     * composed text). */
+    buffer[prefix_len + middle.length + suffix_len] = '\0';
     return (SC_String){ .data = buffer,
                         .length = prefix_len + middle.length +
                                   suffix_len };
@@ -1003,8 +1046,18 @@ static bool sc_parser_tag_declaration(ScParserState *p, SC_TypeKind kind,
  * name's type) is returned through spec->base_type with the
  * specifier qualifiers applied.
  */
+/*
+ * Parameter-declaration specifier collection (review board W4-R1):
+ * C23 parameter declarations accept `register` and reject every
+ * other storage class (GCC 14.2 probes: `int f(register int x);`
+ * accepted; `auto`/`static`/`extern`/`typedef` rejected with
+ * "storage class specified for parameter"). The shared file-scope
+ * rules do not apply (auto/register are legal at block scope in
+ * general, but a parameter is not a block declaration).
+ */
 static ScSpecOutcome sc_parser_collect_specifiers(ScParserState *p,
-                                                  ScSpecifiers *spec)
+                                                  ScSpecifiers *spec,
+                                                  bool in_parameters)
 {
     ScStorageCounts storage_counts;
     bool unsupported = false;
@@ -1355,17 +1408,31 @@ specifiers_end:
                                "declaration specifiers");
             return SC_SPEC_DONE_SKIP;
         }
-        if (storage_counts.count_auto > 0u) {
-            sc_parser_error_at(p, &p->cur,
-                               "file-scope declaration specifies "
-                               "'auto'");
-            return SC_SPEC_DONE_SKIP;
-        }
-        if (storage_counts.count_register > 0u) {
-            sc_parser_error_at(p, &p->cur,
-                               "file-scope declaration specifies "
-                               "'register'");
-            return SC_SPEC_DONE_SKIP;
+        if (in_parameters) {
+            /* GCC-probed parameter rule: register is legal; every
+             * other storage class is rejected. */
+            if (storage_counts.count_auto > 0u ||
+                storage_counts.count_static > 0u ||
+                storage_counts.count_extern > 0u ||
+                storage_counts.count_typedef > 0u) {
+                sc_parser_error_at(p, &p->cur,
+                                   "storage class specified for"
+                                   " parameter");
+                return SC_SPEC_DONE_SKIP;
+            }
+        } else {
+            if (storage_counts.count_auto > 0u) {
+                sc_parser_error_at(p, &p->cur,
+                                   "file-scope declaration specifies "
+                                   "'auto'");
+                return SC_SPEC_DONE_SKIP;
+            }
+            if (storage_counts.count_register > 0u) {
+                sc_parser_error_at(p, &p->cur,
+                                   "file-scope declaration specifies "
+                                   "'register'");
+                return SC_SPEC_DONE_SKIP;
+            }
         }
     }
 
@@ -1465,9 +1532,20 @@ specifiers_end:
                     base = SC_TYPE_ID_CHAR; /* plain char is signed */
                 }
             } else if (t->seen_float > 0u) {
-                if (any_builtin != (unsigned)(t->seen_float +
-                                              t->seen_signed +
-                                              t->seen_unsigned)) {
+                /*
+                 * Sign specifiers are forbidden on floating types
+                 * (review board W4-R1; GCC probes reject `signed
+                 * float` and `unsigned float` with "both 'signed'
+                 * and 'float' in declaration specifiers").
+                 */
+                if (sign || unsign) {
+                    sc_parser_error_at(p, &p->cur,
+                                       "both 'signed'/'unsigned' and"
+                                       " 'float' in declaration"
+                                       " specifiers");
+                    return SC_SPEC_DONE_SKIP;
+                }
+                if (any_builtin != (unsigned)t->seen_float) {
                     sc_parser_error_at(p, &p->cur,
                                        "two or more data types in "
                                        "declaration specifiers");
@@ -1481,9 +1559,14 @@ specifiers_end:
                         "long double is unsupported in spaceyc0");
                     return SC_SPEC_DONE_SKIP;
                 }
-                if (any_builtin != (unsigned)(t->seen_double +
-                                              t->seen_signed +
-                                              t->seen_unsigned)) {
+                if (sign || unsign) {
+                    sc_parser_error_at(p, &p->cur,
+                                       "both 'signed'/'unsigned' and"
+                                       " 'double' in declaration"
+                                       " specifiers");
+                    return SC_SPEC_DONE_SKIP;
+                }
+                if (any_builtin != (unsigned)t->seen_double) {
                     sc_parser_error_at(p, &p->cur,
                                        "two or more data types in "
                                        "declaration specifiers");
@@ -2225,13 +2308,17 @@ static bool sc_parser_decl_step(ScParserState *p, size_t frame_ix)
                 if (p->cur.kind != SC_TOKEN_RBRACKET) {
                     /* A literal bound followed by more tokens is a
                      * constant expression: beyond the M4 basic
-                     * form, never approximated. */
+                     * form, never approximated (review board W4-R1:
+                     * this branch previously left bound_ok set and
+                     * bound the declaration with the partial
+                     * literal). */
                     sc_parser_unsupported_at(
                         p, &p->cur,
                         "array bounds beyond integer literals are "
                         "unsupported until milestone M5 (constant "
                         "expressions arrive with M5)");
                     sc_parser_skip_bracket(p);
+                    bound_ok = false;
                 }
             }
         } else {
@@ -2425,7 +2512,7 @@ static bool sc_parser_params_step(ScParserState *p, size_t frame_ix)
 
     /* Start one parameter: specifiers, then an optional declarator.
      * The parameter list continues at the next ',' or ')'. */
-    outcome = sc_parser_collect_specifiers(p, &spec);
+    outcome = sc_parser_collect_specifiers(p, &spec, true);
     if (outcome == SC_SPEC_DONE_SKIP) {
         /* Skip to the list delimiter and keep the list parseable. */
         while (p->cur.kind != SC_TOKEN_RPAREN &&
@@ -2441,6 +2528,38 @@ static bool sc_parser_params_step(ScParserState *p, size_t frame_ix)
             }
         }
         return true;
+    }
+
+    /*
+     * Qualified lone void (review board W4-R1; GCC probe: `int
+     * f(const void);` is rejected with "'void' as only parameter may
+     * not be qualified", while the unqualified lone void is the
+     * prototype-normalized zero-parameter form).
+     */
+    {
+        const SC_Type *record = sc_type_get(p->types, spec.base_type);
+
+        if (record != NULL && record->kind == (uint16_t)SC_TYPE_VOID &&
+            record->qualifiers != SC_TYPE_QUAL_NONE) {
+            sc_parser_error_at(p, &p->cur,
+                               "'void' as only parameter may not be"
+                               " qualified");
+            /* Skip to the list delimiter and keep the list
+             * parseable (mirrors the DONE_SKIP recovery below). */
+            while (p->cur.kind != SC_TOKEN_RPAREN &&
+                   p->cur.kind != SC_TOKEN_COMMA &&
+                   p->cur.kind != SC_TOKEN_EOF) {
+                if (!sc_parser_advance(p)) {
+                    return false;
+                }
+            }
+            if (p->cur.kind == SC_TOKEN_COMMA) {
+                if (!sc_parser_advance(p)) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     if (p->cur.kind == SC_TOKEN_STAR || p->cur.kind == SC_TOKEN_LPAREN ||
@@ -2702,14 +2821,26 @@ SC_Status sc_parser_run(SC_Parser *parser)
                 }
                 continue;
             }
-            if (p->cur.kind == SC_TOKEN_LBRACKET &&
-                p->look_valid && p->look.kind == SC_TOKEN_LBRACKET) {
-                sc_parser_unsupported_at(
-                    p, &p->cur,
-                    "attribute specifiers are unsupported until a "
-                    "later milestone");
-                sc_parser_skip_to_semicolon(p);
-                continue;
+            if (p->cur.kind == SC_TOKEN_LBRACKET) {
+                /* Real peek: the lookahead is not otherwise live at
+                 * the TU top (review board W4-R1 F15: the old
+                 * look_valid test was always false here, so [[...]]
+                 * fell to the generic messages instead of the
+                 * attribute diagnosis). */
+                bool is_attribute = false;
+
+                if (sc_parser_peek(p)) {
+                    is_attribute = p->look.kind == SC_TOKEN_LBRACKET;
+                    sc_parser_drop_look(p);
+                }
+                if (is_attribute) {
+                    sc_parser_unsupported_at(
+                        p, &p->cur,
+                        "attribute specifiers are unsupported until "
+                        "a later milestone");
+                    sc_parser_skip_to_semicolon(p);
+                    continue;
+                }
             }
             if (!sc_token_is_specifier_start(p->cur.kind) &&
                 p->cur.kind != SC_TOKEN_IDENTIFIER) {
@@ -2726,7 +2857,7 @@ SC_Status sc_parser_run(SC_Parser *parser)
                 ScSpecOutcome outcome;
                 size_t tu_ix;
 
-                outcome = sc_parser_collect_specifiers(p, &spec);
+                outcome = sc_parser_collect_specifiers(p, &spec, false);
                 if (outcome == SC_SPEC_DONE_SKIP) {
                     sc_parser_skip_to_semicolon(p);
                     continue;
@@ -2741,15 +2872,22 @@ SC_Status sc_parser_run(SC_Parser *parser)
                     }
                     continue;
                 }
-                if (p->cur.kind == SC_TOKEN_LBRACKET &&
-                    p->look_valid &&
-                    p->look.kind == SC_TOKEN_LBRACKET) {
-                    sc_parser_unsupported_at(
-                        p, &p->cur,
-                        "attribute specifiers are unsupported until "
-                        "a later milestone");
-                    sc_parser_skip_to_semicolon(p);
-                    continue;
+                if (p->cur.kind == SC_TOKEN_LBRACKET) {
+                    bool is_attribute = false;
+
+                    if (sc_parser_peek(p)) {
+                        is_attribute =
+                            p->look.kind == SC_TOKEN_LBRACKET;
+                        sc_parser_drop_look(p);
+                    }
+                    if (is_attribute) {
+                        sc_parser_unsupported_at(
+                            p, &p->cur,
+                            "attribute specifiers are unsupported"
+                            " until a later milestone");
+                        sc_parser_skip_to_semicolon(p);
+                        continue;
+                    }
                 }
                 if (!sc_parser_push_frame(p, SC_FRAME_TU, &tu_ix)) {
                     p->oom = true;

@@ -18,7 +18,7 @@ typedef enum {
     SC_TOKEN_CHAR_CONST,
     SC_TOKEN_STRING_CONST,
 
-    /* 16..95: identifiers and keywords (58 keywords: 17..74) */
+    /* 16..95: identifiers and keywords (58 keywords: 18..75) */
     SC_TOKEN_IDENTIFIER = 16,
     SC_TOKEN_KEYWORD_FIRST = 17,
     SC_TOKEN_KW_AUTO,
@@ -81,7 +81,7 @@ typedef enum {
     SC_TOKEN_KW_TYPEOF_UNQUAL,
     SC_TOKEN_KEYWORD_LAST = SC_TOKEN_KW_TYPEOF_UNQUAL,
 
-    /* 48..95: unused reserved range */
+    /* 76..95: unused reserved range */
 
     /* 96..159: punctuators */
     SC_TOKEN_PUNCT_FIRST = 96,
