@@ -4,6 +4,12 @@ build/
 *.s
 *.a
 coverage/
+# the local fuzz campaign driver (scripts/run_fuzz.sh) builds its
+# ASan candidate into build-asan/; the binary leaked into Git once
+# and the remote deletion (94294d2) removed it. This entry pins the
+# architecture's rule that build outputs stay local: add -A can
+# never re-add the directory.
+build-asan/
 # test and fuzz run artifacts: failure preservation stays local
 # (the testing architecture's artifacts/ note; the wave 4 record
 # untracked these; the wave 5 checkpoint 1 commit accidentally
