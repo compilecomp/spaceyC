@@ -131,6 +131,7 @@ SC_ExprEngine *sc_expr_create(SC_Preprocessor *pp,
     e->typename_fn = NULL;
     e->typename_ctx = NULL;
     e->have_cur = false;
+    e->seed_count = 0u;
     e->latched_error = false;
     e->constant_context = false;
     e->suppress_mode = 0u;
@@ -273,14 +274,58 @@ void sc_expr_diag_unsupported(SC_ExprEngine *e, const SC_Token *tok,
 
 void sc_expr_advance(SC_ExprEngine *e)
 {
-    SC_Status status = sc_pp_next(e->pp, &e->cur);
+    SC_Status status;
 
+    if (e->seed_count > 0u) {
+        /* Caller pre-pulled tokens are consumed first (the
+         * declaration parser hands mid stream tokens over; the
+         * expression.h sc_expr_seed contract). */
+        e->cur = e->seed[0];
+        if (e->seed_count == 2u) {
+            e->seed[0] = e->seed[1];
+        }
+        --e->seed_count;
+        e->have_cur = true;
+        return;
+    }
+    status = sc_pp_next(e->pp, &e->cur);
     if (status != SC_OK) {
         e->have_cur = false;
         e->latched_error = true;
         return;
     }
     e->have_cur = true;
+}
+
+SC_Status sc_expr_seed(SC_ExprEngine *e, const SC_Token *first,
+                       const SC_Token *second)
+{
+    if (e == NULL || first == NULL) {
+        return SC_INVALID_ARGUMENT;
+    }
+    if (e->seed_count != 0u) {
+        return SC_INVALID_ARGUMENT;
+    }
+    e->seed[0] = *first;
+    e->seed_count = 1u;
+    if (second != NULL) {
+        e->seed[1] = *second;
+        e->seed_count = 2u;
+    }
+    return SC_OK;
+}
+
+bool sc_expr_take_leftover(SC_ExprEngine *e, SC_Token *out)
+{
+    if (e == NULL || out == NULL || !e->have_cur) {
+        return false;
+    }
+    /* The lookahead token was pulled but never consumed by the
+     * expression: it belongs to the caller now (the expression.h
+     * contract; the preprocessor stands just past it). */
+    *out = e->cur;
+    e->have_cur = false;
+    return true;
 }
 
 const SC_Token *sc_expr_peek(SC_ExprEngine *e)
@@ -1287,8 +1332,14 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
             e->latched_error = true;
             return SC_ERROR;
         }
-        return reduce_shortcircuit(e, op, op->token_kind, &a,
-                                   &b, &result);
+        if (reduce_shortcircuit(e, op, op->token_kind, &a, &b,
+                                &result) != SC_OK) {
+            return SC_ERROR;
+        }
+        /* Fall through to the common result push: the short
+         * circuit reducer fills result but must not bypass the
+         * push (the driver probe found the unbalanced stack). */
+        break;
     }
     case SC_XOP_COND_MID: {
         SC_Value false_v;
@@ -1830,24 +1881,36 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 e->latched_error = true;
                 break;
             case SC_TOKEN_LPAREN: {
+                uint32_t type_id = 0u;
+                ScExprOp op;
+
+                /*
+                 * Consume the '(' FIRST: the cast versus group
+                 * decision must look at the token after it (the
+                 * C2 review input found the decision testing the
+                 * '(' itself, which made every cast a group and
+                 * the callback unreachable).
+                 */
+                sc_expr_advance(e);
                 if (starts_type(e)) {
                     /* A cast: the type name callback consumes
                      * through the matching ')'. */
-                    uint32_t type_id = 0u;
-                    ScExprOp op;
-
                     if (e->typename_fn == NULL) {
                         sc_expr_diag_unsupported(
                             e, tok, "cast expression", "M6");
                         e->latched_error = true;
                         break;
                     }
-                    sc_expr_advance(e);
                     if (e->typename_fn(e->typename_ctx, &type_id)
                         != SC_OK) {
                         e->latched_error = true;
                         break;
                     }
+                    /* The callback consumed the type name and the
+                     * ')' directly from the preprocessor: this
+                     * lookahead is stale and must be refetched
+                     * (found by the sizeof driver probe). */
+                    e->have_cur = false;
                     op.token_kind = SC_XOP_CAST;
                     op.precedence = PR_UNARY;
                     op.flags = SC_OPF_PREFIX;
@@ -1861,21 +1924,20 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     expect_operand = true;
                     break;
                 }
-                {
-                    ScExprOp op;
-
-                    op.token_kind = SC_XOP_GROUP;
-                    op.precedence = 0u;
-                    op.flags = SC_OPF_NONE;
-                    op.file_id = tok->file_id;
-                    op.offset = tok->offset;
-                    op.aux_a = 0u;
-                    op.aux_b = 0u;
-                    if (sc_expr_push_op(e, &op) != SC_OK) {
-                        return SC_OUT_OF_MEMORY;
-                    }
+                op.token_kind = SC_XOP_GROUP;
+                op.precedence = 0u;
+                op.flags = SC_OPF_NONE;
+                op.file_id = tok->file_id;
+                op.offset = tok->offset;
+                op.aux_a = 0u;
+                op.aux_b = 0u;
+                if (sc_expr_push_op(e, &op) != SC_OK) {
+                    return SC_OUT_OF_MEMORY;
                 }
-                sc_expr_advance(e);
+                /* The '(' was already consumed above: no second
+                 * advance (the double pull skipped the first
+                 * token of every plain group, found by the
+                 * group test). */
                 expect_operand = true;
                 break;
             }
@@ -1914,6 +1976,9 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                                 e->latched_error = true;
                                 break;
                             }
+                            /* The callback consumed through ')':
+                             * refetch the lookahead. */
+                            e->have_cur = false;
                             {
                                 const SC_Type *rec = sc_type_get(
                                     e->types, type_id);
@@ -2116,11 +2181,23 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
             continue;
         }
         if (kind == SC_TOKEN_RPAREN) {
-            /* Close the innermost group paren. A cast consumed
-             * its own ')' through the type name callback. */
-            if (e->ops_count > 0u
-                && e->ops[e->ops_count - 1u].token_kind
-                       == SC_XOP_GROUP) {
+            /*
+             * Close the innermost group paren: reduce everything
+             * above the group marker first, then pop it. A ')'
+             * with no group anywhere in the stack is the caller's
+             * terminator. A cast consumed its own ')' through the
+             * type name callback.
+             */
+            size_t gi;
+            bool has_group = false;
+
+            for (gi = e->ops_count; gi > 0u; --gi) {
+                if (e->ops[gi - 1u].token_kind == SC_XOP_GROUP) {
+                    has_group = true;
+                    break;
+                }
+            }
+            if (has_group) {
                 if (reduce_above(e, SC_XOP_GROUP) != SC_OK) {
                     return SC_ERROR;
                 }
@@ -2302,16 +2379,15 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                  * (a terminator like ';' or '}'). */
                 break;
             }
-            if (entry == ENTRY_CONSTANT && prec == PR_COMMA) {
-                sc_expr_diag_error(
-                    e, tok,
-                    "the comma operator is not allowed in a "
-                    "constant expression");
-                e->latched_error = true;
+            if (prec == PR_COMMA && entry != ENTRY_EXPRESSION) {
+                /* A depth zero comma ends the expression in the
+                 * constant and assignment entries (C23 grammar:
+                 * the constant expression and the assignment
+                 * expression stop before the comma operator; the
+                 * static_assert message form and the initializer
+                 * lists rely on this). The comma is the caller's
+                 * token: it stays in the leftover lookahead. */
                 break;
-            }
-            if (entry == ENTRY_ASSIGNMENT && prec == PR_COMMA) {
-                break; /* the caller's comma */
             }
             if (entry == ENTRY_CONSTANT
                 && (tok_is_assign(kind))) {
@@ -2468,10 +2544,26 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
  */
 static SC_Status begin_expression(SC_ExprEngine *e)
 {
+    /*
+     * The stacks are rebuilt per expression: they live inside the
+     * per expression scratch mark, and the rewind at the end of
+     * every expression releases their storage. Keeping the old
+     * pointers would leave them dangling into arena space the
+     * next allocation reuses (the parser test process found the
+     * corruption; a single shot driver did not).
+     */
+    e->ops = NULL;
     e->ops_count = 0u;
+    e->ops_cap = 0u;
+    e->vals = NULL;
     e->vals_count = 0u;
+    e->vals_cap = 0u;
     e->latched_error = false;
     e->suppress_mode = 0u;
+    /* The caller's seeded tokens SURVIVE the entry: they are the
+     * handoff contract (sc_expr_seed) and are consumed by the
+     * parse's first pulls; clearing them here would lose the
+     * parser's pre-pulled tokens (found by the driver probes). */
     e->have_cur = false;
     e->stat_expressions = e->stat_expressions + 1u;
     return SC_OK;

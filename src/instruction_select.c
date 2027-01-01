@@ -1185,6 +1185,8 @@ static SC_Status sel_emit_step(SC_Selector *sel,
                                uint8_t result_width,
                                const SC_Value *a,
                                const SC_Value *b,
+                               bool b_present,
+                               const SC_Value *imm_source,
                                SC_ResourceId result_resource,
                                uint32_t label_id,
                                SC_Instruction *record)
@@ -1308,8 +1310,18 @@ static SC_Status sel_emit_step(SC_Selector *sel,
             /* The description convention: the immediate of the
              * operation, B for binary operations, A for MOVE and
              * STORE. */
-            const SC_Value *desc = b != NULL
-                && b->kind == SC_LOC_IMMEDIATE ? b : a;
+            /*
+             * The immediate source: B for the binary
+             * with-immediate forms, the ORIGINAL A operand for
+             * MOVE and STORE. Only a PRESENT b participates (a
+             * NULL b's working copy is a zero placeholder that
+             * hijacked every MOVE of an immediate), and the
+             * original A survives A's own materialization into a
+             * register (the wave 5 selector tests found both).
+             */
+            const SC_Value *desc = b_present
+                && b->kind == SC_LOC_IMMEDIATE ? b
+                : (imm_source != NULL ? imm_source : a);
             uint8_t access = slot_width != 0u ? slot_width
                 : (pin != 0u ? pin : width);
 
@@ -1428,6 +1440,8 @@ static SC_Status sel_emit_recipe(SC_Selector *sel,
                                  uint8_t result_width,
                                  const SC_Value *a,
                                  const SC_Value *b,
+                                 bool b_present,
+                                 const SC_Value *imm_source,
                                  SC_ResourceId result_resource,
                                  uint32_t label_id)
 {
@@ -1439,6 +1453,7 @@ static SC_Status sel_emit_recipe(SC_Selector *sel,
         SC_Status status = sel_emit_step(sel,
                                          &rule->recipe[step_index],
                                          width, result_width, a, b,
+                                         b_present, imm_source,
                                          result_resource, label_id,
                                          &record);
 
@@ -1466,6 +1481,10 @@ static SC_Status sel_emit_forced(SC_Selector *sel,
                                  SC_ResourceId result_resource)
 {
     return sel_emit_recipe(sel, rule, width, result_width, a, b,
+                           b != NULL,
+                           a != NULL && a->kind == SC_LOC_IMMEDIATE
+                               ? a
+                               : NULL,
                            result_resource, 0u);
 }
 
@@ -1941,7 +1960,17 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
     if (b != NULL) {
         b_work = *b;
     } else {
+        /* No B operand. The placeholder must NOT masquerade as a
+         * zero immediate: the recipe IMM slot resolves B first
+         * for the binary with-immediate forms, and a fake
+         * immediate 0 hijacked every MOVE of an immediate (the
+         * wave 5 selector test found the clobber). A stack
+         * sentinel with no live slot can never match any recipe
+         * source check. */
         sel_value_init(&b_work);
+        b_work.kind = SC_LOC_STACK;
+        b_work.location = -1;
+        b_work.u.slot = UINT32_MAX;
     }
 
     produces_result = op != SC_SEMOP_BRANCH && op != SC_SEMOP_JUMP
@@ -2251,7 +2280,12 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
      * the requests through the move callback; instantiate the
      * recipe (the spool owns the appended counter). */
     status = sel_emit_recipe(sel, rule, width, result_width, &a_work,
-                             &b_work, produces_result
+                             &b_work, b != NULL,
+                             a != NULL
+                                 && a->kind == SC_LOC_IMMEDIATE
+                                     ? a
+                                     : NULL,
+                             produces_result
                                  ? result_resource
                                  : SC_RESOURCE_INVALID,
                              label_id);
@@ -2378,9 +2412,14 @@ SC_Status sc_selector_emit(SC_Selector *sel, SC_SemanticOp op,
     }
 
     op_unsigned = sel_result_unsigned(op, a, b);
-    if (op == SC_SEMOP_BRANCH) {
-        /* A direct BRANCH call derives the signedness from the
-         * compared operands (the engine's descriptor flags). */
+    if (op == SC_SEMOP_BRANCH
+        || (op >= SC_SEMOP_CMP_LT && op <= SC_SEMOP_CMP_NE)) {
+        /* A direct BRANCH call and every CMP_* emission derive
+         * the signedness from the compared OPERANDS (the
+         * descriptor flags), never from the int typed result
+         * (the file header contract; the wave 5 selector test
+         * found the unsigned compare selecting the signed
+         * condition). */
         bool a_unsigned = a != NULL
             && (a->flags & SC_VALUE_UNSIGNED) != 0u;
         bool b_unsigned = b != NULL

@@ -91,6 +91,8 @@ typedef struct SC_ExprEngine {
     void *typename_ctx;
     SC_Token cur;               /* one token lookahead */
     bool have_cur;              /* cur is valid (entry pull) */
+    SC_Token seed[2];           /* caller pre-pulled tokens */
+    uint8_t seed_count;
     bool latched_error;         /* diagnosed; emit nothing more */
     bool constant_context;      /* parse entry mode */
     /*

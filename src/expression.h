@@ -101,6 +101,32 @@ SC_Status sc_expr_set_typename_parser(SC_ExprEngine *engine,
                                       void *context);
 
 /*
+ * Seeds the engine's token stream with up to two tokens the caller
+ * already pulled from the preprocessor (the declaration parser
+ * keeps a current token plus one lookahead; when it hands an
+ * expression to the engine mid stream, the preprocessor stands
+ * ahead of the tokens the engine must see first). The seeds are
+ * consumed before any fresh pull. Seeds are cleared by the next
+ * parse entry; seeding twice without parsing is a caller error
+ * (SC_INVALID_ARGUMENT). NULL first is rejected; NULL second
+ * means only one seed.
+ */
+SC_Status sc_expr_seed(SC_ExprEngine *engine, const SC_Token *first,
+                       const SC_Token *second);
+
+/*
+ * Takes back the engine's unconsumed lookahead token after a
+ * parse: the one token the engine pulled beyond the expression's
+ * end (the terminator that stopped it). Returns true and fills
+ * *out when a leftover exists (the preprocessor stands just past
+ * it; the CALLER now owns the token and must not pull it again);
+ * false when the engine consumed to end of input. The declaration
+ * parser uses this to restore its current token after an
+ * expression parse without losing the terminator.
+ */
+bool sc_expr_take_leftover(SC_ExprEngine *engine, SC_Token *out);
+
+/*
  * Constant expression result. is_constant is false when the
  * expression was syntactically valid but is not an integer
  * constant expression under C23 rules (a non constant operand, an

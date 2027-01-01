@@ -584,11 +584,17 @@ static void negative_static_assert(void)
     }
     SC_TEST_ASSERT(pt_message_contains("static assertion failed"));
     SC_TEST_ASSERT(pt_message_contains("why"));
+    /*
+     * M5: a full constant expression condition is accepted; the
+     * one argument form without the message parses and the
+     * assertion passes (gcc 14.2 -std=c23 -pedantic-errors
+     * accepts `static_assert(1+1);`).
+     */
     if (!pt_run("static_assert(1+1);\n")) {
         return;
     }
-    SC_TEST_ASSERT(g_pt.errors >= 1u);
-    SC_TEST_ASSERT(pt_message_contains("M5"));
+    SC_TEST_ASSERT(g_pt.errors == 0u);
+    SC_TEST_ASSERT(!pt_message_contains("M5"));
 }
 
 /* ---- unsupported constructs are diagnosed ------------------------------ */
@@ -657,11 +663,24 @@ static void unsupported_modern_keywords(void)
 
 static void unsupported_vla(void)
 {
+    /*
+     * M5: constant expression bounds parse; a NON constant bound
+     * (an object reference) stays rejected as not an integer
+     * constant expression (probed: gcc rejects `int n; int a[n];`
+     * with "size of array 'a' is not an integer constant
+     * expression").
+     */
     if (!pt_run("int a[3+4];\n")) {
         return;
     }
+    SC_TEST_ASSERT(g_pt.errors == 0u);
+    if (!pt_run("int n;\n"
+                "int a[n];\n")) {
+        return;
+    }
     SC_TEST_ASSERT(g_pt.errors >= 1u);
-    SC_TEST_ASSERT(pt_message_contains("M5"));
+    SC_TEST_ASSERT(pt_message_contains(
+        "not an integer constant expression"));
 }
 
 /* ---- recovery ---------------------------------------------------------- */
@@ -1191,12 +1210,19 @@ static void review_parameter_storage_rules(void)
  * the declaration must now bind nothing. */
 static void review_bound_expression_binds_nothing(void)
 {
+    /*
+     * M5 flipped this review case: the bound expression now binds
+     * a as int[7], so the redeclaration `int a[3]` is a genuine
+     * conflicting types error (the M4 era left a unbound and the
+     * conflict never fired). The conflict diagnostic IS the M5
+     * expectation.
+     */
     if (!pt_run("int a[3+4];\n"
                 "int a[3];\n")) {
         return;
     }
     SC_TEST_ASSERT(g_pt.errors >= 1u);
-    SC_TEST_ASSERT(!pt_message_contains("conflicting types"));
+    SC_TEST_ASSERT(pt_message_contains("conflicting types"));
 }
 
 /* Review board W4-R1 F15: `[[deprecated]] int x;` is diagnosed with

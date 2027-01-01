@@ -76,7 +76,12 @@ bool sc_expr_type_unsigned(SC_ExprEngine *e, uint32_t type_id)
         return true;
     }
     if (rec->kind == SC_TYPE_INTEGER || rec->kind == SC_TYPE_CHAR) {
-        return rec->aux_id == SC_TYPE_SIGN_UNSIGNED;
+        /* The sign lives in the masked low bits; INTEGER rows also
+         * carry the long long rank bit (src/type.h aux packing; the
+         * expression test found the unmasked comparison reporting
+         * unsigned long long literals as signed). */
+        return (rec->aux_id & SC_TYPE_AUX_SIGN_MASK)
+            == (uint32_t)SC_TYPE_SIGN_UNSIGNED;
     }
     return false;
 }
@@ -317,7 +322,10 @@ static bool const_parse_suffix(const char *s, size_t len, size_t at,
         char c = s[i];
 
         if (c == 'u' || c == 'U') {
-            if (saw_u || saw_z) {
+            /* u combines with z in both orders (uz and zu) but
+             * never repeats (the expression test found the zu
+             * order rejected by an over strict guard). */
+            if (saw_u) {
                 return false;
             }
             saw_u = true;

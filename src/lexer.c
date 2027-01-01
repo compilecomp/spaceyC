@@ -404,11 +404,17 @@ static size_t sc_lexer_scan_pp_number(SC_LexerState *lx, size_t start,
         }
         if (c == (unsigned char)'u' || c == (unsigned char)'U' ||
             c == (unsigned char)'l' || c == (unsigned char)'L' ||
-            c == (unsigned char)'f' || c == (unsigned char)'F') {
-            /* suffix letters consume greedily in valid orders; the
-             * pp-number grammar allows any of them, and suffix-order
-             * validation is semantic (wave 2+). Scan them as part of
-             * the pp-number. */
+            c == (unsigned char)'f' || c == (unsigned char)'F' ||
+            c == (unsigned char)'z' || c == (unsigned char)'Z') {
+            /*
+             * Suffix letters consume greedily in valid orders; the
+             * pp-number grammar allows any of them, and suffix
+             * order validation is semantic (wave 2+). z/Z are the
+             * C23 size_t suffix family (z, uz, zu; the M5 constant
+             * layer types them; the expression tests found the
+             * gap that split `1zu` into a number and an
+             * identifier).
+             */
             ++pos;
             continue;
         }

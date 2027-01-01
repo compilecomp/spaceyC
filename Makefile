@@ -61,6 +61,10 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/regalloc/regalloc_test.c \
             tests/backend/instruction_test.c \
             tests/backend/assembly_test.c \
+            tests/selector/select_test.c \
+            tests/backend/effects_test.c \
+            tests/target/target_test.c \
+            tests/parser/expression_test.c \
             tests/unit/process_test.c \
             tests/unit/manifest_test.c \
             tests/unit/adapter_test.c \

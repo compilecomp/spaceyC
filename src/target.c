@@ -180,12 +180,28 @@ static int sc_target_width_index(uint8_t width_bytes)
     }
 }
 
-/* Maps an access width to the register mask bit used by the
- * generated constraint tables (bit 0 for one byte through bit 3 for
- * eight bytes). Returns -1 for any other width. */
+/*
+ * Maps an access width to the register mask bit used by the
+ * generated constraint tables. The pinned schema
+ * (src/target_x86_64.h): bit i means class i, and the classes are
+ * INT8 bit 0, INT16 bit 1, INT32 bit 2, INT64 bit 3 (the wave 5
+ * target test found the index convention leaking here: width 8
+ * must be bit 3, not 0). Returns -1 for any other width.
+ */
 static int sc_target_width_bit(uint8_t width_bytes)
 {
-    return sc_target_width_index(width_bytes);
+    switch (width_bytes) {
+    case 1u:
+        return 0;
+    case 2u:
+        return 1;
+    case 4u:
+        return 2;
+    case 8u:
+        return 3;
+    default:
+        return -1;
+    }
 }
 
 /* Opcode table index, or -1 outside the described opcode range. */

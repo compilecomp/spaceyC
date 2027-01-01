@@ -97,7 +97,16 @@ typedef struct {
  * Sign codes stored in aux_id for CHAR and INTEGER rows. Plain char,
  * signed char, and unsigned char are three distinct C types, so they
  * are three distinct records even though all have size 1.
+ *
+ * INTEGER rows additionally carry the long long rank bit in aux_id
+ * (src/type.c: 0 marks the size's primary rank, bit 2 marks the long
+ * long rank, because long and long long share size 8 on LP64 and the
+ * rank must stay recoverable from the record). Consumers read the
+ * sign through SC_TYPE_AUX_SIGN_MASK; CHAR aux stays the plain sign
+ * code.
  */
+#define SC_TYPE_AUX_SIGN_MASK   ((uint32_t)3u)
+#define SC_TYPE_AUX_RANK_LLONG  ((uint32_t)1u << 2)
 typedef enum {
     SC_TYPE_SIGN_SIGNED = 0,
     SC_TYPE_SIGN_UNSIGNED,

@@ -33,6 +33,14 @@ extern const SC_Test sc_instruction_test_table[];
 extern const size_t sc_instruction_test_table_count;
 extern const SC_Test sc_assembly_test_table[];
 extern const size_t sc_assembly_test_table_count;
+extern const SC_Test sc_target_test_table[];
+extern const size_t sc_target_test_table_count;
+extern const SC_Test sc_select_test_table[];
+extern const size_t sc_select_test_table_count;
+extern const SC_Test sc_effects_test_table[];
+extern const size_t sc_effects_test_table_count;
+extern const SC_Test sc_expression_test_table[];
+extern const size_t sc_expression_test_table_count;
 
 extern const SC_Test sc_arena_test_table[];
 extern const size_t sc_arena_test_table_count;
@@ -297,6 +305,22 @@ __attribute__((constructor)) static void sc_registry_fill(void)
                        &sc_backend_tests_count, "assembly",
                        sc_assembly_test_table,
                        sc_assembly_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "target",
+                       sc_target_test_table,
+                       sc_target_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "select",
+                       sc_select_test_table,
+                       sc_select_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "effects",
+                       sc_effects_test_table,
+                       sc_effects_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "expression",
+                       sc_expression_test_table,
+                       sc_expression_test_table_count);
 
     sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
                        &sc_ctest_tests_count, "process",

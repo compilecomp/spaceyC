@@ -38,6 +38,8 @@
  */
 
 #include "parser.h"
+#include "expression.h"
+#include "scstd/arena.h"
 
 #include "declarator.h"
 #include "interner.h"
@@ -168,6 +170,8 @@ typedef struct {
     bool owns_decl_stack;       /* true when this parser created it */
 
     SC_Arena scratch;      /* frame stacks, group arrays, param ids */
+    SC_Arena expr_scratch; /* the expression engine's scratch */
+    SC_ExprEngine *expr;   /* constant expression engine (M5) */
 
     SC_Token cur;          /* current token */
     SC_Token look;         /* one token lookahead */
@@ -348,239 +352,6 @@ static void sc_parser_resolve_interner(ScParserState *p)
     }
     p->interner = sc_pp_interner(p->pp);
     p->interner_resolved = true;
-}
-
-/* ------------------------------------------------------------------ */
-/* Integer and character literals (M4 basic constant forms)           */
-/* ------------------------------------------------------------------ */
-
-/*
- * Parsed value of an integer literal or character constant in the
- * M4 basic form (design 1.4: static_assert "required in basic
- * form"; array bounds likewise). Operator-bearing constant
- * expressions are diagnosed as unsupported until milestone M5.
- *
- * Multi character constants and prefixed string forms never reach
- * this path as valid values: a multi character constant is
- * implementation defined and is diagnosed as unsupported here
- * rather than approximated (the deviation is recorded in plan.md).
- */
-typedef struct {
-    bool ok;             /* parsed as a basic constant */
-    bool unsupported;    /* recognized constant form beyond M4 */
-    uint64_t value;
-} ScLiteral;
-
-/*
- * Parses one pp-number spelling as a C23 integer literal: decimal,
- * octal, hexadecimal (0x), or binary (0b) digits with ' separators
- * (C23 6.4.4.1), optional suffix combinations of u/U and l/L/ll/LL
- * in their legal orders. Accumulates in uint64 with overflow
- * detection; the caller applies the range limit it needs.
- */
-static ScLiteral sc_parse_integer_literal(SC_String spelling)
-{
-    ScLiteral result;
-    const char *s = spelling.data;
-    size_t n = spelling.length;
-    size_t i = 0u;
-    int base = 10;
-    bool overflow = false;
-    bool last_digit = false;
-    bool last_separator = false;
-
-    result.ok = false;
-    result.unsupported = false;
-    result.value = 0u;
-
-    if (n == 0u) {
-        return result;
-    }
-
-    /* Base prefix. */
-    if (s[0] == '0' && n > 1u &&
-        (s[1] == 'x' || s[1] == 'X')) {
-        base = 16;
-        i = 2u;
-        last_separator = true; /* no digit yet after the prefix */
-    } else if (s[0] == '0' && n > 1u &&
-               (s[1] == 'b' || s[1] == 'B')) {
-        base = 2;
-        i = 2u;
-        last_separator = true;
-    } else if (s[0] == '0' && n > 1u) {
-        base = 8;
-        i = 1u;
-        last_separator = false;
-        last_digit = true; /* the leading 0 counts as a digit */
-    } else {
-        i = 0u;
-    }
-
-    /* Digits with C23 digit separators: a separator is legal only
-     * strictly between two digits of the same literal. */
-    for (; i < n; ++i) {
-        char c = s[i];
-        int digit = -1;
-
-        if (c == '\'' ) {
-            if (!last_digit || last_separator) {
-                return result; /* leading, doubled, or trailing ' */
-            }
-            last_separator = true;
-            continue;
-        }
-        if (c >= '0' && c <= '9') {
-            digit = c - '0';
-        } else if (c >= 'a' && c <= 'f') {
-            digit = c - 'a' + 10;
-        } else if (c >= 'A' && c <= 'F') {
-            digit = c - 'A' + 10;
-        }
-        if (digit < 0 || digit >= base) {
-            break; /* suffix starts here (or invalid, caught below) */
-        }
-        last_digit = true;
-        last_separator = false;
-        {
-            uint64_t scaled = result.value * (uint64_t)base;
-            uint64_t added = scaled + (uint64_t)digit;
-            if ((scaled / (uint64_t)base != result.value) ||
-                added < scaled) {
-                overflow = true;
-            }
-            result.value = added;
-        }
-    }
-    if (!last_digit || last_separator) {
-        return result; /* no digits, or a trailing separator */
-    }
-
-    /*
-     * Suffix (C23 6.4.4.1): either order of the u and the l/ll
-     * groups is legal: u, l, ll, ul, lu, ull, llu (case preserved
-     * within each group: ll or LL, never lL or Ll).
-     */
-    if (i < n) {
-        bool has_u = false;
-        bool has_l = false;
-
-        if (s[i] == 'u' || s[i] == 'U') {
-            has_u = true;
-            ++i;
-        }
-        if (i < n && (s[i] == 'l' || s[i] == 'L')) {
-            has_l = true;
-            ++i;
-            if (i < n && (s[i] == 'l' || s[i] == 'L')) {
-                if (s[i] != s[i - 1]) {
-                    return result; /* lL or Ll: invalid mixed case */
-                }
-                ++i; /* ll/LL */
-            }
-        }
-        if (!has_u && i < n && (s[i] == 'u' || s[i] == 'U')) {
-            has_u = true;
-            ++i; /* the llu/lu order */
-        }
-        if (i < n) {
-            return result; /* trailing junk (float suffix, etc.) */
-        }
-        (void)has_u;
-        (void)has_l;
-    }
-
-    if (overflow) {
-        result.unsupported = true; /* beyond the 64-bit basic form */
-        return result;
-    }
-    result.ok = true;
-    return result;
-}
-
-/*
- * Parses one character constant spelling (quotes included by the
- * preprocessor spelling service) into its numeric value. Simple
- * escapes and a single character are the M4 basic form; a multi
- * character constant is marked unsupported (implementation defined;
- * never approximated).
- */
-static ScLiteral sc_parse_char_literal(SC_String spelling)
-{
-    ScLiteral result;
-    const char *s = spelling.data;
-    size_t n = spelling.length;
-    size_t i = 1u; /* skip the opening quote */
-
-    result.ok = false;
-    result.unsupported = false;
-    result.value = 0u;
-
-    if (n < 3u || s[0] != '\'') {
-        return result;
-    }
-
-    if (s[i] == '\\') {
-        ++i;
-        if (i >= n) {
-            return result;
-        }
-        switch (s[i]) {
-        case 'n': result.value = 10u; break;
-        case 't': result.value = 9u; break;
-        case 'r': result.value = 13u; break;
-        case '0': result.value = 0u; break;
-        case '\\': result.value = 92u; break;
-        case '\'': result.value = 39u; break;
-        case '"': result.value = 34u; break;
-        case 'a': result.value = 7u; break;
-        case 'b': result.value = 8u; break;
-        case 'f': result.value = 12u; break;
-        case 'v': result.value = 11u; break;
-        default:
-            /* Hex/octal/other escapes are beyond the basic form. */
-            result.unsupported = true;
-            return result;
-        }
-        ++i;
-    } else {
-        /* Raw byte; UTF-8 multi-byte characters are unsupported. */
-        if ((unsigned char)s[i] >= 0x80u) {
-            result.unsupported = true;
-            return result;
-        }
-        result.value = (uint64_t)(unsigned char)s[i];
-        ++i;
-    }
-
-    if (i + 1u != n || s[i] != '\'') {
-        result.unsupported = true; /* multi character constant */
-        return result;
-    }
-    result.ok = true;
-    return result;
-}
-
-/* Evaluates the current token as an M4 basic constant. */
-static ScLiteral sc_parser_constant(ScParserState *p)
-{
-    SC_String spelling;
-    ScLiteral literal;
-
-    literal.ok = false;
-    literal.unsupported = false;
-    literal.value = 0u;
-
-    if (!sc_parser_spelling(p, &spelling)) {
-        return literal;
-    }
-    if (p->cur.kind == SC_TOKEN_PP_NUMBER) {
-        return sc_parse_integer_literal(spelling);
-    }
-    if (p->cur.kind == SC_TOKEN_CHAR_CONST) {
-        return sc_parse_char_literal(spelling);
-    }
-    return literal;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1878,6 +1649,228 @@ static bool sc_parser_object_type_ok(ScParserState *p,
 /* ------------------------------------------------------------------ */
 /* Declarator scan (frame machine, no host recursion)                 */
 /* ------------------------------------------------------------------ */
+/* M5 constant expressions (design 2.3, 2.4)                          */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The type name callback (expression.h SC_TypeNameFn contract):
+ * parses one C23 type name from the ENGINE's token position,
+ * pulling directly from the preprocessor (the engine and this
+ * callback share the pp stream; the parser's own cur/look are
+ * resynchronized after the whole expression parse). The M5 form
+ * covers the builtin scalar specifier sets plus pointer suffixes;
+ * array, function, and tag type names stay diagnosed as
+ * unsupported until their milestones (the parser's full specifier
+ * collector operates on p->cur and cannot run mid expression).
+ */
+static SC_Status sc_parser_typename(void *context,
+                                    uint32_t *out_type_id)
+{
+    ScParserState *p = (ScParserState *)context;
+    SC_Token tok;
+    bool saw_void = false;
+    bool saw_char = false;
+    bool saw_short = false;
+    bool saw_int = false;
+    unsigned longs = 0u;
+    bool saw_signed = false;
+    bool saw_unsigned = false;
+    bool saw_bool = false;
+    bool saw_float = false;
+    bool saw_double = false;
+    uint32_t type_id = SC_TYPE_ID_NONE;
+    SC_Status status = sc_pp_next(p->pp, &tok);
+
+    if (status != SC_OK) {
+        return SC_ERROR;
+    }
+    for (;;) {
+        switch (tok.kind) {
+        case SC_TOKEN_KW_VOID:
+            saw_void = true;
+            break;
+        case SC_TOKEN_KW_CHAR:
+            saw_char = true;
+            break;
+        case SC_TOKEN_KW_SHORT:
+            saw_short = true;
+            break;
+        case SC_TOKEN_KW_INT:
+            saw_int = true;
+            break;
+        case SC_TOKEN_KW_LONG:
+            ++longs;
+            break;
+        case SC_TOKEN_KW_SIGNED:
+            saw_signed = true;
+            break;
+        case SC_TOKEN_KW_UNSIGNED:
+            saw_unsigned = true;
+            break;
+        case SC_TOKEN_KW_BOOL:
+        case SC_TOKEN_KW__BOOL:
+            saw_bool = true;
+            break;
+        case SC_TOKEN_KW_FLOAT:
+            saw_float = true;
+            break;
+        case SC_TOKEN_KW_DOUBLE:
+            saw_double = true;
+            break;
+        case SC_TOKEN_KW_CONST:
+        case SC_TOKEN_KW_VOLATILE:
+        case SC_TOKEN_KW_RESTRICT:
+            break; /* qualifiers: accepted, M5 records them not */
+        default:
+            goto specifiers_done;
+        }
+        status = sc_pp_next(p->pp, &tok);
+        if (status != SC_OK) {
+            return SC_ERROR;
+        }
+    }
+specifiers_done:
+    if (saw_double) {
+        if (longs != 0u) {
+            sc_parser_error_at(p, &tok,
+                               "long double is unsupported in a "
+                               "type name until milestone M9");
+            return SC_ERROR;
+        }
+        type_id = SC_TYPE_ID_DOUBLE;
+    } else if (saw_float) {
+        type_id = SC_TYPE_ID_FLOAT;
+    } else if (saw_bool) {
+        type_id = SC_TYPE_ID_BOOL;
+    } else if (saw_void) {
+        type_id = SC_TYPE_ID_VOID;
+    } else if (saw_char) {
+        type_id = saw_unsigned ? SC_TYPE_ID_UCHAR
+               : saw_signed && saw_int ? SC_TYPE_ID_SCHAR
+               : SC_TYPE_ID_CHAR;
+    } else if (longs >= 2u) {
+        type_id = saw_unsigned ? SC_TYPE_ID_ULLONG
+                               : SC_TYPE_ID_LLONG;
+    } else if (longs == 1u) {
+        type_id = saw_unsigned ? SC_TYPE_ID_ULONG
+                               : SC_TYPE_ID_LONG;
+    } else if (saw_short) {
+        type_id = saw_unsigned ? SC_TYPE_ID_USHORT
+                               : SC_TYPE_ID_SHORT;
+    } else if (saw_int || saw_signed || saw_unsigned) {
+        type_id = saw_unsigned ? SC_TYPE_ID_UINT
+                               : SC_TYPE_ID_INT;
+    } else {
+        type_id = SC_TYPE_ID_INT;
+    }
+
+    /* Pointer suffixes (the M5 abstract declarator form). */
+    while (tok.kind == SC_TOKEN_STAR) {
+        if (sc_type_pointer(p->types, type_id, 0u, &type_id)
+            != SC_OK) {
+            p->oom = true;
+            return SC_ERROR;
+        }
+        status = sc_pp_next(p->pp, &tok);
+        if (status != SC_OK) {
+            return SC_ERROR;
+        }
+        while (tok.kind == SC_TOKEN_KW_CONST
+               || tok.kind == SC_TOKEN_KW_VOLATILE
+               || tok.kind == SC_TOKEN_KW_RESTRICT) {
+            status = sc_pp_next(p->pp, &tok);
+            if (status != SC_OK) {
+                return SC_ERROR;
+            }
+        }
+    }
+    if (tok.kind != SC_TOKEN_RPAREN) {
+        sc_parser_error_at(p, &tok,
+                           "unsupported type name form until a "
+                           "later milestone (arrays, function "
+                           "types, and tags in type names)");
+        return SC_ERROR;
+    }
+    *out_type_id = type_id;
+    return SC_OK;
+}
+
+/*
+ * Returns the parser's constant expression engine, creating it on
+ * first use (the interner is resolved by then: the TU loop has
+ * pulled tokens). Constant only mode: no selector, no spool.
+ */
+static SC_ExprEngine *sc_parser_expr(ScParserState *p)
+{
+    if (p->expr != NULL) {
+        return p->expr;
+    }
+    sc_parser_resolve_interner(p);
+    p->expr = sc_expr_create(p->pp, p->interner, p->types,
+                             p->symbols, NULL, NULL,
+                             &p->expr_scratch);
+    if (p->expr != NULL) {
+        (void)sc_expr_set_typename_parser(p->expr,
+                                          sc_parser_typename, p);
+    }
+    return p->expr;
+}
+
+/*
+ * Parses one integer constant expression through the engine
+ * starting at the parser's CURRENT token. The parser's pulled
+ * tokens (cur and the valid lookahead) seed the engine; after the
+ * parse the parser re-pulls its current token fresh (the engine
+ * consumed exactly through the expression's end, expression.h).
+ * Returns false only on resource failure; on true, *out holds the
+ * engine's result (its diagnostics were already emitted).
+ */
+static bool sc_parser_const_expr(ScParserState *p,
+                                 SC_ConstResult *out)
+{
+    SC_ExprEngine *eng = sc_parser_expr(p);
+    SC_Token first = p->cur;
+    SC_Token second;
+    bool has_second = p->look_valid;
+
+    if (eng == NULL) {
+        p->oom = true;
+        return false;
+    }
+    if (has_second) {
+        second = p->look;
+    }
+    if (sc_expr_seed(eng, &first, has_second ? &second : NULL)
+        != SC_OK) {
+        p->oom = true;
+        return false;
+    }
+    p->look_valid = false;
+    *out = sc_expr_parse_constant(eng);
+    /*
+     * The engine's diagnostics flow through sc_diag_emit but the
+     * PARSER owns the error count contract (parser.h: the count
+     * is available through sc_parser_error_count and drives the
+     * run status); count the engine's rejected expression here.
+     */
+    if (out->status != SC_OK) {
+        p->error_count++;
+    }
+    /*
+     * Resync: the engine consumed exactly through the last
+     * expression token; its leftover lookahead holds the
+     * terminator (',' ')' ';' ']' ...). Restore it as the
+     * parser's current token; the preprocessor stands just past
+     * it. At end of input there is no leftover and the parser
+     * pulls the end of file token.
+     */
+    if (sc_expr_take_leftover(eng, &p->cur)) {
+        return true;
+    }
+    return sc_parser_pull(p);
+}
+
+/* ------------------------------------------------------------------ */
 
 /* Mapping of declarator applier statuses to diagnostics. */
 static const char *sc_decl_status_message(SC_DeclStatus status)
@@ -2237,7 +2230,6 @@ static bool sc_parser_decl_step(ScParserState *p, size_t frame_ix)
     }
     case SC_TOKEN_LBRACKET: {
         uint32_t count = SC_TYPE_ARRAY_INCOMPLETE;
-        ScLiteral literal;
         bool bound_ok = true;
 
         sc_parser_drop_look(p);
@@ -2272,63 +2264,37 @@ static bool sc_parser_decl_step(ScParserState *p, size_t frame_ix)
             sc_parser_skip_bracket(p);
             count = SC_TYPE_ARRAY_INCOMPLETE;
             bound_ok = false;
-        } else if (p->cur.kind == SC_TOKEN_PP_NUMBER ||
-                   p->cur.kind == SC_TOKEN_CHAR_CONST) {
-            literal = sc_parser_constant(p);
-            if (!literal.ok) {
-                if (literal.unsupported) {
-                    sc_parser_unsupported_at(
-                        p, &p->cur,
-                        "this constant form is beyond the supported "
-                        "basic literal form (M5 implements constant "
-                        "expressions)");
-                } else {
-                    sc_parser_error_at(p, &p->cur,
-                                       "invalid array bound literal");
-                }
+        } else {
+            /*
+             * M5: the bound is a full C23 integer constant
+             * expression (the M4 literal restriction is resolved;
+             * the engine owns the semantics and diagnostics,
+             * design 2.3). A non constant or diagnosed bound is
+             * never approximated (the W4-R1 lesson holds).
+             */
+            SC_ConstResult bound;
+
+            if (!sc_parser_const_expr(p, &bound)) {
+                return false;
+            }
+            if (bound.status != SC_OK || !bound.is_constant) {
                 sc_parser_skip_bracket(p);
                 bound_ok = false;
-            } else if (literal.value == 0u) {
+            } else if (bound.bits == 0u) {
                 sc_parser_error_at(p, &p->cur,
                                    "array size must be greater than "
                                    "zero");
                 sc_parser_skip_bracket(p);
                 bound_ok = false;
-            } else if (literal.value > (uint64_t)UINT32_MAX) {
+            } else if (bound.bits > (uint64_t)UINT32_MAX) {
                 sc_parser_error_at(p, &p->cur,
                                    "array bound exceeds the "
                                    "implementation limit");
                 sc_parser_skip_bracket(p);
                 bound_ok = false;
             } else {
-                count = (uint32_t)literal.value;
-                if (!sc_parser_advance(p)) {
-                    return false;
-                }
-                if (p->cur.kind != SC_TOKEN_RBRACKET) {
-                    /* A literal bound followed by more tokens is a
-                     * constant expression: beyond the M4 basic
-                     * form, never approximated (review board W4-R1:
-                     * this branch previously left bound_ok set and
-                     * bound the declaration with the partial
-                     * literal). */
-                    sc_parser_unsupported_at(
-                        p, &p->cur,
-                        "array bounds beyond integer literals are "
-                        "unsupported until milestone M5 (constant "
-                        "expressions arrive with M5)");
-                    sc_parser_skip_bracket(p);
-                    bound_ok = false;
-                }
+                count = (uint32_t)bound.bits;
             }
-        } else {
-            sc_parser_unsupported_at(
-                p, &p->cur,
-                "array bounds beyond integer literals are "
-                "unsupported until milestone M5 (constant "
-                "expressions arrive with M5)");
-            sc_parser_skip_bracket(p);
-            bound_ok = false;
         }
         if (bound_ok) {
             if (p->cur.kind == SC_TOKEN_RBRACKET) {
@@ -2583,6 +2549,7 @@ static bool sc_parser_params_step(ScParserState *p, size_t frame_ix)
 }
 
 /* ------------------------------------------------------------------ */
+
 /* static_assert                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -2597,7 +2564,7 @@ static bool sc_parser_params_step(ScParserState *p, size_t frame_ix)
 static bool sc_parser_static_assert(ScParserState *p)
 {
     SC_Token at = p->cur;
-    ScLiteral literal;
+    SC_ConstResult result;
     SC_String message;
     SC_ArenaMark mark;
     bool has_message = false;
@@ -2615,42 +2582,26 @@ static bool sc_parser_static_assert(ScParserState *p)
         return false;
     }
 
-    if (p->cur.kind != SC_TOKEN_PP_NUMBER &&
-        p->cur.kind != SC_TOKEN_CHAR_CONST) {
-        sc_parser_unsupported_at(
-            p, &p->cur,
-            "static_assert conditions beyond integer and character "
-            "literals are unsupported until milestone M5");
-        sc_parser_skip_to_semicolon(p);
-        return true;
-    }
-    literal = sc_parser_constant(p);
-    if (!literal.ok) {
-        if (literal.unsupported) {
-            sc_parser_unsupported_at(
-                p, &p->cur,
-                "this constant form is beyond the supported basic "
-                "literal form (M5 implements constant expressions)");
-        } else {
-            sc_parser_error_at(p, &p->cur,
-                               "invalid static_assert constant");
-        }
-        sc_parser_skip_to_semicolon(p);
-        return true;
-    }
-    if (!sc_parser_advance(p)) {
+    /*
+     * M5: the condition is a full C23 integer constant expression
+     * (the M4 basic literal restriction is resolved; the engine
+     * owns every semantic rule and diagnostic, design 2.3).
+     */
+    if (!sc_parser_const_expr(p, &result)) {
         return false;
+    }
+    if (result.status != SC_OK || !result.is_constant) {
+        /* The engine emitted the diagnostic (non constant,
+         * undefined behavior in the constant context, or an
+         * unsupported form); recover past the declaration. */
+        sc_parser_skip_to_semicolon(p);
+        return true;
     }
 
     if (p->cur.kind != SC_TOKEN_COMMA &&
         p->cur.kind != SC_TOKEN_RPAREN) {
-        /* The condition continues past one literal: a constant
-         * expression, unsupported until M5 (probed: GCC accepts). */
-        sc_parser_unsupported_at(
-            p, &p->cur,
-            "static_assert conditions beyond integer and character "
-            "literals are unsupported until milestone M5 (constant "
-            "expressions arrive with M5)");
+        sc_parser_error_at(p, &p->cur,
+                           "expected ',' or ')' in the static_assert");
         sc_parser_skip_to_semicolon(p);
         return true;
     }
@@ -2694,7 +2645,7 @@ static bool sc_parser_static_assert(ScParserState *p)
         return false;
     }
 
-    if (literal.value == 0u) {
+    if (result.bits == 0u) {
         mark = sc_arena_mark(&p->scratch);
         if (has_message) {
             SC_String composed = sc_parser_compose(
@@ -2732,6 +2683,11 @@ SC_Parser *sc_parser_create(SC_Preprocessor *pp, SC_TypeTable *types,
     if (sc_arena_init(&p->scratch, 0u, 0u) != SC_OK) {
         return NULL;
     }
+    if (sc_arena_init(&p->expr_scratch, 0u, 0u) != SC_OK) {
+        sc_arena_destroy(&p->scratch);
+        return NULL;
+    }
+    p->expr = NULL;
     p->live = true;
     p->pp = pp;
     p->types = types;
@@ -2772,6 +2728,11 @@ void sc_parser_destroy(SC_Parser *parser)
     if (!p->live) {
         return;
     }
+    if (p->expr != NULL) {
+        sc_expr_destroy(p->expr);
+        p->expr = NULL;
+    }
+    sc_arena_destroy(&p->expr_scratch);
     sc_arena_destroy(&p->scratch);
     if (p->owns_decl_stack) {
         sc_decl_stack_destroy(p->decl_stack);

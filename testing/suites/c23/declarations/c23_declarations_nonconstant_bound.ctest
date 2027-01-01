@@ -1,0 +1,9 @@
+id = c23.declarations.nonconstant_bound
+standard = c23
+category = declarations
+kind = compile_fail
+source = nonconstant_bound.c
+expected_compile = failure
+requires_runtime = false
+timeout_ms = 10000
+tags = decl,m5

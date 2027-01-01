@@ -122,8 +122,7 @@
  * rank bit: 0 marks the size's primary rank (short, int, long) and
  * bit 2 marks the long long rank. CHAR aux stays the plain sign code.
  */
-#define SC_TYPE_AUX_SIGN_MASK 3u
-#define SC_TYPE_AUX_RANK_LLONG ((uint32_t)1u << 2)
+/* The masks live in src/type.h (the aux packing authority). */
 
 /*
  * Fatal diagnostic message for the sc_type_array_elements contract
