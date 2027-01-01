@@ -1142,8 +1142,12 @@ static void memory_operand_forms(void)
 
 /*
  * 3. Immediate rendering rule (the writer's documented deterministic
- *    choice): truncate to the operand width, unsigned decimal for
- *    widths 1, 2, and 4, signed decimal for width 8.
+ *    choice): project to the operand width, unsigned decimal for
+ *    widths 1, 2, and 4, signed decimal for width 8. The spool now
+ *    rejects values that are not representable at the width (zero
+ *    or sign extended, W5-R3 MOD-6), so the fixture values are in
+ *    range, including a sign extended negative that renders
+ *    unsigned below width 8.
  */
 static void immediate_rendering(void)
 {
@@ -1166,7 +1170,8 @@ static void immediate_rendering(void)
         uint8_t imm_width;
         const char *text;
     } cases[] = {
-        { SC_RES_AL, 1u, 0x1FFu, 1u, "255" },
+        { SC_RES_AL, 1u, 0xFFu, 1u, "255" },
+        { SC_RES_AL, 1u, UINT64_C(0xFFFFFFFFFFFFFF80), 1u, "128" },
         { SC_RES_AX, 2u, 0xFFFFu, 2u, "65535" },
         { SC_RES_EAX, 4u, 0xFFFFFFFFu, 4u, "4294967295" },
         { SC_RES_RAX, 8u, 42u, 8u, "42" },
@@ -1259,8 +1264,37 @@ static void immediate_rendering(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)got, expected_bytes);
     SC_TEST_ASSERT_EQ_U64(sc_asm_stat_bytes(fx.writer),
                           expected_bytes);
-    SC_TEST_ASSERT_EQ_U64(sc_asm_stat_records(fx.writer), 7u);
+    SC_TEST_ASSERT_EQ_U64(sc_asm_stat_records(fx.writer), 8u);
     SC_TEST_ASSERT_EQ_U64(sc_asm_stat_skipped(fx.writer), 0u);
+
+    at_teardown(&fx);
+}
+
+/*
+ * 3b. Immediate truncation is now a spool rejection (W5-R3
+ *     MOD-6): a value whose bits above the width are neither zero
+ *     nor the sign extension never reaches the writer, so the
+ *     render path has no truncation case to cover.
+ */
+static void immediate_out_of_range_rejected_at_spool(void)
+{
+    at_Fixture fx;
+    SC_Instruction record;
+
+    SC_TEST_ASSERT(at_setup(&fx, 7u));
+
+    record = at_rec(SC_OP_FUNCTION_BEGIN);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(fx.spool, &record),
+                          (uint64_t)SC_OK);
+
+    /* 0x1FF at width 1: the writer formerly printed "255", losing
+     * the 0x100 bit; the spool now rejects the append. */
+    record = at_rec(SC_OP_MOV);
+    record.operand_count = 2u;
+    record.operands[0] = at_reg((uint8_t)SC_RES_AL, 1u);
+    record.operands[1] = at_imm(UINT64_C(0x1FF), 1u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(fx.spool, &record),
+                          (uint64_t)SC_INVALID_ARGUMENT);
 
     at_teardown(&fx);
 }
@@ -1369,9 +1403,12 @@ static void frame_patch_and_double_write(void)
 }
 
 /*
- * 5. Writer creation rejections: NULL arguments, an empty spool,
+ * 5. Writer creation rejections: NULL arguments, an unfinalized
+ *    spool (W5-R3 MINOR-5: the finalized precondition is checked
+ *    through sc_spool_finalized, not assumed), an empty spool,
  *    and a spool whose first record is not FUNCTION_BEGIN (the
- *    identity transport lives there).
+ *    identity transport lives there). A finalized spool that
+ *    starts with FUNCTION_BEGIN is the accepted contrast.
  */
 static void create_rejects(void)
 {
@@ -1427,6 +1464,36 @@ static void create_rejects(void)
                                 fx.symbols, &fx.arena),
         (uint64_t)SC_INVALID_ARGUMENT);
     SC_TEST_ASSERT(writer == NULL);
+
+    at_teardown(&fx);
+
+    /* An UNFINALIZED spool is rejected even with a perfect record
+     * stream: before finalize the on disk header count is not
+     * authoritative and label validation has not run (W5-R3
+     * MINOR-5). Finalizing the same spool flips the verdict. */
+    SC_TEST_ASSERT(at_setup(&fx, 10u));
+    record = at_rec(SC_OP_FUNCTION_BEGIN);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(fx.spool, &record),
+                          (uint64_t)SC_OK);
+    record = at_rec(SC_OP_FUNCTION_END);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(fx.spool, &record),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT(!sc_spool_finalized(fx.spool));
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_asm_create(&writer, fx.spool, fx.target,
+                                fx.symbols, &fx.arena),
+        (uint64_t)SC_INVALID_ARGUMENT);
+    SC_TEST_ASSERT(writer == NULL);
+
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_finalize(fx.spool),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT(sc_spool_finalized(fx.spool));
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_asm_create(&writer, fx.spool, fx.target,
+                                fx.symbols, &fx.arena),
+        (uint64_t)SC_OK);
+    SC_TEST_ASSERT(writer != NULL);
+    fx.writer = writer;
 
     at_teardown(&fx);
 }
@@ -1569,6 +1636,8 @@ const SC_Test sc_assembly_test_table[] = {
       write_full_function_exact_lines },
     { "assembly/memory_operand_forms", memory_operand_forms },
     { "assembly/immediate_rendering", immediate_rendering },
+    { "assembly/immediate_out_of_range_rejected_at_spool",
+      immediate_out_of_range_rejected_at_spool },
     { "assembly/frame_patch_and_double_write",
       frame_patch_and_double_write },
     { "assembly/create_rejects", create_rejects },

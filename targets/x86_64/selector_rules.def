@@ -381,51 +381,51 @@ rule op=CMP_NE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,
   step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
 end
 
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=l slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=b slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=g slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=a slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=le slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=be slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=ge slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=ae slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=e slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=e slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=ne slots=LABEL widths=0 res=none
 end
-rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG,MEM b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
   step op=CMP cond=none slots=A,B widths=0,0 res=none,none
   step op=JCC cond=ne slots=LABEL widths=0 res=none
 end

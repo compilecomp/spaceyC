@@ -46,11 +46,16 @@
  * The aux fields carry pending state for operators that open
  * groups: the paren kind for '(', the arm index and labels for
  * '?:', the lvalue descriptor index for assignment forms.
+ * suppress_save carries the engine's suppress_mode captured when
+ * the entry opened a suppression window (see SC_ExprEngine below);
+ * it is restore-only state, read by the reducer that closes the
+ * window and never by anything else.
  */
 typedef struct {
     uint16_t token_kind;
     uint8_t precedence;
     uint8_t flags;
+    uint8_t suppress_save;
     uint32_t file_id;
     uint64_t offset;
     uint32_t aux_a;
@@ -72,6 +77,17 @@ typedef struct {
 #define SC_OPF_NONE        ((uint8_t)0u)
 #define SC_OPF_RASSOC      ((uint8_t)1u << 0)  /* right associative */
 #define SC_OPF_PREFIX      ((uint8_t)1u << 1)  /* prefix unary form */
+/*
+ * The parenthesized sizeof's operand entry is GROUP HELD: its
+ * operand is the full parenthesized expression (C23 6.5.3: the
+ * unary expression is the parenthesized form), so a precedence
+ * reduce must NOT complete it at the first embedded binary or
+ * conditional operator (that computed sizeof of the operator's
+ * left operand alone and closed the unevaluated window early).
+ * The entry reduces only at its group's close (reduce_above) or
+ * the expression's end.
+ */
+#define SC_OPF_GROUP_HELD  ((uint8_t)1u << 2)
 
 /*
  * The engine state. Created by sc_expr_create (expression.c).
@@ -107,6 +123,28 @@ typedef struct SC_ExprEngine {
      * `_Static_assert(0 && 1/0, "");` and `_Static_assert(1 ? 2 :
      * 1/0, "");` while still diagnosing undeclared identifiers in
      * dead branches).
+     *
+     * NESTING RULE (windows, not a mode switch): every suppression
+     * window is owned by the operator entry that opened it. The
+     * opening points are the sizeof operand entries (SC_XOP_SIZEOF,
+     * mode 1), the decided short circuit push (mode 2 for a dead
+     * right operand), and the decided conditional '?' push (mode 2
+     * for a dead true arm). Each opening point captures the
+     * CURRENT mode into the entry's suppress_save field BEFORE
+     * changing it, and the reducer that closes the window
+     * (SC_XOP_SIZEOF_T, the short circuit reducer, the conditional
+     * reducer) restores suppress_mode from that field. The ':'
+     * site of a decided conditional is a transition INSIDE its
+     * window: a dead true arm hands the false arm back to the
+     * saved mode (the enclosing window: 0 at top level, 1 inside a
+     * sizeof operand, 2 inside a dead branch), and a dead false
+     * arm switches to mode 2. Because each entry carries its own
+     * saved value, windows nest to any depth in LIFO order
+     * (sizeof inside a sizeof operand, a dead arm inside a sizeof
+     * operand, sizeof inside a dead arm); a single engine level
+     * save slot cannot express that. begin_expression resets the
+     * mode for a fresh expression, and parse_once clears any
+     * window an error left open.
      */
     uint8_t suppress_mode;
     ScExprOp *ops;              /* operator stack */

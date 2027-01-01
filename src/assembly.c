@@ -26,7 +26,10 @@
  * stream: the buffer holds at most the flush threshold plus one
  * line, and lines are flushed before the next record is read, so
  * resident text stays bounded no matter how large the function is
- * (design 5.3, section 15 prohibitions).
+ * (design 5.3, section 15 prohibitions). The finalized
+ * precondition is CHECKED, not assumed: sc_asm_create rejects an
+ * unfinalized spool with SC_INVALID_ARGUMENT through
+ * sc_spool_finalized (W5-R3 MINOR-5).
  *
  * LABEL NAME SCHEME (contract resolution, documented for the
  * review board in both this header and src/instruction.c): the
@@ -95,7 +98,11 @@
  *   - IMMEDIATE operands render truncated to width: unsigned
  *     decimal for widths 1, 2, and 4, signed decimal for width 8
  *     (the simple deterministic rule the wave 5 brief selects;
- *     M5 immediates are small and nonnegative).
+ *     M5 immediates are small and nonnegative). The masks are a
+ *     lossless projection, not a truncation guard: the spool
+ *     validation already rejects immediate values that are not
+ *     representable at the operand width (W5-R3 MOD-6), so every
+ *     value that reaches this code renders whole.
  *   - MEMORY operands render "size ptr [base]", "size
  *     ptr [base+disp]", "size ptr [base+index]", "size
  *     ptr [base+index*scale+disp]", the absolute "size
@@ -587,11 +594,14 @@ static SC_Status sc_asm_render_operand(SC_AsmWriter *writer,
         }
         return sc_asm_put_str(writer, name);
     case SC_OPERAND_IMMEDIATE:
-        /* Truncate to width; unsigned below 8 bytes, signed at 8
+        /* Project to width; unsigned below 8 bytes, signed at 8
          * (the deterministic rule documented in the file header).
          * The uint64 to int64 reinterpretation at width 8 relies
          * on the toolchain's modulo conversion (gcc), the value
-         * being the instruction's immediate bit pattern. */
+         * being the instruction's immediate bit pattern. The
+         * spool guarantees the value is representable at the
+         * width (zero or sign extended), so the masks below lose
+         * nothing (W5-R3 MOD-6). */
         if (op->width == 8u) {
             return sc_asm_put_i64(writer,
                                   (int64_t)op->value.immediate);
@@ -827,6 +837,15 @@ SC_Status sc_asm_create(SC_AsmWriter **out, const SC_Spool *spool,
         return SC_INVALID_ARGUMENT;
     }
     *out = NULL;
+
+    if (!sc_spool_finalized(spool)) {
+        /* The finalized precondition is enforced, not assumed
+         * (W5-R3 MINOR-5): before finalize the on disk header
+         * count is not authoritative and label validation has
+         * not run, so the stream the writer would render is not
+         * the final one. */
+        return SC_INVALID_ARGUMENT;
+    }
 
     /*
      * The frozen assembly.h contract hands the writer a const

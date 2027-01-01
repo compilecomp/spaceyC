@@ -463,8 +463,10 @@ static void resource_widths_and_families(void)
  * own width uses its own name; at another width the name comes from
  * the same family's offset zero view of that width (so AH at one
  * byte is AH, at two bytes AX, at eight RAX); a width with no family
- * view falls back to the view's own name; rejected ids yield the
- * empty string.
+ * view yields the EMPTY STRING, never the row's own name (W5-R3
+ * MINOR-8: the silent own name fallback defeated the writer's
+ * empty name SC_CORRUPT_DATA check in src/assembly.c); rejected
+ * ids yield the empty string too.
  */
 static void resource_spelling_per_width(void)
 {
@@ -511,14 +513,22 @@ static void resource_spelling_per_width(void)
     SC_TEST_ASSERT(sc_tg_streq(
         sc_target_resource_spelling(target, SC_RES_SPL, 8u), "RSP"));
 
-    /* Undescribed widths fall back to the view's own name (no 24 or
-     * 128 bit view exists in any family). */
-    SC_TEST_ASSERT(sc_tg_streq(
-        sc_target_resource_spelling(target, SC_RES_RAX, 3u), "RAX"));
-    SC_TEST_ASSERT(sc_tg_streq(
-        sc_target_resource_spelling(target, SC_RES_RAX, 16u), "RAX"));
-    SC_TEST_ASSERT(sc_tg_streq(
-        sc_target_resource_spelling(target, SC_RES_EAX, 16u), "EAX"));
+    /* Undescribed widths have no family view: the empty string (no
+     * 24 or 128 bit view exists in any family). The writer's empty
+     * name check turns this into its documented SC_CORRUPT_DATA
+     * (W5-R3 MINOR-8). */
+    SC_TEST_ASSERT_EQ_U64(
+        sc_target_resource_spelling(target, SC_RES_RAX, 3u).length,
+        0u);
+    SC_TEST_ASSERT_EQ_U64(
+        sc_target_resource_spelling(target, SC_RES_RAX, 16u).length,
+        0u);
+    SC_TEST_ASSERT_EQ_U64(
+        sc_target_resource_spelling(target, SC_RES_EAX, 16u).length,
+        0u);
+    SC_TEST_ASSERT(
+        sc_target_resource_spelling(target, SC_RES_RAX, 3u).data ==
+        NULL);
 
     /* Rejected ids yield the empty string. */
     SC_TEST_ASSERT_EQ_U64(

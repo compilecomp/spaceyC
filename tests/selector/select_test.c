@@ -24,7 +24,11 @@
  *     resource id (the frozen instruction.h documents both);
  *   - the live array passed to an emission is the caller's held
  *     values; the selector forwards them to every allocator
- *     request and never consumes them;
+ *     request and never consumes them, but a spilled victim's
+ *     descriptor IS updated in place in the caller's array (the
+ *     H1 write-back: kind SC_LOC_STACK, location and u.slot the
+ *     spill slot id), so the caller must read its descriptors
+ *     back after the emission;
  *   - the allocator grants the first free class member in
  *     description order and spills the first freeable candidate's
  *     residents when no free member exists, so the first grant of
@@ -542,12 +546,18 @@ static void move_reg_same_width(void)
 }
 
 /*
- * MOVE reg,imm in range: the tied rule's documented two record
- * shape: the materializing move of the immediate into the granted
- * result, then the recipe, which binds the immediate from A for
- * MOVE (the description convention) and must repeat the SAME
- * value. The materialization counts one legalization and two
- * selected rules (the materializer's move rule and the recipe's).
+ * MOVE reg,imm in range: the tied rule binds the ORIGINAL
+ * immediate directly (the recipe's IMM slot reads A for MOVE,
+ * the description convention), so a DIRECT immediate is exempt
+ * from the tied destination materialization and the emission is
+ * ONE record. (The gap era materialized the immediate into the
+ * granted result first and the recipe then repeated the same
+ * move: two identical records, two selected rules, one
+ * legalization. The wave 5 short circuit and conditional
+ * expression probes pinned the duplicated stream as a defect
+ * and flipped this expectation; the IMM binding rule the gap
+ * era test really protected — the record must carry A's own
+ * value, not a placeholder — stays asserted below.)
  */
 static void move_imm_in_range(void)
 {
@@ -564,36 +574,35 @@ static void move_imm_in_range(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)out.location,
                           (uint64_t)SC_RES_RAX);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)sc_selector_stat_rules_selected(fx.sel), 2u);
+        (uint64_t)sc_selector_stat_rules_selected(fx.sel), 1u);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)sc_selector_stat_legalizations(fx.sel), 1u);
+        (uint64_t)sc_selector_stat_legalizations(fx.sel), 0u);
 
     SC_TEST_ASSERT_EQ_U64((uint64_t)sc_sel_finish(&fx),
                           (uint64_t)SC_OK);
-    /* BEGIN, materializing MOV, recipe MOV, END. */
-    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 4u);
+    /* BEGIN, the recipe MOV, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 3u);
     SC_TEST_ASSERT(sc_sel_read(&fx, 1u, &rec));
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operand_count, 2u);
     SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], SC_RES_RAX, 8u));
-    SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1], 42u, 8u));
-    /* The recipe repeats the move with A's immediate (the
-     * documented convention); a different value here is the
-     * reported IMM binding violation. */
-    SC_TEST_ASSERT(sc_sel_read(&fx, 2u, &rec));
-    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
-    SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], SC_RES_RAX, 8u));
+    /* The record binds A's original immediate (the documented
+     * convention); a different value here is the reported IMM
+     * binding violation. */
     SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1], 42u, 8u));
 
     sc_sel_teardown(&fx);
 }
 
 /*
- * MOVE reg,imm outside the sign aware 32 bit range at width 8: the
- * materializer's own IMM64 move rule carries the full 64 bit bits
- * (the range limited rule could not), and the recipe then repeats
- * the move binding A's immediate per the convention, so the full
- * value survives to the final record.
+ * MOVE reg,imm outside the sign aware 32 bit range at width 8:
+ * the IMM64 move rule carries the full 64 bit bits directly
+ * (the range limited rule could not), still as ONE record: the
+ * recipe binds A's original immediate per the convention, so
+ * the full value survives to the record. (Gap era: the
+ * materializer's IMM64 rule plus the repeated recipe record;
+ * flipped with move_imm_in_range by the wave 5 expression
+ * probes.)
  */
 static void move_imm64_out_of_range(void)
 {
@@ -612,19 +621,15 @@ static void move_imm64_out_of_range(void)
 
     SC_TEST_ASSERT_EQ_U64((uint64_t)sc_sel_finish(&fx),
                           (uint64_t)SC_OK);
-    /* BEGIN, materializing MOV, recipe MOV, END. */
-    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 4u);
+    /* BEGIN, the recipe MOV, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 3u);
     SC_TEST_ASSERT(sc_sel_read(&fx, 1u, &rec));
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operand_count, 2u);
     SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], SC_RES_RAX, 8u));
-    SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1],
-                                 UINT64_C(0x123456789), 8u));
-    /* The recipe record must carry the SAME full bits (the
-     * convention binds A for MOVE); a truncated or zeroed value
-     * here is the reported IMM binding violation. */
-    SC_TEST_ASSERT(sc_sel_read(&fx, 2u, &rec));
-    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
-    SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], SC_RES_RAX, 8u));
+    /* The record must carry the SAME full bits (the convention
+     * binds A for MOVE); a truncated or zeroed value here is the
+     * reported IMM binding violation. */
     SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1],
                                  UINT64_C(0x123456789), 8u));
 
@@ -1438,13 +1443,154 @@ static void spill_on_demand(void)
     SC_TEST_ASSERT_EQ_U64(
         (uint64_t)sc_spool_spill_slot_peak(fx.spool), 1u);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)sc_selector_stat_legalizations(fx.sel), 2u);
+        (uint64_t)sc_selector_stat_legalizations(fx.sel), 1u);
 
     SC_TEST_ASSERT_EQ_U64((uint64_t)sc_sel_finish(&fx),
                           (uint64_t)SC_OK);
-    /* BEGIN, spill store, materializing MOV, recipe MOV, END. */
-    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 5u);
+    /* BEGIN, spill store, the recipe MOV, END. (Gap era: a
+     * materializing MOV preceded the recipe MOV; the direct
+     * immediate exemption removed it, flip recorded with
+     * move_imm_in_range.) */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 4u);
     /* The spill store: memory slot 0 on the frame base. */
+    SC_TEST_ASSERT(sc_sel_read(&fx, 1u, &rec));
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operand_count, 2u);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)rec.operands[0].kind,
+        (uint64_t)SC_OPERAND_MEMORY);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)rec.operands[0].base,
+        (uint64_t)sc_target_frame_base(fx.target));
+    SC_TEST_ASSERT(rec.operands[0].value.memory.displacement < 0);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operands[0].width, 8u);
+    SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[1], held[0u], 8u));
+    /* The recipe lands A's original immediate in the freed
+     * register directly (the IMM binding convention); a zero or
+     * placeholder here is the reported IMM binding violation. */
+    SC_TEST_ASSERT(sc_sel_read(&fx, 2u, &rec));
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], held[0u], 8u));
+    SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1], 42u, 8u));
+
+    /* H1 write-back: the spilled victim's descriptor IS updated in
+     * the caller's own array — SC_LOC_STACK with the spill slot id
+     * (slot 0, the first allocation of a fresh spool) in both
+     * location and u.slot. The pre H1 selector rewound its merged
+     * scratch copy and silently discarded this mutation, leaving
+     * the caller's descriptor claiming the register the allocator
+     * had just granted to the result; the request here has a NON
+     * EMPTY caller live array and no selector local entries, so
+     * sel_request hands the caller's array to the allocator
+     * directly and the in-place mutation lands in the engine's
+     * storage. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].kind,
+                          (uint64_t)SC_LOC_STACK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].location, 0u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].u.slot, 0u);
+    /* Every other held value keeps its register: held descriptors
+     * are never consumed by the reduction, and no other entry was
+     * a victim. */
+    for (i = 1u; i < held_count; ++i) {
+        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].kind,
+                              (uint64_t)SC_LOC_REGISTER);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].location,
+                              (uint64_t)held[i]);
+    }
+
+    sc_sel_teardown(&fx);
+}
+
+/*
+ * The H1 MERGED-PATH proof: a spilling request with a NON EMPTY
+ * caller live array AND selector local entries. The tied ADD of
+ * an immediate A keeps the register operand B in the request's
+ * local slice while the 13 held caller values fill every other
+ * allocatable width 8 root, so sel_request builds the merged
+ * copy; the spilled victim is a CALLER entry (the first freeable
+ * candidate's resident), and its new SC_LOC_STACK descriptor must
+ * be written back into the caller's array before the scratch
+ * rewind — the pre H1 code discarded exactly this mutation. The
+ * kept local entry (B) survives in its own register.
+ */
+static void spill_merged_path_writeback(void)
+{
+    SC_SelFixture fx;
+    SC_Value live[16];
+    SC_ResourceId held[16];
+    uint32_t class_id;
+    uint16_t cursor = 0u;
+    size_t held_count = 0u;
+    SC_ResourceId member = SC_RESOURCE_INVALID;
+    SC_Value a = sc_sel_imm(42u, 0u);
+    SC_Value b = sc_sel_reg(SC_RES_RBX, 0u);
+    SC_Value out;
+    SC_Instruction rec;
+    size_t i;
+
+    SC_TEST_ASSERT(sc_sel_setup(&fx, "sel_spill_merged", 24u));
+    class_id = sc_target_class_for_width(fx.target, 8u);
+    SC_TEST_ASSERT(class_id != UINT32_MAX);
+    /* Every allocatable width 8 root EXCEPT the operand B's own
+     * RBX (the engine protocol keeps operands out of the live
+     * array): 13 held values. */
+    while (held_count < 16u) {
+        member = sc_target_class_next_member(fx.target, class_id,
+                                             &cursor);
+        if (member == SC_RESOURCE_INVALID) {
+            break;
+        }
+        if ((sc_target_resource_abi_flags(fx.target, member)
+             & SC_TARGET_ABI_RESERVED)
+            != 0u) {
+            continue; /* the stack and frame families never allocate */
+        }
+        if (member == SC_RES_RBX) {
+            continue; /* B's register is the operand, not a held value */
+        }
+        live[held_count] = sc_sel_reg(member, 0u);
+        held[held_count] = member;
+        ++held_count;
+    }
+    SC_TEST_ASSERT_EQ_U64((uint64_t)held_count, 13u);
+
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_selector_emit(fx.sel, SC_SEMOP_ADD, 0u, 8u, &a,
+                                   &b, 0u, live, held_count, NULL,
+                                   &out),
+        (uint64_t)SC_OK);
+    /* The first freeable candidate is the first class member: its
+     * resident was spilled and its register granted to the result
+     * (the tied immediate A materializes into it). */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)out.location,
+                          (uint64_t)held[0u]);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_regalloc_stat_spills(fx.alloc), 1u);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_regalloc_stat_reloads(fx.alloc), 0u);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_spool_spill_slots_allocated(fx.spool), 1u);
+
+    /* H1: the caller's victim descriptor shows the spill slot in
+     * both location fields; every other held value keeps its
+     * register. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].kind,
+                          (uint64_t)SC_LOC_STACK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].location, 0u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)live[0u].u.slot, 0u);
+    for (i = 1u; i < held_count; ++i) {
+        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].kind,
+                              (uint64_t)SC_LOC_REGISTER);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].location,
+                              (uint64_t)held[i]);
+    }
+
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_sel_finish(&fx),
+                          (uint64_t)SC_OK);
+    /* BEGIN, spill store, materializing MOV, ADD, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_count(fx.spool), 5u);
+    /* The spill store: the victim's register to slot 0's memory
+     * operand on the frame base. */
     SC_TEST_ASSERT(sc_sel_read(&fx, 1u, &rec));
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operand_count, 2u);
@@ -1462,22 +1608,156 @@ static void spill_on_demand(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], held[0u], 8u));
     SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1], 42u, 8u));
-    /* The recipe repeats the move with A's immediate (the
-     * convention); a zero here is the reported IMM binding
-     * violation. */
+    /* The recipe: ADD result, B — the kept local entry survived
+     * in its own register (RBX was never a victim). */
     SC_TEST_ASSERT(sc_sel_read(&fx, 3u, &rec));
-    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.opcode, (uint64_t)SC_OP_ADD);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)rec.operand_count, 2u);
     SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[0], held[0u], 8u));
-    SC_TEST_ASSERT(sc_sel_op_imm(&rec.operands[1], 42u, 8u));
+    SC_TEST_ASSERT(sc_sel_op_reg(&rec.operands[1], SC_RES_RBX, 8u));
 
-    /* Held descriptors are never consumed by the reduction: the
-     * caller's array still names the registers (the spilled
-     * resident moved only inside the allocator's merged copy). */
-    for (i = 0u; i < held_count; ++i) {
-        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].kind,
-                              (uint64_t)SC_LOC_REGISTER);
-        SC_TEST_ASSERT_EQ_U64((uint64_t)live[i].location,
-                              (uint64_t)held[i]);
+    sc_sel_teardown(&fx);
+}
+
+/*
+ * The M2 defensive unit check. The SEL_LIVE_MAX overflow path is
+ * unreachable with the current description (every rule's distinct
+ * fixed/sibling set has at most three members), so the guard is
+ * checked against the description data itself: for every rule the
+ * DISTINCT resources of its recipe's FIXED slots, its
+ * result_resource, and the result_resources of sibling rules with
+ * step by step identical recipes must fit the selector's fixed
+ * request window, pinned here as the test side mirror of the
+ * selector's SEL_LIVE_MAX (tests may pin constants). A future
+ * description that grows a fixed set past the window turns every
+ * guarded request into a controlled SC_ERROR at emission time
+ * (never a silent guard drop); this check fails at description
+ * review time instead, so the window is widened deliberately.
+ */
+#define SEL_TEST_LIVE_WINDOW 16u
+
+static bool sc_sel_recipes_identical(const SC_SelectorRule *a,
+                                      const SC_SelectorRule *b)
+{
+    uint8_t step;
+    uint8_t slot;
+
+    if (a->recipe_len != b->recipe_len) {
+        return false;
+    }
+    for (step = 0u; step < a->recipe_len
+         && step < SC_RECIPE_MAX_STEPS; ++step) {
+        const SC_RecipeStep *sa = &a->recipe[step];
+        const SC_RecipeStep *sb = &b->recipe[step];
+
+        if (sa->opcode != sb->opcode
+            || sa->condition != sb->condition
+            || sa->operand_count != sb->operand_count) {
+            return false;
+        }
+        for (slot = 0u; slot < 3u; ++slot) {
+            if (sa->sources[slot] != sb->sources[slot]
+                || sa->widths[slot] != sb->widths[slot]
+                || sa->operand_resources[slot]
+                   != sb->operand_resources[slot]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static void fixed_window_description_fits(void)
+{
+    SC_SelFixture fx;
+    uint16_t count;
+    uint16_t id;
+
+    SC_TEST_ASSERT(sc_sel_setup(&fx, "sel_fixed_window", 25u));
+    count = sc_target_rule_count(fx.target);
+    SC_TEST_ASSERT(count > 0u);
+    for (id = 0u; id < count; ++id) {
+        const SC_SelectorRule *rule = sc_target_rule(fx.target, id);
+        SC_ResourceId members[SEL_TEST_LIVE_WINDOW];
+        size_t member_count = 0u;
+        uint16_t other_id;
+        uint8_t step;
+        uint8_t slot;
+        size_t m;
+
+        SC_TEST_ASSERT(rule != NULL);
+        for (step = 0u; step < rule->recipe_len
+             && step < SC_RECIPE_MAX_STEPS; ++step) {
+            const SC_RecipeStep *rs = &rule->recipe[step];
+
+            for (slot = 0u; slot < rs->operand_count && slot < 3u;
+                 ++slot) {
+                SC_ResourceId member;
+
+                if (rs->sources[slot] != SC_RECIPE_OPERAND_FIXED) {
+                    continue;
+                }
+                member = rs->operand_resources[slot];
+                for (m = 0u; m < member_count; ++m) {
+                    if (members[m] == member) {
+                        break;
+                    }
+                }
+                if (m < member_count) {
+                    continue; /* already counted */
+                }
+                /* A distinct member beyond the window is exactly
+                 * the M2 condition: fail here, at description
+                 * review time. */
+                SC_TEST_ASSERT(member_count < SEL_TEST_LIVE_WINDOW);
+                members[member_count] = member;
+                ++member_count;
+            }
+        }
+        if (rule->result_resource != 0u) {
+            SC_ResourceId member
+                = (SC_ResourceId)rule->result_resource;
+
+            for (m = 0u; m < member_count; ++m) {
+                if (members[m] == member) {
+                    break;
+                }
+            }
+            if (m == member_count) {
+                /* Not a duplicate: a distinct member beyond the
+                 * window is the M2 condition; fail here at
+                 * description review time. */
+                SC_TEST_ASSERT(member_count < SEL_TEST_LIVE_WINDOW);
+                members[member_count] = member;
+                ++member_count;
+            }
+        }
+        for (other_id = 0u; other_id < count; ++other_id) {
+            const SC_SelectorRule *other
+                = sc_target_rule(fx.target, other_id);
+            SC_ResourceId member;
+
+            if (other == NULL || other == rule
+                || other->result_resource == 0u
+                || !sc_sel_recipes_identical(rule, other)) {
+                continue;
+            }
+            member = (SC_ResourceId)other->result_resource;
+            for (m = 0u; m < member_count; ++m) {
+                if (members[m] == member) {
+                    break;
+                }
+            }
+            if (m < member_count) {
+                continue; /* already counted */
+            }
+            SC_TEST_ASSERT(member_count < SEL_TEST_LIVE_WINDOW);
+            members[member_count] = member;
+            ++member_count;
+        }
+        /* The description's fixed sets fit the selector's request
+         * window (the M2 condition holds for every rule). */
+        SC_TEST_ASSERT(member_count <= SEL_TEST_LIVE_WINDOW);
     }
 
     sc_sel_teardown(&fx);
@@ -1555,6 +1835,8 @@ const SC_Test sc_select_test_table[] = {
     { "select/branch_label_undefined_finalize_fails",
       branch_label_undefined_finalize_fails },
     { "select/spill_on_demand", spill_on_demand },
+    { "select/spill_merged_path_writeback", spill_merged_path_writeback },
+    { "select/fixed_window_description_fits", fixed_window_description_fits },
     { "select/counters", counters },
 };
 

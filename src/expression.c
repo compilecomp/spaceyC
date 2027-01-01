@@ -73,25 +73,31 @@
 /* ---------------------------------------------------------------- */
 
 static SC_ExprEngine sc_expr_instance;
-static bool sc_expr_instance_live;
 
 /*
  * Grows one stack by doubling inside the scratch arena (ACS 20.5:
  * growth accounts for old and new coexistence; the old live bytes
  * are copied and the arena mark rewinds the dead copy after the
- * expression completes).
+ * expression completes). The byte count is computed with checked
+ * arithmetic: a capacity whose element product overflows size_t
+ * fails as SC_OUT_OF_MEMORY instead of wrapping into an undersized
+ * allocation (design 3.6).
  */
 static SC_Status stack_grow(SC_ExprEngine *e, void **base,
                             size_t *cap, size_t elem_size,
                             size_t align)
 {
     size_t new_cap = *cap == 0u ? 16u : *cap * 2u;
+    size_t new_bytes = 0u;
     void *grown;
 
     if (new_cap < *cap) {
         return SC_OUT_OF_MEMORY;
     }
-    grown = sc_arena_alloc(e->scratch, new_cap * elem_size, align);
+    if (ckd_mul(&new_bytes, new_cap, elem_size)) {
+        return SC_OUT_OF_MEMORY;
+    }
+    grown = sc_arena_alloc(e->scratch, new_bytes, align);
     if (grown == NULL) {
         return SC_OUT_OF_MEMORY;
     }
@@ -145,7 +151,6 @@ SC_ExprEngine *sc_expr_create(SC_Preprocessor *pp,
     e->stat_folded = 0u;
     e->stat_emitted = 0u;
     e->stat_expressions = 0u;
-    sc_expr_instance_live = true;
     return e;
 }
 
@@ -155,8 +160,8 @@ void sc_expr_destroy(SC_ExprEngine *e)
         return;
     }
     /* The stacks live in the caller's scratch arena; the caller
-     * owns the rewind. Nothing here owns dynamic storage. */
-    sc_expr_instance_live = false;
+     * owns every rewind: the parse entries rewind their own per
+     * expression marks. Nothing here owns dynamic storage. */
 }
 
 SC_Status sc_expr_set_typename_parser(SC_ExprEngine *e,
@@ -412,6 +417,12 @@ void sc_expr_skip_to_end(SC_ExprEngine *e)
             }
         }
         sc_expr_advance(e);
+        if (!e->have_cur) {
+            /* The preprocessor failed the pull (a hard source or
+             * lexer error latches have_cur false): staying in the
+             * loop would re-peek the stale token forever. */
+            return;
+        }
     }
 }
 
@@ -507,7 +518,11 @@ static bool starts_type(SC_ExprEngine *e)
         return false;
     }
     symbol = sc_symbol_lookup(e->symbols, SC_NS_ORDINARY, name_id);
-    if (symbol == 0u || symbol == UINT32_MAX) {
+    /* 0 is a valid record index; only the sentinel is unbound
+     * (the review board found the 0 index wrongly rejected,
+     * breaking the first declared typedef in every cast and
+     * sizeof type name). */
+    if (symbol == UINT32_MAX) {
         return false;
     }
     {
@@ -782,7 +797,12 @@ static bool lvalue_mutable(SC_ExprEngine *e, const SC_Value *lv)
 }
 
 /* Stores a value through an lvalue descriptor; result is the
- * stored value (C23 6.5.16). */
+ * stored value (C23 6.5.16). The STORE emission produces no
+ * selector result descriptor (instruction_select.h: STORE is not
+ * a result producing operation), so the engine publishes the
+ * CONVERTED value itself: the assignment (and the increment
+ * forms built on it) evaluates to the value stored through the
+ * lvalue, in the lvalue's type. */
 static SC_Status store_lvalue(SC_ExprEngine *e, const SC_Value *lv,
                               const SC_Value *value, SC_Value *out)
 {
@@ -807,6 +827,7 @@ static SC_Status store_lvalue(SC_ExprEngine *e, const SC_Value *lv,
         }
         e->stat_emitted = e->stat_emitted + 1u;
     }
+    *out = converted;
     return SC_OK;
 }
 
@@ -817,11 +838,23 @@ static SC_Status store_lvalue(SC_ExprEngine *e, const SC_Value *lv,
  * the old value for postfix, both with the object's type.
  * Probe: gcc 14.2 -std=c23 reports the type of `c++` for a char c
  * as char through `_Generic(c++, char: 1, int: 2, default: 0)`.
+ *
+ * STACK LIFETIME (the live protocol): the lvalue is PEEKED at the
+ * operand stack top, never popped up front. After the load its
+ * slot is replaced in place by the loaded OLD value, which stays
+ * in the live set across the ADD and the STORE emissions: the
+ * postfix result still needs the old value after the store, so
+ * its register must not be handed to either emission (the
+ * allocator may instead spill the entry, mutating the slot in
+ * place). The pop happens only after the store completes, and
+ * the postfix result REREADS the slot so a spill mutation is
+ * visible. The prefix result is the store's value (the new
+ * value) and flows through the same push at the caller.
  */
 static SC_Status reduce_incdec(SC_ExprEngine *e, uint16_t kind,
-                               bool prefix, const SC_Value *lv,
-                               SC_Value *out)
+                               bool prefix, SC_Value *out)
 {
+    SC_Value lv;
     SC_Value old;
     SC_Value one;
     SC_Value added;
@@ -830,13 +863,21 @@ static SC_Status reduce_incdec(SC_ExprEngine *e, uint16_t kind,
         kind == SC_TOKEN_PLUSPLUS ? SC_SEMOP_ADD : SC_SEMOP_SUB;
     bool ok;
 
-    if (!lvalue_mutable(e, lv)) {
+    if (e->vals_count == 0u) {
         e->latched_error = true;
         return SC_ERROR;
     }
-    if (load_lvalue(e, lv, &old) != SC_OK) {
+    lv = e->vals[e->vals_count - 1u];
+    if (!lvalue_mutable(e, &lv)) {
+        e->latched_error = true;
         return SC_ERROR;
     }
+    if (load_lvalue(e, &lv, &old) != SC_OK) {
+        return SC_ERROR;
+    }
+    /* The old value is now the live stack top (not the lvalue):
+     * every emission below sees it in the live array. */
+    e->vals[e->vals_count - 1u] = old;
     one = val_zero(e, old.type_id);
     one.u.scalar = UINT64_C(1);
     if (emit_or_fold(e, op, old.type_id, &old, &one, &added,
@@ -844,14 +885,19 @@ static SC_Status reduce_incdec(SC_ExprEngine *e, uint16_t kind,
         || !ok) {
         return SC_ERROR;
     }
-    if (store_lvalue(e, lv, &added, &merged) != SC_OK) {
+    if (store_lvalue(e, &lv, &added, &merged) != SC_OK) {
         return SC_ERROR;
     }
+    /* The store completed: consume the held old value now. Reread
+     * the slot first so any in place spill mutation is visible in
+     * the postfix result. */
+    old = e->vals[e->vals_count - 1u];
+    --e->vals_count;
     if (prefix) {
-        *out = merged;
+        *out = merged; /* the new value */
     } else {
-        old.type_id = lv->type_id;
-        *out = old;
+        old.type_id = lv.type_id;
+        *out = old; /* the old value, the object's type */
     }
     return SC_OK;
 }
@@ -880,7 +926,10 @@ static SC_Status emit_zero_branch(SC_ExprEngine *e,
     SC_Status status;
 
     if (v->kind == SC_LOC_IMMEDIATE) {
-        /* Folded conditions never reach the branch service. */
+        /* Folded conditions never reach the branch service; a
+         * caller that routes one here is an engine bug. Latch so
+         * the failed reduction cannot pass silently. */
+        e->latched_error = true;
         return SC_ERROR;
     }
     status = sc_selector_emit_branch(e->selector, cmp,
@@ -919,8 +968,8 @@ static SC_Status reduce_shortcircuit(SC_ExprEngine *e,
     if ((entry->flags & SC_OPF_DECIDED) != 0u) {
         if ((entry->flags & SC_OPF_DEAD_TRUE) != 0u) {
             /* The right operand was dead: result is the decided
-             * constant. */
-            e->suppress_mode = 0u;
+             * constant. Close the window the push site opened. */
+            e->suppress_mode = entry->suppress_save;
             *out = val_placeholder_int();
             out->u.scalar = entry->aux_a != 0u ? UINT64_C(1)
                                                : UINT64_C(0);
@@ -1056,7 +1105,11 @@ static SC_Status reduce_conditional(SC_ExprEngine *e,
 {
     (void)cond; /* the condition was consumed at the '?' site */
     if ((entry->flags & SC_OPF_DECIDED) != 0u) {
-        e->suppress_mode = 0u;
+        /* Close the suppression window the '?' site opened (the
+         * saved mode: 0 at top level, or the enclosing window's
+         * mode when the conditional is nested inside a sizeof
+         * operand or a dead branch). */
+        e->suppress_mode = entry->suppress_save;
         if ((entry->flags & SC_OPF_DEAD_TRUE) != 0u) {
             *out = *false_v;
         } else {
@@ -1229,6 +1282,17 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
             return SC_ERROR;
         }
         a = e->vals[e->vals_count - 1u];
+        if (!sc_expr_type_integer(e, a.type_id)) {
+            /* C23 6.5.3.3: the operand of '!' must have scalar
+             * type; the M5 scalar surface is the integer kinds
+             * (pointers arrive with M7). Probe: gcc rejects
+             * `!(void)0` ("invalid use of void expression"). */
+            sc_expr_diag_error(e, NULL,
+                               "the operand of '!' must have "
+                               "a scalar type");
+            e->latched_error = true;
+            return SC_ERROR;
+        }
         if (a.kind == SC_LOC_MEMORY) {
             if (load_lvalue(e, &a, &a) != SC_OK) {
                 return SC_ERROR;
@@ -1283,24 +1347,30 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
         }
         case SC_TOKEN_PLUSPLUS:
         case SC_TOKEN_MINUSMINUS: {
-            if (!pop_val(e, &a)) {
-                e->latched_error = true;
-                return SC_ERROR;
-            }
-            if (reduce_incdec(e, op->token_kind, true, &a,
-                              &result) != SC_OK) {
+            /* reduce_incdec owns the operand stack slot: it peeks
+             * the lvalue, keeps the loaded old value live across
+             * the ADD and STORE, and pops it itself (the postfix
+             * result is the old value, the prefix result the new
+             * one; both reach the common push below). */
+            if (reduce_incdec(e, op->token_kind, true, &result)
+                != SC_OK) {
                 return SC_ERROR;
             }
             break;
         }
         case SC_XOP_SIZEOF_T: {
             /* The expression form: the operand parsed
-             * unevaluated; only its type matters (design 2.4). */
+             * unevaluated; only its type matters (design 2.4).
+             * Close the suppression window the operand entry
+             * opened: restore the mode that surrounded the
+             * sizeof (0 at top level, or the enclosing window's
+             * mode when the sizeof is nested inside another
+             * unevaluated operand or a dead branch). */
             if (!pop_val(e, &a)) {
                 e->latched_error = true;
                 return SC_ERROR;
             }
-            e->suppress_mode = 0u;
+            e->suppress_mode = op->suppress_save;
             if (!sc_type_is_complete(e->types, a.type_id)) {
                 sc_expr_diag_error(e, NULL,
                                    "sizeof of an incomplete "
@@ -1328,9 +1398,26 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
     switch (op->token_kind) {
     case SC_TOKEN_ANDAND:
     case SC_TOKEN_OROR: {
-        if (!pop_val(e, &b) || !pop_val(e, &a)) {
-            e->latched_error = true;
-            return SC_ERROR;
+        /*
+         * Pop count by mode: a DECIDED entry kept its left
+         * value on the operand stack (the decided constant plus
+         * the right operand); a COND_REG entry consumed the left
+         * at its push site (the branch tested it), so only the
+         * right operand remains. The reducer ignores the left
+         * either way (it was consumed by the decision or the
+         * branch); the placeholder keeps the call shape stable.
+         */
+        if ((op->flags & SC_OPF_COND_REG) != 0u) {
+            if (!pop_val(e, &b)) {
+                e->latched_error = true;
+                return SC_ERROR;
+            }
+            a = val_placeholder_int();
+        } else {
+            if (!pop_val(e, &b) || !pop_val(e, &a)) {
+                e->latched_error = true;
+                return SC_ERROR;
+            }
         }
         if (reduce_shortcircuit(e, op, op->token_kind, &a, &b,
                                 &result) != SC_OK) {
@@ -1347,12 +1434,19 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
         SC_Value cond;
         ScExprOp cond_entry;
 
-        /* The conditional entry sits just below COND_MID. */
-        if (e->ops_count == 0u) {
+        /*
+         * The COND_MID entry is still on the operator stack (the
+         * caller pops it AFTER this reduction), so the COND
+         * entry sits ONE BELOW it: ops_count - 2u. Reading
+         * ops_count - 1u returned the COND_MID entry itself and
+         * latched every conditional expression silently (the W5
+         * review blocker).
+         */
+        if (e->ops_count < 2u) {
             e->latched_error = true;
             return SC_ERROR;
         }
-        cond_entry = e->ops[e->ops_count - 1u];
+        cond_entry = e->ops[e->ops_count - 2u];
         if (cond_entry.token_kind != SC_XOP_COND) {
             e->latched_error = true;
             return SC_ERROR;
@@ -1369,17 +1463,38 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
                 e->latched_error = true;
                 return SC_ERROR;
             }
+            if (reduce_conditional(e, &cond_entry, &cond,
+                                   &true_v, &false_v, &result)
+                != SC_OK) {
+                return SC_ERROR;
+            }
         } else {
-            if (!pop_val(e, &false_v) || !pop_val(e, &true_v)) {
+            /*
+             * Register condition: the two arms stay PEEKED on the
+             * operand stack (the false arm on top, the true arm
+             * below it) so the merge service and every emission
+             * below see them in the live array (the peek
+             * protocol). The true arm was HELD at the ':' site,
+             * BEFORE the jump over the false arm: it is already
+             * the merge location here (a register, or a spill
+             * slot if the false arm's emissions spilled it in
+             * place through the live array; the merge service
+             * takes both).
+             */
+            if (e->vals_count < 2u) {
                 e->latched_error = true;
                 return SC_ERROR;
             }
+            false_v = e->vals[e->vals_count - 1u];
+            true_v = e->vals[e->vals_count - 2u];
             cond = val_placeholder_int();
-        }
-        if (reduce_conditional(e, &cond_entry, &cond,
-                               &true_v, &false_v, &result)
-            != SC_OK) {
-            return SC_ERROR;
+            if (reduce_conditional(e, &cond_entry, &cond,
+                                   &true_v, &false_v, &result)
+                != SC_OK) {
+                return SC_ERROR;
+            }
+            /* The merge consumed both arms. */
+            e->vals_count -= 2u;
         }
         /* The caller pops COND_MID; the COND entry goes with it:
          * both belong to one operator. */
@@ -1402,6 +1517,23 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
         if (!lvalue_mutable(e, &a)) {
             e->latched_error = true;
             return SC_ERROR;
+        }
+        if (b.kind == SC_LOC_MEMORY) {
+            /*
+             * Load a bare lvalue rhs before the store: the
+             * STORE emission reports no result descriptor, so
+             * the engine publishes the CONVERTED value as the
+             * assignment's result (C23 6.5.16) — and the
+             * register resident load is the descriptor that can
+             * carry that value (a raw lvalue would leak the
+             * object's address as the expression's value).
+             */
+            SC_Value loaded;
+
+            if (load_lvalue(e, &b, &loaded) != SC_OK) {
+                return SC_ERROR;
+            }
+            b = loaded;
         }
         if (store_lvalue(e, &a, &b, &result) != SC_OK) {
             return SC_ERROR;
@@ -1550,18 +1682,10 @@ static SC_Status reduce_one(SC_ExprEngine *e, ScExprOp *op)
             a = e->vals[e->vals_count - 2u];
         }
         e->vals_count -= 2u;
-        {
-            uint32_t fold_type = result_type;
-
-            if (sem >= SC_SEMOP_CMP_LT
-                && sem <= SC_SEMOP_CMP_NE) {
-                fold_type = result_type;
-            }
-            if (emit_or_fold(e, sem, fold_type, &a, &b, &result,
-                             &ok) != SC_OK
-                || !ok) {
-                return SC_ERROR;
-            }
+        if (emit_or_fold(e, sem, result_type, &a, &b, &result,
+                         &ok) != SC_OK
+            || !ok) {
+            return SC_ERROR;
         }
         if (sem >= SC_SEMOP_CMP_LT && sem <= SC_SEMOP_CMP_NE) {
             result.type_id = SC_TYPE_ID_INT;
@@ -1604,6 +1728,16 @@ static SC_Status reduce_by_prec(SC_ExprEngine *e, uint8_t prec,
         ScExprOp *top = &e->ops[e->ops_count - 1u];
 
         if (!op_reducible(top)) {
+            break;
+        }
+        if ((top->flags & SC_OPF_GROUP_HELD) != 0u) {
+            /* A group held prefix operator (the paren form
+             * sizeof) completes only at its group's close: its
+             * operand is the FULL parenthesized expression
+             * (C23 6.5.3), so a precedence reduce must stop
+             * below it (reducing here computed sizeof of the
+             * first embedded operand and closed the unevaluated
+             * window early, the nested suppression bug). */
             break;
         }
         if (top->precedence < prec) {
@@ -1711,6 +1845,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
     start.token_kind = SC_XOP_START;
     start.precedence = 0u;
     start.flags = SC_OPF_NONE;
+    start.suppress_save = 0u;
     start.file_id = 0u;
     start.offset = 0u;
     start.aux_a = 0u;
@@ -1901,7 +2036,8 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                         e->latched_error = true;
                         break;
                     }
-                    if (e->typename_fn(e->typename_ctx, &type_id)
+                    if (e->typename_fn(e->typename_ctx, &e->cur,
+                                       &type_id)
                         != SC_OK) {
                         e->latched_error = true;
                         break;
@@ -1914,6 +2050,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     op.token_kind = SC_XOP_CAST;
                     op.precedence = PR_UNARY;
                     op.flags = SC_OPF_PREFIX;
+                    op.suppress_save = 0u;
                     op.file_id = tok->file_id;
                     op.offset = tok->offset;
                     op.aux_a = type_id;
@@ -1927,6 +2064,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 op.token_kind = SC_XOP_GROUP;
                 op.precedence = 0u;
                 op.flags = SC_OPF_NONE;
+                op.suppress_save = 0u;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -1971,7 +2109,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                                 break;
                             }
                             if (e->typename_fn(e->typename_ctx,
-                                               &type_id)
+                                               &e->cur, &type_id)
                                 != SC_OK) {
                                 e->latched_error = true;
                                 break;
@@ -2000,6 +2138,20 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                                     }
                                     value = rec->size;
                                 } else {
+                                    /* Probe: gcc rejects
+                                     * _Alignof of an incomplete
+                                     * tag ("invalid application of
+                                     * '_Alignof' to incomplete
+                                     * type 'struct s'"). */
+                                    if (!sc_type_is_complete(
+                                            e->types, type_id)) {
+                                        sc_expr_diag_error(
+                                            e, tok,
+                                            "alignof of an "
+                                            "incomplete type");
+                                        e->latched_error = true;
+                                        break;
+                                    }
                                     value = rec->alignment;
                                 }
                                 {
@@ -2025,6 +2177,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                             group.token_kind = SC_XOP_GROUP;
                             group.precedence = 0u;
                             group.flags = SC_OPF_NONE;
+                            group.suppress_save = 0u;
                             group.file_id = tok->file_id;
                             group.offset = tok->offset;
                             group.aux_a = 0u;
@@ -2036,7 +2189,8 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                         }
                         op.token_kind = SC_XOP_SIZEOF_T;
                         op.precedence = PR_UNARY;
-                        op.flags = SC_OPF_PREFIX;
+                        op.flags = SC_OPF_PREFIX | SC_OPF_GROUP_HELD;
+                        op.suppress_save = e->suppress_mode;
                         op.file_id = tok->file_id;
                         op.offset = tok->offset;
                         op.aux_a = SC_TYPE_ID_NONE;
@@ -2044,6 +2198,9 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                         if (sc_expr_push_op(e, &op) != SC_OK) {
                             return SC_OUT_OF_MEMORY;
                         }
+                        /* Open the unevaluated operand window:
+                         * the reduce restores suppress_save (the
+                         * nesting rule, expression_internal.h). */
                         e->suppress_mode = 1u;
                         expect_operand = true;
                         break;
@@ -2060,6 +2217,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     op.token_kind = SC_XOP_SIZEOF_T;
                     op.precedence = PR_UNARY;
                     op.flags = SC_OPF_PREFIX;
+                    op.suppress_save = e->suppress_mode;
                     op.file_id = tok->file_id;
                     op.offset = tok->offset;
                     op.aux_a = SC_TYPE_ID_NONE;
@@ -2106,6 +2264,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 op.token_kind = kind;
                 op.precedence = PR_UNARY;
                 op.flags = SC_OPF_PREFIX | SC_OPF_RASSOC;
+                op.suppress_save = 0u;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -2152,14 +2311,12 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
         }
         if (kind == SC_TOKEN_PLUSPLUS ||
             kind == SC_TOKEN_MINUSMINUS) {
-            /* Postfix increment or decrement over the top value. */
-            SC_Value lv;
+            /* Postfix increment or decrement over the top value.
+             * reduce_incdec peeks the lvalue and owns the stack
+             * slot until the store completes (the postfix result
+             * is the OLD value; the live protocol). */
             SC_Value result;
 
-            if (e->vals_count == 0u) {
-                e->latched_error = true;
-                break;
-            }
             if (entry == ENTRY_CONSTANT) {
                 sc_expr_diag_error(
                     e, tok,
@@ -2168,10 +2325,10 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 e->latched_error = true;
                 break;
             }
-            lv = e->vals[e->vals_count - 1u];
-            --e->vals_count;
-            if (reduce_incdec(e, kind, false, &lv, &result)
-                != SC_OK) {
+            if (reduce_incdec(e, kind, false, &result) != SC_OK) {
+                if (!e->latched_error) {
+                    e->latched_error = true;
+                }
                 break;
             }
             if (sc_expr_push_val(e, &result) != SC_OK) {
@@ -2232,6 +2389,36 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     break;
                 }
                 cond = e->vals[e->vals_count - 1u];
+                if (!sc_expr_type_integer(e, cond.type_id)) {
+                    /* C23 6.5.15: the controlling expression of
+                     * the conditional operator must have scalar
+                     * type; the M5 scalar surface is the integer
+                     * kinds (pointers arrive with M7). Probe: gcc
+                     * rejects `(void)0 ? 1 : 2` ("void value not
+                     * ignored as it ought to be"). */
+                    sc_expr_diag_error(
+                        e, tok,
+                        "the controlling expression must have "
+                        "a scalar type");
+                    e->latched_error = true;
+                    break;
+                }
+                if (cond.kind == SC_LOC_MEMORY
+                    && e->suppress_mode != 0u) {
+                    /* Inside an unevaluated or dead window no
+                     * branch may be emitted: the suppressed load
+                     * turns the raw lvalue into the placeholder
+                     * immediate and the DECIDED path runs (the
+                     * whole window is type only). */
+                    SC_Value loaded;
+
+                    if (load_lvalue(e, &cond, &loaded) != SC_OK) {
+                        e->latched_error = true;
+                        break;
+                    }
+                    e->vals[e->vals_count - 1u] = loaded;
+                    cond = loaded;
+                }
                 if (entry == ENTRY_CONSTANT
                     && cond.kind != SC_LOC_IMMEDIATE) {
                     sc_expr_diag_error(
@@ -2244,6 +2431,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 op.token_kind = SC_XOP_COND;
                 op.precedence = PR_COND;
                 op.flags = SC_OPF_NONE;
+                op.suppress_save = e->suppress_mode;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -2253,8 +2441,10 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
 
                     op.flags |= SC_OPF_DECIDED;
                     /* A decided condition: the untaken arm parses
-                     * under dead branch suppression; the taken arm
-                     * evaluates normally. */
+                     * under dead branch suppression (a window the
+                     * COND_MID reduce closes through
+                     * op.suppress_save); the taken arm evaluates
+                     * normally. */
                     if (!cond_true) {
                         op.flags |= SC_OPF_DEAD_TRUE;
                         if (e->constant_context
@@ -2322,15 +2512,54 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 }
                 if ((cond_entry->flags & SC_OPF_COND_REG)
                     != 0u) {
-                    /* Jump over the false arm and open it. */
-                    SC_Value true_v;
+                    /*
+                     * Hold the true arm in its merge location
+                     * FIRST (the documented lowering): a bare
+                     * lvalue arm loads and an immediate arm
+                     * materializes into a fresh register, both
+                     * BEFORE the jump over the false arm, so the
+                     * held register exists on the taken path and
+                     * the false arm's merge targets it (holding
+                     * at the reduce instead placed the load after
+                     * the false label, on the wrong path).
+                     */
+                    SC_Value *true_slot;
+                    uint8_t arm_width;
 
                     if (e->vals_count == 0u) {
                         e->latched_error = true;
                         break;
                     }
-                    true_v = e->vals[e->vals_count - 1u];
-                    (void)true_v;
+                    true_slot = &e->vals[e->vals_count - 1u];
+                    arm_width = sc_expr_type_width(
+                        e, true_slot->type_id);
+                    if (true_slot->kind == SC_LOC_MEMORY) {
+                        SC_Value loaded;
+
+                        if (load_lvalue(e, true_slot,
+                                        &loaded) != SC_OK) {
+                            e->latched_error = true;
+                            break;
+                        }
+                        e->vals[e->vals_count - 1u] = loaded;
+                    } else if (true_slot->kind
+                               == SC_LOC_IMMEDIATE) {
+                        SC_Value held;
+                        SC_Status hold_status;
+
+                        hold_status = sc_selector_emit(
+                            e->selector, SC_SEMOP_MOVE,
+                            true_slot->type_id, arm_width,
+                            true_slot, NULL, 0u, e->vals,
+                            e->vals_count, NULL, &held);
+                        if (hold_status != SC_OK) {
+                            e->latched_error = true;
+                            break;
+                        }
+                        e->stat_emitted = e->stat_emitted + 1u;
+                        e->vals[e->vals_count - 1u] = held;
+                    }
+                    /* Jump over the false arm and open it. */
                     if (sc_selector_emit_jump(
                             e->selector,
                             cond_entry->aux_b) != SC_OK) {
@@ -2346,10 +2575,20 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     }
                 } else {
                     /* A decided condition: move the suppression
-                     * window to the false arm. */
+                     * window to the false arm. The transition
+                     * stays INSIDE the conditional's window: the
+                     * taken (false) arm parses under the mode
+                     * the conditional was ENTERED in (the entry's
+                     * saved window: 0 at top level, 1 inside a
+                     * sizeof operand, 2 inside a dead branch);
+                     * the dead arm parses under dead branch
+                     * suppression. The COND_MID reduce closes
+                     * the window (the nesting rule,
+                     * expression_internal.h). */
                     if ((cond_entry->flags & SC_OPF_DEAD_TRUE)
                         != 0u) {
-                        e->suppress_mode = 0u;
+                        e->suppress_mode =
+                            cond_entry->suppress_save;
                     } else if ((cond_entry->flags
                                 & SC_OPF_DEAD_FALSE) != 0u) {
                         e->suppress_mode = 2u;
@@ -2358,6 +2597,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 op.token_kind = SC_XOP_COND_MID;
                 op.precedence = PR_COND;
                 op.flags = SC_OPF_NONE;
+                op.suppress_save = 0u;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -2422,9 +2662,26 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     break;
                 }
                 left = e->vals[e->vals_count - 1u];
+                if (left.kind == SC_LOC_MEMORY
+                    && e->suppress_mode != 0u) {
+                    /* Inside an unevaluated or dead window no
+                     * branch may be emitted: the suppressed load
+                     * turns the raw lvalue into the placeholder
+                     * immediate and the decided path runs (the
+                     * whole window is type only). */
+                    SC_Value loaded;
+
+                    if (load_lvalue(e, &left, &loaded) != SC_OK) {
+                        e->latched_error = true;
+                        break;
+                    }
+                    e->vals[e->vals_count - 1u] = loaded;
+                    left = loaded;
+                }
                 op.token_kind = kind;
                 op.precedence = prec;
                 op.flags = SC_OPF_NONE;
+                op.suppress_save = e->suppress_mode;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -2440,7 +2697,10 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                     op.flags |= SC_OPF_DECIDED;
                     if (dead_right) {
                         /* The result is the decided constant: 0
-                         * for a failed &&, 1 for a passed ||. */
+                         * for a failed &&, 1 for a passed ||.
+                         * Open the dead branch window here; the
+                         * reduce restores op.suppress_save (the
+                         * nesting rule, expression_internal.h). */
                         op.aux_a = is_and ? 0u : 1u;
                         op.flags |= SC_OPF_DEAD_TRUE;
                         if (e->constant_context
@@ -2496,6 +2756,7 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
                 op.precedence = prec;
                 op.flags = prec == PR_ASSIGN ? SC_OPF_RASSOC
                                              : SC_OPF_NONE;
+                op.suppress_save = 0u;
                 op.file_id = tok->file_id;
                 op.offset = tok->offset;
                 op.aux_a = 0u;
@@ -2518,12 +2779,18 @@ static SC_Status parse_once(SC_ExprEngine *e, ExprEntry entry,
     }
     if (e->latched_error) {
         sc_expr_skip_to_end(e);
+        /* An error can abandon an open suppression window (a
+         * sizeof operand or a dead arm that never reduced);
+         * begin_expression would also clear it, but the parse
+         * entry contract leaves a clean engine either way. */
+        e->suppress_mode = 0u;
         return SC_ERROR;
     }
     if (e->vals_count != 1u) {
         /* An unbalanced expression (a dangling operator). */
         sc_expr_diag_error(e, NULL, "malformed expression");
         sc_expr_skip_to_end(e);
+        e->suppress_mode = 0u;
         return SC_ERROR;
     }
     *out = e->vals[0u];

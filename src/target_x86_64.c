@@ -9,7 +9,7 @@
  * emits proof/generated/x86_64_target_description.lean and
  * targets/x86_64/tables.md from the same source.
  *
- * Description fingerprint: 0x22b572c1
+ * Description fingerprint: 0xc08dc453
  * (32 bit FNV-1a over the canonicalized .def contents; the
  * runtime test recomputes it over the .def files).
  *
@@ -102,7 +102,7 @@ static_assert(SC_RULE_FLAG_COMMUTES == 8u,
 static_assert(SC_RULE_LOC_IMMED == 4u,
               "rule location bit assignment drifted");
 
-#define SC_GEN_X86_64_FINGERPRINT 0x22b572c1u
+#define SC_GEN_X86_64_FINGERPRINT 0xc08dc453u
 
 const SC_GenResource
     sc_gen_x86_64_resources[SC_RES_X86_64_COUNT - 1u] = {
@@ -2224,7 +2224,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2244,7 +2244,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2264,7 +2264,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2284,7 +2284,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2304,7 +2304,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2324,7 +2324,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2344,7 +2344,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2364,7 +2364,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2384,7 +2384,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2404,7 +2404,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2424,7 +2424,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_SIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2444,7 +2444,7 @@ const SC_SelectorRule sc_gen_x86_64_rules[] = {
       .flags = (uint16_t)(SC_RULE_FLAG_IMM_B | SC_RULE_FLAG_WRITES_FLAGS | SC_X86_64_RULE_FLAG_UNSIGNED),
       .result_type = SC_RULE_TYPE_ANY_INT,
       .operand_a_type = SC_RULE_TYPE_ANY_INT, .operand_b_type = SC_RULE_TYPE_ANY_INT,
-      .operand_a_locs = 1u, .operand_b_locs = 7u,
+      .operand_a_locs = 3u, .operand_b_locs = 7u,
       .result_width = 0u, .result_resource = 0u,
       .recipe_len = 2u,
       .recipe = {
@@ -2743,7 +2743,7 @@ static_assert((sizeof sc_gen_x86_64_mnemonics
               / sizeof sc_gen_x86_64_mnemonics[0])
               == (SC_OP_X86_64_LAST - SC_OP_MOV),
               "mnemonic table drifted from the header");
-static_assert(SC_GEN_X86_64_FINGERPRINT == 0x22b572c1u,
+static_assert(SC_GEN_X86_64_FINGERPRINT == 0xc08dc453u,
               "description fingerprint drifted");
 static_assert(SC_GEN_X86_64_FINGERPRINT != 0u,
               "description fingerprint is zero");

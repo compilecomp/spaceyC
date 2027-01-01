@@ -34,13 +34,17 @@
  *     the only copy. Reconstruction from the pid and attempt
  *     counter would be ambiguous when a crashed leftover forced a
  *     later attempt; the kernel link target is authoritative.
- *     When recovery fails the spool refuses to create (SC_IO_ERROR)
- *     and closes the file: without the name the transactional
- *     unlink guarantee of design 4.9 cannot be met. The recovered
- *     name is never a candidate sweep here, unlike the compiler
+ *     The recovered name is never swept here, unlike the compiler
  *     output path, because any number of spools may be live at
  *     once and a sweep of this process's candidates could unlink
- *     another live spool's file.
+ *     another live spool's file; that is also why the readlink
+ *     failure path in sc_spool_create closes without unlinking
+ *     (the name is unknowable there and no sweep may substitute).
+ *     When recovery fails the spool refuses to create (SC_IO_ERROR).
+ *     The arena failure path between open and recovery unlinks
+ *     through a failure path stack window before closing (the
+ *     descriptor is still open, so the authoritative recovery still
+ *     works there; W5-R3 MINOR-3 closed the former leak).
  *   - Appends are buffered in one reusable 8192 byte scratch arena
  *     buffer (design 4.9: the buffer size is an I/O tuning choice,
  *     not a memory ceiling). The buffer is flushed when the next
@@ -56,10 +60,34 @@
  *     written as zero at creation and as the final count at
  *     finalize (fewer writes: creation and finalize only). Reads
  *     validate the header before every record access (design 5.1)
- *     by checking format version, record size, and target
- *     fingerprint against the in memory header; the on disk record
- *     count is additionally compared after finalize, when it is
- *     authoritative (pre finalize it is zero by design).
+ *     by checking format version, record size, target
+ *     fingerprint, and function identity against the in memory
+ *     header (the identity check detects a tampered or swapped
+ *     header; two spools of one compilation differ exactly there,
+ *     W5-R3 MINOR-4); the on disk record count is additionally
+ *     compared after finalize, when it is authoritative (pre
+ *     finalize it is zero by design).
+ *
+ * OPERAND FORMAT INVARIANTS (spool format rules, not architecture
+ * facts; the M5 emitter produces only base only and RIP relative
+ * memory forms, and every immediate it emits is the operation
+ * width's own bit pattern):
+ *   - A memory operand with a nonzero symbol id requires
+ *     SC_OPERAND_MEM_RIP. The writer renders the relocation only
+ *     in the RIP form (src/assembly.c), so a symbol anywhere else
+ *     would be silently dropped at render time (W5-R3 MOD-1). The
+ *     M5 emitter never produces the rejected form.
+ *   - An index register requires a base and a scale requires an
+ *     index. The writer has no rendering for index without base
+ *     ("[+rax*8]") and silently drops a scale without index
+ *     (W5-R3 MOD-2).
+ *   - An immediate value must be representable at the operand
+ *     width: the stored 64 bit pattern is the width's bit pattern
+ *     in zero extended form (how unsigned folded constants are
+ *     stored) or in sign extended form (signed constants; the
+ *     two's complement truncation preserves the value). Any other
+ *     pattern would be silently truncated by the writer
+ *     (W5-R3 MOD-6).
  *
  * FUNCTION IDENTITY TRANSPORT (contract resolution, documented for
  * the review board): instruction.h exposes no accessor for the
@@ -312,9 +340,12 @@ static SC_Status sc_spool_flush(SC_Spool *spool)
 /*
  * Validates the on disk header against the in memory header before
  * a read (design 5.1: validate the header before every access).
- * Version, record size, and fingerprint must always agree. The on
- * disk record count is authoritative only after finalize (it is
- * zero by design before), so it is compared only then.
+ * Version, record size, fingerprint, and function identity must
+ * always agree; the identity comparison detects a tampered or
+ * swapped header (two spools of one compilation differ exactly
+ * there; W5-R3 MINOR-4 closed the former gap). The on disk record
+ * count is authoritative only after finalize (it is zero by
+ * design before), so it is compared only then.
  */
 static SC_Status sc_spool_validate_disk_header(SC_Spool *spool)
 {
@@ -333,7 +364,8 @@ static SC_Status sc_spool_validate_disk_header(SC_Spool *spool)
     }
     if (disk.format_version != spool->header.format_version ||
         disk.record_size != spool->header.record_size ||
-        disk.target_fingerprint != spool->header.target_fingerprint) {
+        disk.target_fingerprint != spool->header.target_fingerprint ||
+        disk.function_identity != spool->header.function_identity) {
         sc_spool_poison(spool);
         return SC_CORRUPT_DATA;
     }
@@ -602,6 +634,51 @@ static bool sc_spool_resource_known(const SC_Spool *spool, uint8_t id)
 }
 
 /*
+ * True when an immediate value is representable at the operand
+ * width (the spool format invariant of the file header): the
+ * stored 64 bit pattern must be the width's bit pattern in zero
+ * extended form or in sign extended form, so truncating to the
+ * width and re-extending (either way) reproduces the value. Every
+ * other pattern would be silently truncated by the writer. The
+ * expression engine stores unsigned folded constants zero
+ * extended and signed constants sign extended
+ * (src/expression_const.c), so the two accepted forms cover every
+ * value the M5 emitter produces.
+ */
+static bool sc_spool_immediate_fits(uint64_t value, uint8_t width)
+{
+    uint64_t mask;
+    uint64_t low;
+
+    switch (width) {
+    case 1u:
+        mask = UINT64_C(0xFF);
+        break;
+    case 2u:
+        mask = UINT64_C(0xFFFF);
+        break;
+    case 4u:
+        mask = UINT64_C(0xFFFFFFFF);
+        break;
+    case 8u:
+        return true; /* the full bit pattern is the value */
+    default:
+        return false; /* unreachable: widths are validated first */
+    }
+    if ((value & ~mask) == 0u) {
+        return true; /* zero extended bit pattern */
+    }
+    /* Sign extended: the bits above the width are all ones and the
+     * width's own sign bit is set, so the truncation is lossless.
+     * (A value whose high bits are all ones but whose width sign
+     * bit is clear loses those ones in the truncation and is
+     * rejected, exactly like any partial pattern.) */
+    low = value & mask;
+    return (value & ~mask) == ~mask &&
+           (low & (mask ^ (mask >> 1u))) != 0u;
+}
+
+/*
  * Validates the operand slots of one record (shared by append and
  * rewrite). Slots at or beyond operand_count are ignored entirely:
  * the record is copied verbatim, so caller scratch in unused slots
@@ -637,6 +714,12 @@ static SC_Status sc_spool_validate_operands(const SC_Spool *spool,
             if (!sc_spool_width_valid(op->width)) {
                 return SC_INVALID_ARGUMENT;
             }
+            if (!sc_spool_immediate_fits(op->value.immediate,
+                                         op->width)) {
+                /* The writer would silently truncate the value
+                 * (W5-R3 MOD-6); see sc_spool_immediate_fits. */
+                return SC_INVALID_ARGUMENT;
+            }
             if (op->flags != 0u) {
                 return SC_INVALID_ARGUMENT;
             }
@@ -661,6 +744,26 @@ static SC_Status sc_spool_validate_operands(const SC_Spool *spool,
                 return SC_INVALID_ARGUMENT;
             }
             if ((uint8_t)(op->flags & (uint8_t)~SC_OPERAND_MEM_RIP) != 0u) {
+                return SC_INVALID_ARGUMENT;
+            }
+            /* Format invariants (file header): an index requires a
+             * base and a scale requires an index. The writer has no
+             * rendering for index without base ("[+rax*8]") and
+             * drops a scale without index (W5-R3 MOD-2). */
+            if (op->index != 0u && op->base == 0u) {
+                return SC_INVALID_ARGUMENT;
+            }
+            if (op->scale != 0u && op->index == 0u) {
+                return SC_INVALID_ARGUMENT;
+            }
+            /* A symbol relocation rides only the RIP relative form:
+             * the writer renders value.memory.symbol_id only under
+             * SC_OPERAND_MEM_RIP, so a symbol in any other memory
+             * operand would be silently dropped at render time. A
+             * record form the M5 emitter never produces (W5-R3
+             * MOD-1). */
+            if (op->value.memory.symbol_id != 0u &&
+                (op->flags & SC_OPERAND_MEM_RIP) == 0u) {
                 return SC_INVALID_ARGUMENT;
             }
             /* Displacement fits int64 by type; nothing to check. */
@@ -870,14 +973,41 @@ SC_Status sc_spool_create(SC_Spool **out_spool, SC_String temp_dir,
 
     path_buffer = sc_arena_alloc(scratch, SC_SPOOL_PATH_MAX, 1u);
     if (path_buffer == NULL) {
+        /*
+         * Arena exhausted before the name was copied into it, but
+         * the descriptor is still open, so the authoritative
+         * /proc/self/fd recovery still works into this failure
+         * path stack window: unlink the just created file before
+         * closing (design 4.9; W5-R3 MINOR-3 closed the former
+         * leak). Close only when even this recovery fails; the
+         * file header explains why no candidate sweep may
+         * substitute for the name here.
+         */
+        char rescue[SC_SPOOL_PATH_MAX];
+        size_t rescue_length = 0u;
+
+        if (sc_spool_recover_path(&temp, rescue, sizeof rescue,
+                                  &rescue_length)) {
+            (void)sc_file_unlink(
+                (SC_String){rescue, rescue_length});
+        }
         sc_file_close(&temp);
         return SC_OUT_OF_MEMORY;
     }
     if (!sc_spool_recover_path(&temp, path_buffer, SC_SPOOL_PATH_MAX,
                                &path_length)) {
-        /* Without the name the transactional unlink guarantee of
-         * design 4.9 cannot be met; the recognizable prefix makes
-         * the closed file a crash style leftover. */
+        /*
+         * The name cannot be recovered: sc_file_open_temp does
+         * not return it, and readlink(2), the only authoritative
+         * channel, failed. Unlink is impossible without a name,
+         * and the compiler's candidate sweep (src/compiler.c) is
+         * forbidden here: any number of spools may be live at
+         * once, and sweeping this process's candidates could
+         * unlink another live spool's file. Close only; the
+         * recognizable prefix makes the closed file a crash style
+         * leftover, the documented design 4.9 residue (W5-R3
+         * MINOR-3 documents the gap instead of faking an unlink).
+         */
         sc_file_close(&temp);
         return SC_IO_ERROR;
     }
@@ -1289,6 +1419,13 @@ SC_Status sc_spool_spill_slot_operand(const SC_Spool *spool,
     if ((size_t)slot >= spool->slot_count) {
         return SC_INVALID_ARGUMENT;
     }
+    if (spool->slots[slot].live == 0u) {
+        /* A released slot has no frame location to name: its bytes
+         * may already serve another live value (W5-R3 MINOR-7;
+         * release is idempotent and reuse is the free list's
+         * job, so "not live" is the rejection condition). */
+        return SC_INVALID_ARGUMENT;
+    }
     if (!sc_spool_width_valid(width)) {
         return SC_INVALID_ARGUMENT;
     }
@@ -1380,6 +1517,14 @@ uint64_t sc_spool_stat_bytes_written(const SC_Spool *spool)
         return 0u;
     }
     return spool->stat_bytes;
+}
+
+bool sc_spool_finalized(const SC_Spool *spool)
+{
+    if (spool == NULL) {
+        return false;
+    }
+    return spool->finalized;
 }
 
 SC_Status sc_spool_set_target(SC_Spool *spool,

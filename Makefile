@@ -205,7 +205,10 @@ stack-report:
 		$(CC) $(CSTD) $(OPT) $(WARN) $(INCLUDE) -fstack-usage -c $$f -o $$o || exit 1; \
 	done
 	@echo 'stack usage summary:'; cat $(BUILD)/su_*.su | sort -k1 | awk '{print}' 
-	@echo 'max frame sizes:'; cat $(BUILD)/su_*.su | awk '{print $$3}' | sort -rn | head -5
+	# The .su line is "file:line[:col]:function size type"; the
+	# size is the second to last field under every emitted format
+	# (gcc added the column field, shifting fixed column indexes).
+	@echo 'max frame sizes:'; cat $(BUILD)/su_*.su | awk '{print $$(NF-1)}' | sort -rn | head -5
 	@rm -f $(BUILD)/su_*.o $(BUILD)/arena.su.o
 
 audit: scripts/audit_allocations.sh

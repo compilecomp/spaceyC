@@ -37,94 +37,82 @@
  * TYPE NAME CALLBACK PROTOCOL (read from the two call sites in
  * src/expression.c before writing this file; the tests implement
  * exactly this protocol):
- *   - sizeof and alignof type forms (src/expression.c lines 1882
- *     to 1953): the engine consumes the keyword (line 1888) and
- *     the '(' (line 1897) itself, so at the callback invocation
- *     (lines 1911 to 1916) the engine's PRIVATE lookahead holds
- *     the FIRST TOKEN OF THE TYPE NAME and the preprocessor
- *     stands on the token AFTER it. The callback cannot see that
+ *   - sizeof and alignof type forms: the engine consumes the
+ *     keyword and the '(' itself, then looks one token PAST the
+ *     paren (a type start selects the type form; anything else
+ *     is the sizeof expression form). At the callback invocation
+ *     the engine's PRIVATE lookahead holds the
+ *     FIRST TOKEN OF THE TYPE NAME and the preprocessor stands on
+ *     the token AFTER it. The callback cannot see that
  *     first token (the preprocessor has no pushback), so the
  *     registered callback consumes the remaining type tokens
  *     through the closing ')' with sc_pp_next and returns the
  *     type id the test interned for the spelling it wrote. After
- *     the callback the engine does NOT re-pull its lookahead
- *     (line 1951 only flips the operand expectation), so the
- *     stale first type token is re-examined by the main loop,
- *     where a type keyword is never a binary operator and ends
- *     the expression. Consequence, pinned by
- *     const_sizeof_trailing_protocol below: the type form parses
- *     correctly only when sizeof(type) is the trailing operand of
- *     the expression; "sizeof(int)*2" currently yields 4 because
- *     the loop stops at the stale "int" before the '*' is seen.
- *   - the cast site (lines 1832 to 1863): the engine consumes the
- *     '(' (line 1845) and calls the callback at line 1846 with
- *     the same first-type-token-in-lookahead position. This site
- *     is UNREACHABLE in the current engine: the cast versus group
- *     decision at line 1833 calls starts_type while the lookahead
- *     still holds the '(' itself, and starts_type (lines 444 to
- *     473) peeks that same token, so the answer is always false
- *     and every '(' takes the group path. See
- *     const_gap_cast_unreachable and general_gap_cast below.
+ *     the callback the engine REFETCHES its lookahead (the
+ *     have_cur = false reset at both call sites), so the token
+ *     after the ')' is examined normally and the type form works
+ *     in ANY operand position, not only trailing: the
+ *     "sizeof(int)*2" pin below folds to 8, not 4.
+ *   - the cast site: the engine consumes the '(' FIRST and then
+ *     runs the type start test on the NEXT token, so the cast
+ *     path is REACHABLE and the callback runs with the same
+ *     first-type-token-in-lookahead position as the sizeof site;
+ *     after the callback the lookahead is refetched and the cast
+ *     operand parses normally. Pinned by
+ *     const_gap_cast_unreachable and general_gap_cast (both keep
+ *     their gap era names and record the repaired behavior).
  *
- * CONTRACT GAPS pinned by this suite (each gap test asserts the
- * current behavior with a flip note; the engine files are read
- * only for this agent, so the repairs belong to the orchestrator;
- * every gap was found by driving the engine directly, not by
- * reading alone):
- *   1. Group close (src/expression.c lines 2118 to 2135): a ')'
- *      closes a group only when the GROUP entry is the TOP of the
- *      operator stack; any operator pending above the group makes
- *      the ')' a caller terminator, so every parenthesized
- *      subexpression that contains an operator fails with
- *      "expected ')' before the end of the expression" (the
- *      diagnostic at line 1590). Pinned by const_gap_group_close;
- *      also blocks sizeof(expr) forms.
- *   2. Conditional reduce (lines 1293 to 1337): the COND_MID
- *      reducer reads e->ops[e->ops_count - 1u], which is the
- *      COND_MID entry itself (its own comment at line 1299 says
- *      the conditional entry sits just below it, that is
- *      e->ops[e->ops_count - 2u]), so every conditional
- *      expression latches SC_ERROR with NO diagnostic. Pinned by
- *      const_gap_conditional_operator and general_gap_conditional.
- *   3. Short circuit result (lines 1284 to 1292): reduce_one
- *      returns reduce_shortcircuit's status directly and bypasses
- *      the shared result push at line 1525, and reduce_shortcircuit
- *      never pushes, so every short circuit expression ends with
- *      an operand stack imbalance diagnosed as "malformed
- *      expression" (line 2449). Additionally, for a non immediate
- *      left operand the push site consumes the left value at line
- *      2395 while the reducer still pops two values, which fails
- *      first and SILENTLY. Pinned by
- *      const_gap_dead_branch_suppression and general_gap_shortcircuit.
- *   4. The C23 z suffix family is unreachable: src/lexer.c
- *      sc_lexer_scan_pp_number continues a pp-number only over
- *      u/U/l/L/f/F (lines 405 to 413), so "1zu" lexes as the
- *      number 1 followed by the identifier "zu". The SUF_Z typing
- *      in src/expression_const.c is dead code. GCC 14.2
- *      -std=c23 -pedantic-errors also REJECTS the suffix
- *      ("invalid suffix"); C23 gives 1zu the type size_t. Pinned
- *      by const_z_suffix_lexer_gap.
- *   5. Postfix increment yields the new value: reduce_incdec
- *      (lines 776 to 812) adds one in the loaded register, stores
- *      it, and returns the old descriptor that still names the
- *      clobbered register. The record shape is correct; the value
- *      semantics are not. Noted in
+ * REPAIRED CONTRACT GAPS (each was pinned as an open gap by the
+ * W5-C2 draft of this suite and repaired in the W5-F1 review
+ * cycle; the pinning tests keep their gap era names and now
+ * assert the repaired behavior):
+ *   1. Group close: a ')' reduces everything above the innermost
+ *      GROUP marker before popping it, so parenthesized
+ *      subexpressions with operators inside fold and emit
+ *      correctly (the old close only fired when the GROUP entry
+ *      was the operator stack top). Pinned by
+ *      const_gap_group_close.
+ *   2. Conditional reduce: the COND_MID reducer reads the COND
+ *      entry at ops_count - 2u (the COND_MID entry itself is
+ *      still on the stack; the caller pops it after the
+ *      reduction), so a?b:c folds and emits instead of latching
+ *      a silent error. Pinned by const_gap_conditional_operator
+ *      and general_gap_conditional.
+ *   3. Short circuit: the reduce shares the common result push,
+ *      and the pop count follows the entry mode (two values for a
+ *      DECIDED entry whose left stayed on the stack, one for a
+ *      register condition whose left the push site consumed), so
+ *      x&&y and x||0 parse, emit the branch sequence, and return
+ *      a register result. Pinned by
+ *      const_gap_dead_branch_suppression and
+ *      general_gap_shortcircuit.
+ *   4. The C23 z suffix family reaches the constant layer: the
+ *      lexer produces "1zu" as ONE pp-number token and the SUF_Z
+ *      typing gives unsigned long (probed against gcc; see
+ *      const_z_suffix_lexer_gap).
+ *   5. Postfix increment yields the OLD value: reduce_incdec
+ *      keeps the loaded old value in the live set across the ADD
+ *      and STORE emissions and pops it only after the store
+ *      completes, so x++ carries the pre-increment value (and
+ *      ++x the new value) with the object's type. Pinned by
  *      general_compound_and_incdec_records.
- *   6. The assignment value descriptor of "x=y" is not filled by
- *      the selector's STORE path (an unset type id was observed).
- *      The records are asserted; the descriptor is not. Noted in
+ *   6. The assignment value descriptor: the STORE emission
+ *      produces no selector result descriptor, so store_lvalue
+ *      publishes the converted value itself (C23 6.5.16); x=y
+ *      evaluates to the stored value. Pinned by
  *      general_store_records.
  *
  * GCC 14.2 probe record (gcc -std=c23 -pedantic-errors
  * -fsyntax-only; each result is repeated at the test that encodes
- * it): 1zu REJECTED (invalid suffix); (char)0xff == -1 and
+ * it): 1zu accepted, type unsigned long; (char)0xff == -1 and
  * '\xff' == -1 accepted (plain char signed); sizeof(0xFFFFFFFF)
  * == 4 accepted and _Generic(0xFFFFFFFF, unsigned int: 1)
  * accepted; int a[1<<2+3] accepted (32 elements); (7&3^1|2) == 2
  * accepted; int x[(1/0)&&0] rejected (the left operand is
  * evaluated, division by zero); (0&&(1/0))==0 accepted (the dead
  * right operand is suppressed); int x[1?2:1/0] and int x[0?1/0:2]
- * accepted (the untaken arm is suppressed); sizeof('a') == 4
+ * accepted (the untaken arm is suppressed); _Static_assert(1?2:3)
+ * accepted; sizeof('a') == 4
  * accepted; _Generic(1u+2, unsigned int: 1) accepted;
  * _Generic(9223372036854775808ULL, unsigned long long: 1)
  * accepted; _Generic(2147483648, long: 1) accepted; -1>>1 == -1
@@ -135,8 +123,17 @@
  * accepted; 1'000'000 == 1000000 accepted; _Generic(123L, long:
  * 1) and _Generic(123ULL, unsigned long long: 1) accepted;
  * 2*3%4 == 2, 10-3-2 == 5, 1<2==1, !0==1 accepted;
- * 9223372036854775807+1 rejected (signed overflow); int x[1<<64]
- * rejected (shift count).
+ * 9223372036854775807+1 rejected (signed overflow);
+ * int a[2000000000+2000000000] rejected (integer overflow in an
+ * int expression, then a negative array size);
+ * _Static_assert((_Bool)2 == 1, "") accepted (bool conversion
+ * normalizes); int a[0x8000000000000000L] accepted with the
+ * literal of type unsigned long (gcc's complaint is the array
+ * size, never the literal); _Alignof(struct s) with an
+ * incomplete tag rejected ("invalid application of '_Alignof' to
+ * incomplete type"); (void)0?1:2 rejected ("void value not
+ * ignored as it ought to be"); !(void)0 rejected ("invalid use
+ * of void expression"); int x[1<<64] rejected (shift count).
  *
  * Test infrastructure: temp files live under build/ through the
  * scstd file layer (the preprocessor_test pattern); the spool
@@ -265,20 +262,21 @@ static ExTypenameCtx ex_typename_ctx;
  * engine's contract expects.
  */
 static SC_Status ex_typename_callback(void *context,
+                                      const SC_Token *first,
                                       uint32_t *out_type_id)
 {
     ExTypenameCtx *ctx = context;
-    SC_Token token;
+    SC_Token token = *first;
 
     for (;;) {
-        if (sc_pp_next(ctx->pp, &token) != SC_OK) {
-            return SC_ERROR;
-        }
         if (token.kind == SC_TOKEN_EOF) {
             return SC_ERROR;
         }
         if (token.kind == SC_TOKEN_RPAREN) {
             break;
+        }
+        if (sc_pp_next(ctx->pp, &token) != SC_OK) {
+            return SC_ERROR;
         }
     }
     ++ctx->calls;
@@ -759,17 +757,16 @@ static void const_literal_suffix_typing(void)
 }
 
 /*
- * W5-C2 CONTRACT GAP (lexer): the C23 z suffix family is
- * unreachable because src/lexer.c sc_lexer_scan_pp_number
- * continues a pp-number only over u/U/l/L/f/F, so "1zu" lexes as
- * the constant 1 followed by the identifier "zu". The engine's
- * SUF_Z rule (src/expression_const.c) would give unsigned long
- * per C23; gcc 14.2 -std=c23 -pedantic-errors REJECTS the suffix
- * outright ("invalid suffix \"zu\" on integer constant", probed).
- * This test pins the current observable: the constant 1 of type
- * int, with the trailing identifier never part of the constant.
- * FLIP when the lexer grows the pp-number continuation: assert
- * unsigned long and bits 1 (and align the gcc record).
+ * The C23 z suffix family: the lexer produces "1zu" as ONE
+ * pp-number token (the pp-number grammar consumes the suffix
+ * letters), and the constant layer types the size_t suffix
+ * family as unsigned long (probed: gcc accepts
+ * `int a[(sizeof(1zu)==8)?1:-1];` with 1zu of type unsigned
+ * long; C23 gives the z suffix family the size_t type, which is
+ * unsigned long on the LP64 model). The gap-era note about the
+ * lexer splitting the token and gcc rejecting the suffix is
+ * stale: both were repaired before the W5-F1 review cycle and
+ * this test now pins the repaired typing.
  */
 static void const_z_suffix_lexer_gap(void)
 {
@@ -790,24 +787,17 @@ static void const_z_suffix_lexer_gap(void)
 }
 
 /*
- * W5-C2 CONTRACT GAP (type table seam): an unsigned long long
- * literal reports SIGNED. src/type.c packs the long long rank
- * bit into the record's aux field (SC_TYPE_AUX_RANK_LLONG, so
- * the ULLONG row stores sign code 1 OR rank bit 4), while the
- * frozen src/type.h documents "aux is the sign code" and
- * src/expression_const.c sc_expr_type_unsigned compares aux
- * for equality against SC_TYPE_SIGN_UNSIGNED. The equality
- * read therefore misses on the ULLONG row, the literal comes
- * back with the unsigned flag clear, and the stored bits take
- * the sign extended path (harmless at width 8 for these two
- * values, so the value and type assertions still hold). The
- * 123ULL case of the suffix battery and the first fit
- * battery's 9223372036854775808ULL boundary moved here. Probed:
+ * Unsigned long long literals report UNSIGNED (repaired in the
+ * pre-F1 cycle): src/type.c packs the long long rank bit into
+ * the record's aux field (SC_TYPE_AUX_RANK_LLONG, so the ULLONG
+ * row stores sign code 1 OR rank bit 4), and the sign read in
+ * src/expression_const.c sc_expr_type_unsigned goes through
+ * SC_TYPE_AUX_SIGN_MASK, so the rank bit no longer masks the
+ * sign. The 123ULL case of the suffix battery and the first fit
+ * battery's 9223372036854775808ULL boundary live here. Probed:
  * _Generic(123ULL, unsigned long long: 1) and
  * _Generic(9223372036854775808ULL, unsigned long long: 1) are
- * accepted by gcc 14.2. FLIP when the sign read masks the rank
- * bit (or the rank bit leaves aux): expect is_unsigned true in
- * both cases.
+ * accepted by gcc 14.2.
  */
 static void const_ullong_sign_gap(void)
 {
@@ -1177,7 +1167,9 @@ static void const_alignof_type_form(void)
  * The unparenthesized sizeof expression forms parse the operand
  * unevaluated and use only its type: sizeof 1 and sizeof 'a' are
  * both 4 (the int row). Probed: sizeof('a') == 4 accepted. The
- * parenthesized form is blocked by the group close gap below.
+ * parenthesized expression form "sizeof(1)" is pinned by
+ * const_gap_group_close (the group close repair made it
+ * reachable).
  */
 static void const_sizeof_unparenthesized(void)
 {
@@ -1197,16 +1189,13 @@ static void const_sizeof_unparenthesized(void)
 }
 
 /*
- * PROTOCOL PIN: the type form parses correctly only as the
- * trailing operand. After the callback returns, the engine does
- * not re-pull its lookahead (src/expression.c line 1951 and the
- * loop peek at line 1672), so the stale first type token ends
- * the expression before the '*' is examined: "sizeof(int)*2"
- * currently yields 4, not 8. This is the documented protocol
- * consequence, not a silent wrong answer: the preprocessor
- * stands after the ')' and the caller sees the remaining tokens.
- * FLIP together with the callback protocol if the engine grows a
- * post-callback re-pull.
+ * The type form works in ANY operand position: after the
+ * callback returns, the engine REFETCHES its lookahead (the
+ * have_cur = false reset at the callback sites), so the token
+ * after the ')' is examined normally. "sizeof(int)*2" therefore
+ * folds to 8 (the trailing-operand restriction of the gap era is
+ * gone); the test keeps its protocol pin name and asserts the
+ * repaired folding. Probed: gcc 14.2 agrees (8).
  */
 static void const_sizeof_trailing_protocol(void)
 {
@@ -1226,10 +1215,11 @@ static void const_sizeof_trailing_protocol(void)
 }
 
 /*
- * Groups around a single primary close correctly (the GROUP
- * entry is the operator stack top when the ')' arrives), so
- * "(1)" and "((1))" fold to 1. Operators inside the group break
- * the close; see const_gap_group_close.
+ * Groups close correctly around any subexpression: a ')'
+ * reduces everything above the innermost GROUP marker before
+ * popping it, so "(1)", "((1))", and parenthesized operators
+ * all fold (the operator cases are pinned by
+ * const_gap_group_close).
  */
 static void const_groups_single_primary(void)
 {
@@ -1343,6 +1333,15 @@ static void const_negative_fold_ub(void)
         {"1<<64\n", "shift count"},
         {"1<<-1\n", "shift count"},
         {"9223372036854775807+1\n", "overflow"},
+        /* Overflow at the RESULT width, not the int64 width: both
+         * operands are int, the sum fits int64 but not int, and
+         * the fold must diagnose instead of silently masking to
+         * the int width (the W5-F1 blocker). Probed: gcc rejects
+         * int a[2000000000+2000000000] with an integer overflow
+         * diagnostic. */
+        {"2000000000+2000000000\n", "overflow"},
+        {"2000000000*2\n", "overflow"},
+        {"-2000000000-2000000000\n", "overflow"},
         {"(1/0)&&0\n", "division by zero"},
     };
     size_t i;
@@ -1460,17 +1459,16 @@ static void const_gap_dead_branch_suppression(void)
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): every conditional expression
- * fails SILENTLY. The COND_MID reducer reads
- * e->ops[e->ops_count - 1u], which is the COND_MID entry itself
- * rather than the conditional entry one below it (its own
- * comment says the conditional entry "sits just below COND_MID";
- * src/expression.c lines 1304 to 1308), so it latches SC_ERROR
- * with no diagnostic. The untaken arm suppression this test
- * really targets is therefore unreachable. Probed: gcc 14.2
- * accepts int x[1?2:1/0] and int x[0?1/0:2] (the untaken arm is
- * suppressed). FLIP when the index is repaired: expect SC_OK
- * with bits 2 for all three sources and zero diagnostics.
+ * REPAIRED (the W5-F1 review blocker): the conditional operator
+ * folds with the untaken arm suppressed. The COND_MID reducer
+ * reads the COND entry at ops_count - 2u (the COND_MID entry
+ * itself is still on the operator stack; the caller pops it
+ * after the reduction), so "1?2:3" folds to the constant 2 with
+ * ZERO diagnostics, and the dead arm forms swallow the fold's
+ * undefined behavior diagnostics through the dead branch
+ * window. Probed: gcc 14.2 accepts int x[1?2:1/0] and
+ * int x[0?1/0:2] (the untaken arm is suppressed) and
+ * _Static_assert(1?2:3, "") — all three sources fold to 2.
  */
 static void const_gap_conditional_operator(void)
 {
@@ -1485,25 +1483,19 @@ static void const_gap_conditional_operator(void)
         SC_TEST_ASSERT(ex_run_begin(&r, sources[i], false));
         SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
         ex_do_parse_constant(&r);
-        SC_TEST_ASSERT_EQ_U64((uint64_t)r.const_result.status,
-                              (uint64_t)SC_ERROR);
-        SC_TEST_ASSERT(!r.const_result.is_constant);
-        SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
+        ex_assert_const_ok(&r, false, SC_TYPE_ID_INT, 2u);
         ex_run_end(&r);
     }
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): a ')' closes a group only when
- * the GROUP entry is the top of the operator stack
- * (src/expression.c lines 2118 to 2135); any operator pending
- * above the group turns the ')' into a caller terminator and the
- * final reduction reports the unclosed paren (line 1590). Every
- * parenthesized subexpression with an operator inside is
- * rejected. FLIP when the close reduces above the group first:
- * expect 9 for "(1+2)*3", 5 for "-(-5)", and unsigned 3 for
- * "(1u+2)". The sizeof(expr) form "sizeof(1)" is pinned here for
- * the same reason (expect 4 after the repair).
+ * REPAIRED (the group close): a ')' reduces everything above
+ * the innermost GROUP marker before popping it, so every
+ * parenthesized subexpression with an operator inside folds
+ * and emits correctly: 9 for "(1+2)*3", 5 for "-(-5)", unsigned
+ * 3 for "(1u+2)". The sizeof(expr) form "sizeof(1)" works the
+ * same way (4, unsigned long per the C23 size_t result type).
+ * Probed: gcc 14.2 agrees with every value below.
  */
 static void const_gap_group_close(void)
 {
@@ -1544,15 +1536,11 @@ static void const_gap_group_close(void)
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): the cast path is unreachable. The
- * cast versus group decision at src/expression.c line 1833 calls
- * starts_type while the engine's lookahead still holds the '('
- * itself, so the answer is always false, the '(' opens a group,
- * and the type keyword then reaches the primary switch, which
- * diagnoses "expected an expression". The registered type name
- * callback is never invoked at '(' (calls stays zero). FLIP when
- * the decision looks past the '(': expect the callback protocol
- * of the file header and the value 1 of type long here.
+ * REPAIRED (the cast path): the cast versus group decision
+ * consumes the '(' first and runs the type start test on the
+ * NEXT token, so casts are REACHABLE and the callback protocol
+ * of the file header serves them: "(long)1" folds to the value 1
+ * of type long, and the callback was actually invoked.
  */
 static void const_gap_cast_unreachable(void)
 {
@@ -2188,10 +2176,11 @@ static void general_narrow_load_records(void)
 /*
  * The store shapes: "x=y" loads y and stores the register into
  * x's memory operand, and "x=1" stores the immediate directly.
- * The value DESCRIPTOR of the assignment is not asserted: the
- * selector's STORE path currently returns it with unset fields
- * (a W5-C2 recorded gap for the orchestrator; the records are
- * the authority here).
+ * The value DESCRIPTOR of the assignment is the STORED value
+ * (C23 6.5.16): the STORE emission produces no selector result
+ * descriptor, so store_lvalue publishes the converted value —
+ * y's register for "x=y" and the immediate for "x=1", both with
+ * the lvalue's type (the W5-C2 gap 6, repaired in W5-F1).
  */
 static void general_store_records(void)
 {
@@ -2221,6 +2210,15 @@ static void general_store_records(void)
     SC_TEST_ASSERT_EQ_U64(
         (uint64_t)ex_rec_operand(&r, 2u, 1u)->kind,
         (uint64_t)SC_OPERAND_REGISTER);
+    /* The assignment evaluates to the stored value: y's
+     * register, retyped to x's int. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.value.u.scalar,
+        (uint64_t)ex_rec_operand(&r, 1u, 0u)->reg);
     ex_run_end(&r);
 
     SC_TEST_ASSERT(ex_begin_general_xy(&r, "x=1\n"));
@@ -2239,16 +2237,22 @@ static void general_store_records(void)
         (uint64_t)SC_OPERAND_IMMEDIATE);
     SC_TEST_ASSERT_EQ_U64(
         (uint64_t)ex_rec_operand(&r, 1u, 1u)->value.immediate, 1u);
+    /* The immediate assignment evaluates to the immediate. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(r.value.u.scalar, 1u);
     ex_run_end(&r);
 }
 
 /*
  * Compound assignment and the increment forms: "x+=y" loads
  * both, adds, and stores back; "x++" and "++x" load, add the
- * immediate one, and store back. The RECORD SHAPES are correct;
- * the postfix VALUE is a recorded engine gap (reduce_incdec
- * returns the descriptor of the register the add already
- * clobbered, so x++ currently carries the new value).
+ * immediate one, and store back. The increment VALUE semantics
+ * are the repaired W5-F1 behavior: the loaded old value stays
+ * in the live set across the ADD and the STORE (the allocator
+ * spills it, the extra MOV store below), and the POSTFIX result
+ * reads the pre-increment value back while the PREFIX result is
+ * the stored new value — both with the object's type.
  */
 static void general_compound_and_incdec_records(void)
 {
@@ -2275,16 +2279,36 @@ static void general_compound_and_incdec_records(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
                           (uint64_t)SC_OK);
     ex_collect_records(&r);
-    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 5u);
+    /* BEGIN, the load, the spill of the held old value, the
+     * ADD, the store back, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 6u);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 1u),
                           (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 2u),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 2u, 0u)->kind,
+        (uint64_t)SC_OPERAND_MEMORY);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 3u),
                           (uint64_t)SC_OP_ADD);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)ex_rec_operand(&r, 2u, 1u)->value.immediate, 1u);
+        (uint64_t)ex_rec_operand(&r, 3u, 1u)->value.immediate, 1u);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)ex_rec_operand(&r, 3u, 0u)->kind,
+        (uint64_t)ex_rec_operand(&r, 4u, 0u)->kind,
         (uint64_t)SC_OPERAND_MEMORY);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 4u, 0u)->value.memory.symbol_id,
+        1u);
+    /* The postfix result is the OLD value: it never lives in
+     * the register the ADD clobbered (here the allocator spilled
+     * it, so the result is the spill slot). */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    if (r.value.kind == (uint8_t)SC_LOC_REGISTER) {
+        SC_TEST_ASSERT(r.value.u.scalar
+                       != (uint64_t)ex_rec_operand(&r, 3u, 0u)
+                              ->reg);
+    }
     ex_run_end(&r);
 
     SC_TEST_ASSERT(ex_begin_general_xy(&r, "++x\n"));
@@ -2292,14 +2316,25 @@ static void general_compound_and_incdec_records(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
                           (uint64_t)SC_OK);
     ex_collect_records(&r);
-    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 5u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 6u);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 2u),
-                          (uint64_t)SC_OP_ADD);
+                          (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 3u),
+                          (uint64_t)SC_OP_ADD);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 4u),
                           (uint64_t)SC_OP_MOV);
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)ex_rec_operand(&r, 3u, 0u)->kind,
+        (uint64_t)ex_rec_operand(&r, 4u, 0u)->kind,
         (uint64_t)SC_OPERAND_MEMORY);
+    /* The prefix result is the NEW value: the register the ADD
+     * produced and the store stored. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.value.u.scalar,
+        (uint64_t)ex_rec_operand(&r, 3u, 0u)->reg);
     ex_run_end(&r);
 }
 
@@ -2410,10 +2445,12 @@ static void general_sizeof_records(void)
 /*
  * Without a registered callback the type forms of sizeof and
  * alignof are diagnosed as unsupported per the header contract
- * ("the expression forms of sizeof still work" is pinned by the
- * constant group; the group close gap currently blocks the
- * parenthesized expression form, so the diagnosis here is the
- * observable surface for the missing callback).
+ * ("the expression forms of sizeof still work": the
+ * parenthesized expression form is pinned by
+ * const_gap_group_close and the unparenthesized forms by
+ * const_sizeof_unparenthesized; the group close repair made
+ * every form reachable, so the diagnosis here is exactly the
+ * missing callback surface).
  */
 static void general_typename_absent_diagnosed(void)
 {
@@ -2512,105 +2549,238 @@ static void general_counters(void)
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): a short circuit operator over a
- * non immediate left operand fails SILENTLY. The push site
- * consumes the left value for the branch (src/expression.c line
- * 2395) while the reducer still pops two values, so the pop
- * underflows and latches SC_ERROR with no diagnostic; the branch
- * records (the load, the compare against zero, and the JCC to
- * the false label, with the E condition for && and NE for ||)
- * and the undefined label that makes finalize report
- * SC_CORRUPT_DATA are the observable state. FLIP when the
- * shortcircuit reduce is repaired: expect JCC, JMP, LABEL
- * records in order, a defined merge, finalize SC_OK, and the
- * int result.
+ * REPAIRED (the W5-F1 short circuit blocker): a short circuit
+ * operator over a register condition parses, emits the branch
+ * sequence, and returns a register result. The lowering for
+ * "x&&y": compare x against zero and branch to the false
+ * result label (E), compare y against zero and branch to the
+ * same label, materialize 1, jump the end label, define the
+ * false label, merge 0 into the result register, define the end
+ * label — cmp, jcc, cmp, jcc, materialize, jmp, label, merge,
+ * label, with both labels defined (finalize SC_OK). The x||1
+ * form folds the constant right into the branch decision: the
+ * nonzero right satisfies ||, so the left-failed fall-through
+ * jumps to the true-result label (NE branch target): cmp, jcc
+ * (NE), jmp to the true-result label, materialize 0, jmp,
+ * label, merge 1, label. (A zero right operand is the dual
+ * with NO jump: the fall-through materializes the result 0
+ * directly; a jmp to the merge label there would pin a stream
+ * evaluating x||0 to 1 for every x.)
  */
 static void general_gap_shortcircuit(void)
 {
     ExRun r;
     size_t jcc;
+    size_t jcc2;
+    size_t materialize;
+    size_t jmp_end;
+    size_t label_false;
+    size_t merge;
+    size_t label_end;
 
     SC_TEST_ASSERT(ex_begin_general_xy(&r, "x&&y\n"));
     ex_do_parse_assignment(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
-                          (uint64_t)SC_ERROR);
+                          (uint64_t)SC_OK);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
     ex_collect_records(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.finalize_status,
-                          (uint64_t)SC_CORRUPT_DATA);
+                          (uint64_t)SC_OK);
+    /* BEGIN, cmp, jcc, cmp, jcc, materialize, jmp, label,
+     * merge, label, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 11u);
     jcc = ex_find_opcode(&r, (uint16_t)SC_OP_JCC, 0u);
-    SC_TEST_ASSERT(jcc != (size_t)-1);
+    SC_TEST_ASSERT(jcc == 2u);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.records[jcc].aux,
                           (uint64_t)SC_COND_X86_64_E);
-    SC_TEST_ASSERT(r.records[jcc].label_id != 0u);
     SC_TEST_ASSERT(ex_find_opcode(&r, (uint16_t)SC_OP_CMP, 0u)
-                   < jcc);
+                   == 1u);
+    SC_TEST_ASSERT(ex_find_opcode(&r, (uint16_t)SC_OP_CMP,
+                                  jcc + 1u)
+                   == 3u);
+    jcc2 = ex_find_opcode(&r, (uint16_t)SC_OP_JCC, jcc + 1u);
+    SC_TEST_ASSERT(jcc2 == 4u);
+    /* Both branches target one label: the false result path. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.records[jcc].label_id,
+                          (uint64_t)r.records[jcc2].label_id);
+    materialize = 5u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, materialize),
+        (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, materialize, 1u)->kind,
+        (uint64_t)SC_OPERAND_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, materialize, 1u)
+            ->value.immediate,
+        1u);
+    jmp_end = 6u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, jmp_end),
+        (uint64_t)SC_OP_JMP);
+    label_false = 7u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, label_false),
+        (uint64_t)SC_OP_LABEL);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.records[label_false].label_id,
+        (uint64_t)r.records[jcc].label_id);
+    merge = 8u;
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, merge),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 1u)->kind,
+        (uint64_t)SC_OPERAND_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 1u)->value.immediate,
+        0u);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 0u)->reg,
+        (uint64_t)ex_rec_operand(&r, materialize, 0u)->reg);
+    label_end = 9u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, label_end),
+        (uint64_t)SC_OP_LABEL);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.records[label_end].label_id,
+        (uint64_t)r.records[jmp_end].label_id);
+    /* The result is the merged register of type int. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.value.u.scalar,
+        (uint64_t)ex_rec_operand(&r, materialize, 0u)->reg);
     ex_run_end(&r);
 
-    SC_TEST_ASSERT(ex_begin_general_xy(&r, "x||0\n"));
+    SC_TEST_ASSERT(ex_begin_general_xy(&r, "x||1\n"));
     ex_do_parse_assignment(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
-                          (uint64_t)SC_ERROR);
+                          (uint64_t)SC_OK);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
     ex_collect_records(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.finalize_status,
-                          (uint64_t)SC_CORRUPT_DATA);
+                          (uint64_t)SC_OK);
+    /* BEGIN, cmp, jcc, jmp (constant right), materialize 0,
+     * jmp, label, merge 1, label, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 10u);
     jcc = ex_find_opcode(&r, (uint16_t)SC_OP_JCC, 0u);
-    SC_TEST_ASSERT(jcc != (size_t)-1);
+    SC_TEST_ASSERT(jcc == 2u);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.records[jcc].aux,
                           (uint64_t)SC_COND_X86_64_NE);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 3u),
+                          (uint64_t)SC_OP_JMP);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.records[3].label_id,
+                          (uint64_t)r.records[jcc].label_id);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 4u, 1u)->value.immediate,
+        0u);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 7u, 1u)->value.immediate,
+        1u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
     ex_run_end(&r);
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): the conditional operator in
- * general mode fails SILENTLY through the same COND_MID index
- * defect as the constant form. The control flow glue up to the
- * failure is observable and correct in isolation: the compare
- * and branch to the false label, the jump over the false arm,
- * and the false label's LABEL record; the end label stays
- * undefined, so finalize reports SC_CORRUPT_DATA. FLIP when the
- * reducer is repaired: expect both labels defined, the merge,
- * finalize SC_OK, and the arm type on the result.
+ * REPAIRED (the W5-F1 conditional blocker): the conditional
+ * operator in general mode emits the documented lowering and
+ * returns the arm type on the result. For "x?y:2": compare x
+ * against zero and branch to the false label (E), load the true
+ * arm y into the held result register, jump the end label,
+ * define the false label, merge the immediate false arm into
+ * the result register, define the end label — cmp, jcc, load,
+ * jmp, label, merge, label, with BOTH labels defined (finalize
+ * SC_OK).
  */
 static void general_gap_conditional(void)
 {
     ExRun r;
     size_t jcc;
+    size_t load;
     size_t jmp;
-    size_t label;
+    size_t label_false;
+    size_t merge;
+    size_t label_end;
 
     SC_TEST_ASSERT(ex_begin_general_xy(&r, "x?y:2\n"));
     ex_do_parse_assignment(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
-                          (uint64_t)SC_ERROR);
+                          (uint64_t)SC_OK);
     SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
     ex_collect_records(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.finalize_status,
-                          (uint64_t)SC_CORRUPT_DATA);
-    jcc = ex_find_opcode(&r, (uint16_t)SC_OP_JCC, 0u);
-    SC_TEST_ASSERT(jcc != (size_t)-1);
-    jmp = ex_find_opcode(&r, (uint16_t)SC_OP_JMP, 0u);
-    SC_TEST_ASSERT(jmp != (size_t)-1);
-    SC_TEST_ASSERT(jcc < jmp);
-    label = ex_find_opcode(&r, (uint16_t)SC_OP_LABEL, 0u);
-    SC_TEST_ASSERT(label != (size_t)-1);
-    SC_TEST_ASSERT(jmp < label);
+                          (uint64_t)SC_OK);
+    /* BEGIN, cmp, jcc, load y, jmp, label, merge, label, END. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 9u);
+    SC_TEST_ASSERT(ex_find_opcode(&r, (uint16_t)SC_OP_CMP, 0u)
+                   == 1u);
+    jcc = 2u;
     SC_TEST_ASSERT_EQ_U64(
-        (uint64_t)r.records[label].label_id,
+        (uint64_t)ex_rec_opcode(&r, jcc),
+        (uint64_t)SC_OP_JCC);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.records[jcc].aux,
+                          (uint64_t)SC_COND_X86_64_E);
+    load = 3u;
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, load),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, load, 1u)->kind,
+        (uint64_t)SC_OPERAND_MEMORY);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, load, 1u)->value.memory.symbol_id,
+        2u);
+    jmp = 4u;
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, jmp),
+                          (uint64_t)SC_OP_JMP);
+    label_false = 5u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, label_false),
+        (uint64_t)SC_OP_LABEL);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.records[label_false].label_id,
         (uint64_t)r.records[jcc].label_id);
+    merge = 6u;
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, merge),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 1u)->kind,
+        (uint64_t)SC_OPERAND_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 1u)->value.immediate,
+        2u);
+    /* The merge lands in the held true arm register. */
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, merge, 0u)->reg,
+        (uint64_t)ex_rec_operand(&r, load, 0u)->reg);
+    label_end = 7u;
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_opcode(&r, label_end),
+        (uint64_t)SC_OP_LABEL);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.records[label_end].label_id,
+        (uint64_t)r.records[jmp].label_id);
+    /* The result is the merged register with the arm type. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.value.u.scalar,
+        (uint64_t)ex_rec_operand(&r, load, 0u)->reg);
     ex_run_end(&r);
 }
 
 /*
- * W5-C2 CONTRACT GAP (engine): the cast forms are unreachable
- * (the cast versus group decision inspects the '(' itself, see
- * const_gap_cast_unreachable), so "(long)x" is diagnosed with
- * "expected an expression" at the type keyword, nothing is
- * emitted, and the callback is never invoked. FLIP when the
- * decision looks past the '(': expect the MOVSX record at width
- * 8 for "(long)x" and the truncating MOVE widths for
- * "(unsigned char)(x+y)" (the group close repair lands first).
+ * REPAIRED (the cast path, see const_gap_cast_unreachable):
+ * "(long)x" loads x at width 4 and widens to 8 through the
+ * MOVSX selected MOVE, and the callback was invoked. The record
+ * count keeps FUNCTION_BEGIN/END plus the load plus the
+ * widening move.
  */
 static void general_gap_cast(void)
 {
@@ -2636,6 +2806,354 @@ static void general_gap_cast(void)
     SC_TEST_ASSERT(ex_typename_ctx.calls >= 1u);
     ex_collect_records(&r);
     SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 4u);
+    ex_run_end(&r);
+}
+
+/*
+ * Nested suppression windows in GENERAL mode (the W5-F1 major):
+ * the emission suppression of a sizeof operand and a dead branch
+ * is saved and restored per window, so nesting composes and no
+ * part of an unevaluated operand ever emits. Each source below
+ * would emit records under the gap era mode resets (a dead arm
+ * inside a sizeof operand, a sizeof inside a sizeof operand, a
+ * sizeof inside a dead arm); all three must leave the spool with
+ * only the structural delimiters and fold to the immediate.
+ */
+static void general_suppress_nesting_windows(void)
+{
+    ExRun r;
+
+    /* A dead arm inside a sizeof operand: the taken arm's x+1 is
+     * still inside the UNEVALUATED operand (mode 1 restored at
+     * the conditional's ':'), so nothing loads. */
+    SC_TEST_ASSERT(ex_begin_general_xy(&r,
+                                       "sizeof(0?1/0:x+1)\n"));
+    ex_do_parse_assignment(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
+    ex_collect_records(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 2u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(r.value.u.scalar, 4u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.finalize_status,
+                          (uint64_t)SC_OK);
+    ex_run_end(&r);
+
+    /* sizeof inside a sizeof operand: the inner SIZEOF_T reduce
+     * restores the outer operand's mode 1, so the trailing +y is
+     * suppressed and the operand's type is all that remains
+     * (ulong, size 8). */
+    SC_TEST_ASSERT(ex_begin_general_xy(&r,
+                                       "sizeof(sizeof(x)+y)\n"));
+    ex_do_parse_assignment(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
+    ex_collect_records(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 2u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(r.value.u.scalar, 8u);
+    ex_run_end(&r);
+
+    /* sizeof inside a dead arm: the SIZEOF_T reduce restores the
+     * dead branch's mode 2, so the trailing +z stays dead and
+     * the whole right operand is type only (&& folds to 0). */
+    SC_TEST_ASSERT(ex_begin_general_xy(&r,
+                                       "0&&sizeof(y)+z\n"));
+    ex_do_parse_assignment(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
+    ex_collect_records(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 2u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_IMMEDIATE);
+    SC_TEST_ASSERT_EQ_U64(r.value.u.scalar, 0u);
+    ex_run_end(&r);
+}
+
+/*
+ * STACK LIFETIME PIN (the W5-R5 finding): the engine's stacks
+ * live inside the per expression scratch mark, and the rewind at
+ * the end of every parse releases their storage. A SECOND parse
+ * on ONE engine must rebuild the stacks; reusing the first
+ * parse's pointers would write into arena space the rewind
+ * handed back. The pin drives two GENERAL parses over one
+ * preprocessor with the mid stream handoff: the first "x+y"
+ * stops at the ';' (the caller's terminator), the caller takes
+ * the leftover ';' back, pulls the next two tokens, and seeds
+ * them for the second parse (the sc_expr_seed contract, exactly
+ * the declaration parser's protocol). Between the parses a
+ * pattern block claims the rewound arena region where the first
+ * parse's stacks lived: a dangling write from the second parse
+ * clobbers the pattern, and the second parse's spool records
+ * corrupt. Both parses must return SC_OK with sane records.
+ */
+static void general_two_parses_stack_lifetime(void)
+{
+    ExRun r;
+    unsigned char *pattern;
+    size_t i;
+    SC_Token leftover;
+    SC_Token seed_first;
+    SC_Token seed_second;
+    uint16_t cursor = 0u;
+    SC_ResourceId first_member;
+    uint32_t class_id;
+
+    SC_TEST_ASSERT(ex_begin_general_xy(&r, "x+y;x*y\n"));
+    ex_do_parse_assignment(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.stat_expressions, 1u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.stat_emitted, 3u);
+
+    /* The handoff: take the terminator back, pull the next two
+     * tokens (x and '*'; the preprocessor then stands before
+     * 'y'), and seed the engine for the second parse. */
+    SC_TEST_ASSERT(sc_expr_take_leftover(r.engine, &leftover));
+    SC_TEST_ASSERT_EQ_U64((uint64_t)leftover.kind,
+                          (uint64_t)SC_TOKEN_SEMICOLON);
+    SC_TEST_ASSERT(sc_pp_next(r.pp, &seed_first) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)seed_first.kind,
+                          (uint64_t)SC_TOKEN_IDENTIFIER);
+    SC_TEST_ASSERT(sc_pp_next(r.pp, &seed_second) == SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)seed_second.kind,
+                          (uint64_t)SC_TOKEN_STAR);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)sc_expr_seed(r.engine, &seed_first,
+                               &seed_second),
+        (uint64_t)SC_OK);
+
+    /* Claim the rewound region where the first parse's stacks
+     * lived, with a sentinel pattern. */
+    pattern = (unsigned char *)sc_arena_alloc(
+        &r.scratch, 512u, _Alignof(unsigned char));
+    SC_TEST_ASSERT(pattern != NULL);
+    for (i = 0u; i < 512u; ++i) {
+        pattern[i] = 0xa5u;
+    }
+
+    ex_do_parse_assignment(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.parse_status,
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_diag_errors, 0u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.stat_expressions, 2u);
+
+    /* The sentinel survived: the second parse rebuilt its
+     * stacks instead of writing through the first parse's
+     * dangling pointers. */
+    for (i = 0u; i < 512u; ++i) {
+        SC_TEST_ASSERT_EQ_U64(pattern[i], 0xa5u);
+    }
+
+    /* Both parses' records are sane: BEGIN, the x+y chain (two
+     * loads, the ADD), the x*y chain (two loads, the IMUL),
+     * END. The second parse's loads reuse the same first class
+     * member as the first (the registers were released). */
+    ex_collect_records(&r);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.record_count, 8u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.finalize_status,
+                          (uint64_t)SC_OK);
+    class_id = sc_target_class_for_width(r.target, 4u);
+    first_member = sc_target_class_next_member(r.target, class_id,
+                                               &cursor);
+    SC_TEST_ASSERT(first_member != SC_RESOURCE_INVALID);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 1u),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 2u),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 3u),
+                          (uint64_t)SC_OP_ADD);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 4u),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 4u, 0u)->reg,
+        (uint64_t)first_member);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)ex_rec_operand(&r, 4u, 1u)->value.memory.symbol_id,
+        1u);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 5u),
+                          (uint64_t)SC_OP_MOV);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)ex_rec_opcode(&r, 6u),
+                          (uint64_t)SC_OP_IMUL);
+    /* The second parse's result is the IMUL register of type
+     * int. */
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.kind,
+                          (uint64_t)SC_LOC_REGISTER);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)r.value.type_id,
+                          (uint64_t)SC_TYPE_ID_INT);
+    SC_TEST_ASSERT_EQ_U64(
+        (uint64_t)r.value.u.scalar,
+        (uint64_t)ex_rec_operand(&r, 6u, 0u)->reg);
+    ex_run_end(&r);
+}
+
+/*
+ * Conversion to bool NORMALIZES (C23 6.3.1.2): any nonzero value
+ * becomes 1, and 0 stays 0 — not a mask to the record's 1 byte
+ * width. Probed: gcc accepts _Static_assert((_Bool)2 == 1, "")
+ * and _Static_assert((_Bool)0 == 0, "").
+ */
+static void const_cast_bool_normalizes(void)
+{
+    ExRun r;
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "(bool)2\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_typename_ctx.forced_id = SC_TYPE_ID_BOOL;
+    (void)sc_expr_set_typename_parser(r.engine,
+                                      ex_typename_callback,
+                                      &ex_typename_ctx);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, true, SC_TYPE_ID_BOOL, 1u);
+    ex_run_end(&r);
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "(bool)0\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_typename_ctx.forced_id = SC_TYPE_ID_BOOL;
+    (void)sc_expr_set_typename_parser(r.engine,
+                                      ex_typename_callback,
+                                      &ex_typename_ctx);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, true, SC_TYPE_ID_BOOL, 0u);
+    ex_run_end(&r);
+}
+
+/*
+ * The l and ll suffixes split on the radix (C23 6.4.3.2): a
+ * DECIMAL literal beyond the signed range has no type (the too
+ * large diagnostic), while an octal, hex, or binary literal
+ * falls back to the UNSIGNED candidate — 0x8000000000000000L is
+ * unsigned long and 0x8000000000000000LL is unsigned long long.
+ * Probed: gcc accepts int a[0x8000000000000000L] with the
+ * literal of type unsigned long (its complaint, if any, is the
+ * array size, never the literal) and rejects the decimal
+ * 9223372036854775808L (integer constant too large for its
+ * type under -pedantic-errors).
+ */
+static void const_long_suffix_radix_fallback(void)
+{
+    ExRun r;
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "0x8000000000000000L\n",
+                                false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, true, SC_TYPE_ID_ULONG,
+                       UINT64_C(0x8000000000000000));
+    ex_run_end(&r);
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "0x8000000000000000LL\n",
+                                false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, true, SC_TYPE_ID_ULLONG,
+                       UINT64_C(0x8000000000000000));
+    ex_run_end(&r);
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "9223372036854775808L\n",
+                                false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_do_parse_constant(&r);
+    ex_assert_const_error(&r);
+    SC_TEST_ASSERT(ex_message_contains("too large"));
+    ex_run_end(&r);
+}
+
+/*
+ * The controlling expression of ?: and the operand of ! must
+ * have scalar type (C23 6.5.15, 6.5.3.3); the M5 scalar surface
+ * is the integer kinds. A cast to void produces the void typed
+ * placeholder, and both forms reject it. Probed: gcc rejects
+ * (void)0?1:2 ("void value not ignored as it ought to be") and
+ * !(void)0 ("invalid use of void expression").
+ */
+static void const_controlling_scalar_type(void)
+{
+    ExRun r;
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "(void)0?1:2\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_typename_ctx.forced_id = SC_TYPE_ID_VOID;
+    (void)sc_expr_set_typename_parser(r.engine,
+                                      ex_typename_callback,
+                                      &ex_typename_ctx);
+    ex_do_parse_constant(&r);
+    ex_assert_const_error(&r);
+    SC_TEST_ASSERT(ex_message_contains("scalar type"));
+    ex_run_end(&r);
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "!(void)0\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_typename_ctx.forced_id = SC_TYPE_ID_VOID;
+    (void)sc_expr_set_typename_parser(r.engine,
+                                      ex_typename_callback,
+                                      &ex_typename_ctx);
+    ex_do_parse_constant(&r);
+    ex_assert_const_error(&r);
+    SC_TEST_ASSERT(ex_message_contains("scalar type"));
+    ex_run_end(&r);
+}
+
+/*
+ * alignof of an incomplete type is diagnosed, matching sizeof:
+ * the tag row interned through sc_type_tag stays incomplete
+ * until M8. Probed: gcc rejects _Alignof(struct s) with an
+ * incomplete tag ("invalid application of '_Alignof' to
+ * incomplete type 'struct s'").
+ */
+static void const_alignof_incomplete(void)
+{
+    ExRun r;
+    uint32_t tag = 0u;
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "alignof(int)\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    SC_TEST_ASSERT(sc_type_tag(r.types, SC_TYPE_STRUCT, &tag)
+                   == SC_OK);
+    SC_TEST_ASSERT(tag != 0u);
+    ex_typename_ctx.forced_id = tag;
+    (void)sc_expr_set_typename_parser(r.engine,
+                                      ex_typename_callback,
+                                      &ex_typename_ctx);
+    ex_do_parse_constant(&r);
+    ex_assert_const_error(&r);
+    SC_TEST_ASSERT(ex_message_contains(
+        "alignof of an incomplete type"));
+    ex_run_end(&r);
+}
+
+/*
+ * Nested suppression windows (the W5-F1 major): every window
+ * saves the enclosing mode in the operator entry that opened it
+ * and the closing reduce restores it, so windows nest in any
+ * order. The distinguishing constant case: inside the dead
+ * right operand of a decided &&, a nested conditional's TAKEN
+ * arm stays dead — its fold undefined behavior is swallowed
+ * (a mode reset to 0 at the conditional's ':' would leak the
+ * division diagnostic). Probed: gcc accepts
+ * int x[(0&&(0?1/0:1/0))==0] with no division diagnostic.
+ */
+static void const_dead_arm_window_nesting(void)
+{
+    ExRun r;
+
+    SC_TEST_ASSERT(ex_run_begin(&r, "0&&(0?1/0:1/0)\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, false, SC_TYPE_ID_INT, 0u);
+    ex_run_end(&r);
+
+    /* The plain dead arm forms still fold with the fold
+     * diagnostic swallowed. */
+    SC_TEST_ASSERT(ex_run_begin(&r, "sizeof(0?1/0:2)\n", false));
+    SC_TEST_ASSERT(ex_engine_const(&r) != NULL);
+    ex_do_parse_constant(&r);
+    ex_assert_const_ok(&r, true, SC_TYPE_ID_ULONG, 4u);
     ex_run_end(&r);
 }
 
@@ -2730,6 +3248,21 @@ const SC_Test sc_expression_test_table[] = {
     {"expression/general_gap_conditional",
      general_gap_conditional},
     {"expression/general_gap_cast", general_gap_cast},
+    {"expression/general_suppress_nesting_windows",
+     general_suppress_nesting_windows},
+    {"expression/general_two_parses_stack_lifetime",
+     general_two_parses_stack_lifetime},
+    /* Group 3: W5-F1 review pins (constant mode) */
+    {"expression/const_cast_bool_normalizes",
+     const_cast_bool_normalizes},
+    {"expression/const_long_suffix_radix_fallback",
+     const_long_suffix_radix_fallback},
+    {"expression/const_controlling_scalar_type",
+     const_controlling_scalar_type},
+    {"expression/const_alignof_incomplete",
+     const_alignof_incomplete},
+    {"expression/const_dead_arm_window_nesting",
+     const_dead_arm_window_nesting},
 };
 
 const size_t sc_expression_test_table_count =

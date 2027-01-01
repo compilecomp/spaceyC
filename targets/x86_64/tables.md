@@ -4,7 +4,7 @@ Generated review document for the machine readable x86-64
 System V target description. Produced by
 `targets/gen_target_tables.c` from the seven `.def` files in
 this directory; do not edit by hand. The description
-fingerprint is 0x22b572c1 (32 bit FNV-1a over the canonicalized `.def` contents).
+fingerprint is 0xc08dc453 (32 bit FNV-1a over the canonicalized `.def` contents).
 The same fingerprint is compiled into
 `src/target_x86_64.c` and recorded in
 `proof/generated/x86_64_target_description.lean`.
@@ -276,18 +276,18 @@ MEM_R, `F` = FIXED, `L` = LABEL.
 | 84 | CMP_EQ | INT32 | INT32 | BOOL |R |RMI | I W S U | 4 | | 3 |CMP A,B; SETcc R1; MOVZX R,R1 |
 | 85 | CMP_NE | INT64 | INT64 | BOOL |R |RMI | I W S U | 4 | | 3 |CMP A,B; SETccne R1; MOVZX R,R1 |
 | 86 | CMP_NE | INT32 | INT32 | BOOL |R |RMI | I W S U | 4 | | 3 |CMP A,B; SETccne R1; MOVZX R,R1 |
-| 87 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCCl L |
-| 88 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCCb L |
-| 89 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCCg L |
-| 90 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCCa L |
-| 91 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCCle L |
-| 92 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCCbe L |
-| 93 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCCge L |
-| 94 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCCae L |
-| 95 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCC L |
-| 96 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCC L |
-| 97 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W S | 0 | | 2 |CMP A,B; JCCne L |
-| 98 | BRANCH | ANY_INT | ANY_INT | ANY_INT |R |RMI | I W U | 0 | | 2 |CMP A,B; JCCne L |
+| 87 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCCl L |
+| 88 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCCb L |
+| 89 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCCg L |
+| 90 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCCa L |
+| 91 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCCle L |
+| 92 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCCbe L |
+| 93 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCCge L |
+| 94 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCCae L |
+| 95 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCC L |
+| 96 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCC L |
+| 97 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W S | 0 | | 2 |CMP A,B; JCCne L |
+| 98 | BRANCH | ANY_INT | ANY_INT | ANY_INT |RM |RMI | I W U | 0 | | 2 |CMP A,B; JCCne L |
 | 99 | JUMP | ANY_INT | ANY_INT | ANY_INT | | | S U | 0 | | 1 |JMP L |
 
 ## Allocation costs

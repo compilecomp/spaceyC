@@ -36,11 +36,12 @@ typedef struct SC_AsmWriter SC_AsmWriter;
 /*
  * Creates a writer over one FINALIZED spool (sc_spool_finalize
  * must have succeeded; label validation is the spool's, design
- * 3.7). target is the description bound to the spool; symbols is
- * the live symbol table used to render symbol operands (stable
- * symbol ids to names; design 3.3). scratch is borrowed for the
- * formatting buffer. The spool is read only for the writer's
- * lifetime.
+ * 3.7). An unfinalized spool is rejected with SC_INVALID_ARGUMENT
+ * (checked through sc_spool_finalized). target is the description
+ * bound to the spool; symbols is the live symbol table used to
+ * render symbol operands (stable symbol ids to names; design
+ * 3.3). scratch is borrowed for the formatting buffer. The spool
+ * is read only for the writer's lifetime.
  */
 SC_Status sc_asm_create(SC_AsmWriter **out, const SC_Spool *spool,
                         const SC_TargetDesc *target,

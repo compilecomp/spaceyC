@@ -94,7 +94,17 @@ typedef struct SC_ExprEngine SC_ExprEngine;
  * (the expression forms of sizeof still work; the M5 parser
  * registers its collector at integration).
  */
-typedef SC_Status (*SC_TypeNameFn)(void *context, uint32_t *out_type_id);
+/*
+ * The FIRST token of the type name arrives as a parameter: the
+ * engine holds it in its lookahead (it consumed the '(' and
+ * peeked the type start to make the cast versus group decision),
+ * and the preprocessor cannot push it back. The callback consumes
+ * from first, then pulls the remaining tokens from the
+ * preprocessor itself, through the matching ')'.
+ */
+typedef SC_Status (*SC_TypeNameFn)(void *context,
+                                   const SC_Token *first,
+                                   uint32_t *out_type_id);
 
 SC_Status sc_expr_set_typename_parser(SC_ExprEngine *engine,
                                       SC_TypeNameFn parse,
@@ -106,8 +116,10 @@ SC_Status sc_expr_set_typename_parser(SC_ExprEngine *engine,
  * keeps a current token plus one lookahead; when it hands an
  * expression to the engine mid stream, the preprocessor stands
  * ahead of the tokens the engine must see first). The seeds are
- * consumed before any fresh pull. Seeds are cleared by the next
- * parse entry; seeding twice without parsing is a caller error
+ * consumed before any fresh pull. The seeds SURVIVE the parse
+ * entry (the entry resets its lookahead, not the caller's handoff:
+ * they are consumed by the parse's first pulls); seeding twice
+ * without an intervening parse is a caller error
  * (SC_INVALID_ARGUMENT). NULL first is rejected; NULL second
  * means only one seed.
  */
@@ -162,7 +174,8 @@ typedef struct {
  * spool directly, and holds the spool's record discipline. A
  * mismatched pair (one NULL, one not) is rejected with NULL.
  * scratch is borrowed and must outlive the engine; the engine
- * rewinds its own marks after every expression. NULL pp, types,
+ * rewinds its own per expression mark after every expression (the
+ * arena and every other mark stay the caller's). NULL pp, types,
  * or symbols is rejected with NULL. A NULL interner is rejected
  * with NULL.
  */
@@ -174,8 +187,12 @@ SC_ExprEngine *sc_expr_create(SC_Preprocessor *pp,
                               SC_Spool *spool,
                               SC_Arena *scratch);
 
-/* Releases the engine and rewinds every outstanding scratch mark.
- * Borrowed singletons are untouched. NULL is a no operation. */
+/* Releases the engine. The engine owns no dynamic storage: its
+ * stacks live inside the caller's scratch arena, and the CALLER
+ * owns every rewind: each parse entry rewinds its own per
+ * expression mark; the caller rewinds the arena itself when the
+ * engine's lifetime ends. Borrowed singletons are untouched.
+ * NULL is a no operation. */
 void sc_expr_destroy(SC_ExprEngine *engine);
 
 /*

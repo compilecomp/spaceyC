@@ -400,13 +400,31 @@ static uint32_t const_fit_type(ConstSuffix suffix, bool decimal,
     case SUF_UL:
         return SC_TYPE_ID_ULONG;
     case SUF_LL:
-        return value <= const_signed_max(8) ? SC_TYPE_ID_LLONG
-                                            : SC_TYPE_ID_NONE;
+        /* C23 6.4.3.2: a DECIMAL literal with the ll suffix takes
+         * the signed candidates only (NONE when out of range);
+         * an octal, hex, or binary literal that exceeds the
+         * signed range falls back to unsigned long long (the
+         * same rule the unsuffixed non decimal row below follows).
+         * Probe: gcc 14.2 -std=c2x accepts
+         * `int a[(sizeof(0x8000000000000000LL)==8)?1:-1];` with
+         * _Generic(0x8000000000000000LL, unsigned long long: 1)
+         * selecting the unsigned row. */
+        if (value <= const_signed_max(8)) {
+            return SC_TYPE_ID_LLONG;
+        }
+        return decimal ? SC_TYPE_ID_NONE : SC_TYPE_ID_ULLONG;
     case SUF_ULL:
         return SC_TYPE_ID_ULLONG;
     case SUF_L:
-        return value <= const_signed_max(8) ? SC_TYPE_ID_LONG
-                                            : SC_TYPE_ID_NONE;
+        /* The l suffix follows the same decimal versus non
+         * decimal split (C23 6.4.3.2): 0x8000000000000000L is
+         * unsigned long (probed: gcc accepts
+         * `int a[(sizeof(0x8000000000000000L)==8)?1:-1];`), while
+         * a decimal literal beyond the signed range has no type. */
+        if (value <= const_signed_max(8)) {
+            return SC_TYPE_ID_LONG;
+        }
+        return decimal ? SC_TYPE_ID_NONE : SC_TYPE_ID_ULONG;
     case SUF_NONE:
         break;
     }
@@ -822,6 +840,22 @@ SC_Value sc_expr_const_convert(SC_ExprEngine *e, uint32_t to_type,
     if (width == 0u) {
         return out;
     }
+    {
+        const SC_Type *rec = sc_type_get(e->types, to_type);
+
+        if (rec != NULL && rec->kind == SC_TYPE_BOOL) {
+            /* C23 6.3.1.2: conversion to bool NORMALIZES: any
+             * nonzero value becomes 1 (and 0 stays 0). The bool
+             * record's width is 1, but the semantics are not a
+             * uint8 mask, so the check runs before the generic
+             * masking paths. Probe: gcc 14.2 -std=c2x accepts
+             * `_Static_assert((_Bool)2 == 1, "");`. */
+            out.flags |= SC_VALUE_UNSIGNED;
+            out.u.scalar = v->u.scalar != 0u ? UINT64_C(1)
+                                             : UINT64_C(0);
+            return out;
+        }
+    }
     if (sc_expr_type_unsigned(e, to_type)) {
         out.flags |= SC_VALUE_UNSIGNED;
         out.u.scalar = v->u.scalar & const_bits_mask(width);
@@ -905,6 +939,27 @@ bool sc_expr_const_fold(SC_ExprEngine *e, SC_SemanticOp op,
                         "expression");
                 return false;
             }
+            /*
+             * Width range check: the operands arrive post
+             * conversion in the RESULT type, so sr is exact at
+             * int64 width; a value that fits int64 but not the
+             * result type's width is signed overflow AT THE
+             * TARGET and must not be silently masked to the type
+             * width (the W5 review blocker: 2000000000+2000000000
+             * wrapped to a negative int with no diagnostic).
+             * const_signed_max(width) is at most INT64_MAX for
+             * every folded width, so the int64 comparison is
+             * exact. Probe: gcc rejects
+             * `int a[2000000000+2000000000];` with an integer
+             * overflow diagnostic.
+             */
+            if (sr < const_signed_min(width)
+                || sr > (int64_t)const_signed_max(width)) {
+                *was_error = true;
+                sc_expr_diag_fold_ub(e, "signed overflow in a constant "
+                        "expression");
+                return false;
+            }
             r = (uint64_t)sr;
         }
         break;
@@ -952,6 +1007,13 @@ bool sc_expr_const_fold(SC_ExprEngine *e, SC_SemanticOp op,
             int64_t sa = (int64_t)va;
             int64_t sr;
 
+            /* The width check is already exact here (verified in
+             * the W5 review): the operand is stored sign extended
+             * in the RESULT type's range, so negation overflows
+             * exactly when sa is the width's signed minimum
+             * (const_signed_min(width)); the ckd_sub guard is the
+             * int64 level backstop (reachable only at width 8,
+             * where it coincides with the width check). */
             if (sa == const_signed_min(width) ||
                 ckd_sub(&sr, (int64_t)0, sa)) {
                 *was_error = true;

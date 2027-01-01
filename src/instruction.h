@@ -78,6 +78,15 @@ typedef enum {
  * Memory operand flags. RIP relative addressing is explicit: when
  * SC_OPERAND_MEM_RIP is set the displacement is the symbolic addend
  * and base/index/scale are ignored by the writer.
+ *
+ * Spool format invariants, enforced by sc_spool_append and
+ * sc_spool_rewrite (format sanity rules, not architecture facts;
+ * the M5 emitter produces only base only and RIP relative forms):
+ * a nonzero value.memory.symbol_id requires SC_OPERAND_MEM_RIP (the
+ * writer renders relocations only in the RIP form, so a symbol in
+ * any other memory operand would be silently dropped); an index
+ * requires a base; a scale requires an index (the writer has no
+ * rendering for the dangling combinations).
  */
 #define SC_OPERAND_MEM_RIP  ((uint8_t)1u << 0)
 
@@ -86,9 +95,13 @@ typedef enum {
  * src/target.h, never architecture names. width is the access
  * width in bytes (1, 2, 4, or 8 for the initial scalar subset);
  * for SC_OPERAND_REGISTER it is the register view width consumed
- * by the instruction. scale is 0 (absent), 1, 2, 4, or 8. The
- * union is keyed by kind: immediate, memory (displacement plus
- * symbol relocation), label id, or symbol id.
+ * by the instruction. scale is 0 (absent), 1, 2, 4, or 8 (a scale
+ * requires an index, and an index requires a base; see the memory
+ * flag comment). IMMEDIATE values must be representable at width:
+ * the stored 64 bit pattern is the width's bit pattern zero
+ * extended or sign extended. The union is keyed by kind:
+ * immediate, memory (displacement plus symbol relocation), label
+ * id, or symbol id.
  */
 typedef struct {
     uint8_t kind;
@@ -245,7 +258,11 @@ SC_Status sc_spool_create(SC_Spool **out_spool, SC_String temp_dir,
  * the target description knows (caller supplies the description
  * through sc_spool_set_target before the first append), label
  * operands reference labels allocated by this spool, memory
- * displacements fit int64. The record is copied. Structural
+ * displacements fit int64. Operand format invariants: immediates
+ * are representable at the operand width (zero or sign extended
+ * bit patterns), memory operands carry a symbol relocation only
+ * in the RIP relative form, an index requires a base, and a scale
+ * requires an index. The record is copied. Structural
  * records are appended through the same call. SC_OK, or
  * SC_INVALID_ARGUMENT / SC_IO_ERROR / SC_OUT_OF_MEMORY.
  */
@@ -285,6 +302,15 @@ SC_Status sc_spool_label_here(SC_Spool *spool, uint32_t label_id);
 SC_Status sc_spool_finalize(SC_Spool *spool);
 
 /*
+ * True when sc_spool_finalize has succeeded on this spool (NULL is
+ * false). Consumers that require the finalized stream, above all
+ * the assembly writer (the on disk header count is authoritative
+ * and label validation has run), check this instead of assuming
+ * the sequencing (W5-R3 MINOR-5).
+ */
+bool sc_spool_finalized(const SC_Spool *spool);
+
+/*
  * Spill slots (design 5.5.5): a per spool slot space of target
  * sized, target aligned slots. Slots are identified by a small
  * integer (SC_Value.location); the operand builder renders a slot
@@ -293,7 +319,9 @@ SC_Status sc_spool_finalize(SC_Spool *spool);
  * exhaustion of the scratch arena is SC_OUT_OF_MEMORY. A released
  * slot returns to the free structure and is reused for the next
  * size and alignment compatible request (M5.3 acceptance: slots
- * are safely reused).
+ * are safely reused). The operand builder rejects a slot that is
+ * not live (released; SC_INVALID_ARGUMENT): its bytes may already
+ * serve another value.
  *
  * slot_size and slot_alignment come from the target description
  * spill metadata for the resource width being spilled; the request

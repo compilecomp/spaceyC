@@ -17,9 +17,11 @@
  *
  * SELF CONTAINED: this file includes no repository header. The
  * frozen headers live under src/ and include each other as
- * "scstd/base.h", which is only reachable with the repository root
- * on the include path; the mandated build command for this tool
- * carries -Isrc -Iscstd only. The frozen identity values this
+ * "scstd/base.h", which needs the repository root on the include
+ * path, and the two build commands that compile this tool disagree
+ * about include flags (make regen-targets passes -Isrc -Iscstd,
+ * scripts/verify_generated_targets.sh passes -I.), so no include
+ * convention can be assumed. The frozen identity values this
  * generator needs (opcode ids, resource and condition counts, enum
  * orders, flag bits) are therefore carried below as GEN_ constants
  * and name tables, copied from src/target.h and
@@ -50,12 +52,13 @@
 #include <stdlib.h>
 
 /*
- * The mandated build command carries -Iscstd, and scstd/string.h is
- * the project string layer (it declares sc_strlen and friends, not
- * the C library), so this file MUST NOT include <string.h>: the
- * include would silently resolve to the wrong header. The string
- * and memory operations below are therefore small local helpers
- * with sl_ names over the exact operations the parser needs.
+ * The make regen-targets command carries -Iscstd, and
+ * scstd/string.h is the project string layer (it declares sc_strlen
+ * and friends, not the C library), so this file MUST NOT include
+ * <string.h>: the include would silently resolve to the wrong
+ * header. The string and memory operations below are therefore
+ * small local helpers with sl_ names over the exact operations the
+ * parser needs.
  */
 static size_t sl_len(const char *s)
 {
@@ -239,6 +242,15 @@ static char *next_line(char **cursor)
 #define GEN_ABI_CALLEE_PRESERVE ((uint32_t)1u << 4)
 #define GEN_ABI_ARGUMENT ((uint32_t)1u << 5)
 #define GEN_ABI_RETURN ((uint32_t)1u << 6)
+
+/* Spill slot size ceiling for the ABI sanity validation: a
+ * description bug guard, not a profile limit. src/target.c repeats
+ * the bound as SC_TARGET_SPILL_SIZE_MAX in its design 9.11
+ * activation validator; the value is duplicated because this tool
+ * is self contained and includes no repository header, so the two
+ * comments cross reference (W5-R3 MINOR-9 aligned the former drift
+ * of 8 here against 64 there). */
+#define GEN_SPILL_SIZE_MAX ((uint32_t)64u)
 
 /* Rule operand location bits, src/target.h SC_RULE_LOC_*. */
 #define GEN_LOC_REGISTER ((uint8_t)1u << 0)
@@ -2052,7 +2064,7 @@ static void validate_description(void)
     }
     if (desc.spill_size == 0u || desc.spill_align == 0u ||
         desc.spill_size % desc.spill_align != 0u ||
-        desc.spill_size > 8u) {
+        (uint32_t)desc.spill_size > GEN_SPILL_SIZE_MAX) {
         die("spill geometry is not sane");
     }
 }

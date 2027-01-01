@@ -102,7 +102,17 @@ void sc_selector_destroy(SC_Selector *sel);
  * grants a resource conflicting with a live value, and spills only
  * non kept entries). keep_mask is a parallel byte array over live;
  * NULL means nothing is kept. live may be NULL when live_count is
- * 0. The values in live are NOT consumed by the reduction.
+ * 0. The values in live are NOT consumed by the reduction, but
+ * they ARE mutable occupancy records: the allocator updates a
+ * spilled victim's descriptor IN PLACE (kind becomes SC_LOC_STACK;
+ * location and u.slot carry the spill slot id), and the selector
+ * propagates that mutation into the caller's array — pass
+ * WRITABLE storage and read the descriptors back after the call
+ * (a spilled held value no longer claims its register). The
+ * declared const is the frozen signature; the one sanctioned write
+ * is the documented escape (regalloc.c resolution 2 and the
+ * selector's H1 write-back protocol in instruction_select.c's
+ * file header).
  *
  * label_id is used only by SC_SEMOP_BRANCH and SC_SEMOP_JUMP. For
  * SC_SEMOP_BRANCH the comparison semantics come from the operand
@@ -113,9 +123,15 @@ void sc_selector_destroy(SC_Selector *sel);
  *
  * Statuses: SC_OK; SC_ERROR when no legal rule exists for the
  * operation and operand forms (the caller diagnoses the unsupported
- * operation with its own diagnostic site); SC_OUT_OF_MEMORY on
- * resource or scratch failure; SC_INVALID_ARGUMENT on NULL
- * arguments or an unknown semantic operation.
+ * operation with its own diagnostic site), or when a request's
+ * live window would overflow the selector's fixed bound (a
+ * defensive description growth check); SC_LIMIT_EXCEEDED when the
+ * allocator rejects a rule constrained result resource — the
+ * DIV/MOD result family blocked by a kept conflict, or a
+ * description lacking the width's class (regalloc.h's request
+ * statuses; the caller diagnoses the resource failure);
+ * SC_OUT_OF_MEMORY on resource or scratch failure; SC_INVALID_ARGUMENT
+ * on NULL arguments or an unknown semantic operation.
  */
 SC_Status sc_selector_emit(SC_Selector *sel, SC_SemanticOp op,
                            uint32_t result_type, uint8_t width_bytes,

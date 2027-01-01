@@ -71,6 +71,14 @@ extern const char *const sc_gen_x86_64_asm_comment;
 #define SC_RULE_FLAG_SIGNED_EXT   ((uint16_t)1u << 4)
 #define SC_RULE_FLAG_UNSIGNED_EXT ((uint16_t)1u << 5)
 
+/* Spill slot size ceiling for the design 9.11 validation: a
+ * description bug guard (an absurd geometry cannot activate), not a
+ * profile limit. The generator's own validator carries the same
+ * value as GEN_SPILL_SIZE_MAX (targets/gen_target_tables.c); see
+ * the spill geometry block in sc_target_validate_abi for why the
+ * duplication cannot be shared (W5-R3 MINOR-9). */
+#define SC_TARGET_SPILL_SIZE_MAX ((uint32_t)64u)
+
 struct SC_TargetDesc {
     const char *name;
     uint32_t fingerprint;
@@ -643,9 +651,18 @@ static bool sc_target_validate_abi(const SC_TargetDesc *target)
          SC_TARGET_ABI_RESERVED) == 0u) {
         return false;
     }
+    /* Spill geometry sanity (design 9.11): nonzero, self aligned,
+     * and at most SC_TARGET_SPILL_SIZE_MAX bytes. The bound is a
+     * description bug guard, not a profile limit; the generator
+     * carries the same 64 in its own validator (GEN_SPILL_SIZE_MAX,
+     * targets/gen_target_tables.c, the ABI sanity block). The two
+     * constants are duplicates by necessity: the generator is
+     * self contained and includes no repository header, so the
+     * comments cross reference (W5-R3 MINOR-9 aligned the former
+     * drift of 8 against 64). */
     if (target->spill_size == 0u || target->spill_align == 0u ||
         target->spill_size % target->spill_align != 0u ||
-        target->spill_size > 64u) {
+        (uint32_t)target->spill_size > SC_TARGET_SPILL_SIZE_MAX) {
         return false;
     }
     if (target->name == NULL || target->asm_intel == NULL ||
@@ -858,7 +875,16 @@ SC_String sc_target_resource_spelling(const SC_TargetDesc *target,
             return sc_target_string(other->name);
         }
     }
-    return sc_target_string(row->name);
+    /* No view of the requested width exists in the family: the
+     * empty string, never the row's own name. A silent fallback
+     * to the own name would defeat the writer's empty name
+     * SC_CORRUPT_DATA check (src/assembly.c renders both REGISTER
+     * operands and memory address registers through this accessor
+     * and rejects an empty spelling); a wrong width spelling
+     * under a size prefix would misassemble (W5-R3 MINOR-8).
+     * Callers that cannot rule the width out treat the empty
+     * result as corrupt data. */
+    return sc_target_string(NULL);
 }
 
 SC_ResourceId sc_target_family_view_width(const SC_TargetDesc *target,

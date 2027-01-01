@@ -73,12 +73,15 @@
  * the low bits of the same family; no description rule is needed).
  *
  * LIVE AND KEEP PROTOCOL (the M5 engine protocol, documented per
- * the brief). The selector receives only a and b; the M5 engine
- * passes no separate live set, and the engine copies a descriptor
- * whenever the value must survive the reduction (the selector
- * consumes BOTH operands on success; the header contract). Each
- * allocator request therefore derives its live array from a and b
- * plus synthetic occupancy guards, by three rules:
+ * the brief and the review board's H1 finding). The engine passes
+ * its operand stack OUTSIDE a and b as the caller live array with
+ * keep_mask NULL (the held values below the two being combined);
+ * the selector consumes BOTH operands on success (the header
+ * contract), and the held values are never consumed but ARE
+ * mutable occupancy records (the H1 write-back protocol below).
+ * Each allocator request therefore merges the caller's held
+ * values with the reduction's own LOCAL entries, derived from a
+ * and b plus synthetic occupancy guards, by three rules:
  *   - an operand whose last reading recipe step lies STRICTLY
  *     AFTER the first result writing step is passed KEPT (the
  *     recipe still needs it; the allocator never spills it and
@@ -94,8 +97,9 @@
  *     relocated off the fixed set), and keeping it there would
  *     deadlock the constrained request itself;
  *   - a tied rule that writes its result BEFORE the recipe (an
- *     immediate or memory A materialized into the result, the A
- *     preservation MOVE of the fallback) treats every register
+ *     immediate the rule cannot take directly, or a memory A,
+ *     materialized into the result, the A preservation MOVE of
+ *     the fallback) treats every register
  *     operand the recipe reads as KEPT, keeps the moved A, and
  *     adds the recipe's fixed set as KEPT synthetic REGISTER
  *     guards, because the allocator's only occupancy record is
@@ -106,6 +110,32 @@
  * reusable. Values in other engine custody are invisible to the
  * selector by the same settled protocol; that is the engine
  * agent's contract.
+ *
+ * H1 WRITE-BACK PROTOCOL (the review board's finding; the design
+ * that keeps O(1) selection state and never drops a mutation).
+ * sc_regalloc_request mutates spilled VICTIM descriptors IN PLACE
+ * on the array it is given (the regalloc.h live contract): the
+ * victim's kind becomes SC_LOC_STACK and location and u.slot carry
+ * the spill slot id. The engine's descriptors must therefore SEE
+ * that mutation, or a spilled held value keeps claiming a register
+ * the allocator reassigned (a miscompile under pressure). sel_request
+ * implements three cases: a request with no caller held values
+ * passes the local array directly (any mutation lands in this
+ * module's live_values storage and is adopted back into the
+ * working operand copies at the call sites, sel_adopt_local); a
+ * request with no local entries (the common engine case, e.g. a
+ * tied immediate materialization under a full operand stack)
+ * passes the CALLER's array directly, so in-place mutations land
+ * in the engine's own descriptors with no copy at all; a request
+ * with both builds the merged copy in scratch, runs the request,
+ * and writes BOTH slices back (the caller slice through the
+ * sanctioned sel_writable escape, the local slice directly)
+ * BEFORE the scratch rewind. The write-back also runs on a failed
+ * request: a spill that succeeded before the failure stays
+ * recorded. The caller's array is passed to the public API as
+ * const SC_Value * (the frozen signature); the engine owns it as
+ * mutable storage, and the one sanctioned write path is the same
+ * escape regalloc.c documents (resolution 2).
  *
  * TIED DESTINATION SAFETY. A rule whose recipe never reads A
  * through any A bearing source while writing the result is a
@@ -209,7 +239,10 @@
 /* The live array bound for allocator requests: the schema bounds a
  * recipe at SC_RECIPE_MAX_STEPS steps of three slots, plus the two
  * operands, plus a small sibling margin. Fixed local storage; not
- * a candidate list (design 5.6.1). */
+ * a candidate list (design 5.6.1). A request window that would
+ * overflow the bound is a controlled SC_ERROR (never a silent
+ * drop: a dropped guard would let the allocator grant a resource
+ * the recipe clobbers; the M2 review finding). */
 #define SEL_LIVE_MAX 16u
 
 /* ---------------------------------------------------------------- */
@@ -238,16 +271,41 @@ static SC_Selector sc_selector_instance;
 static bool sc_selector_instance_live;
 
 /*
+ * The one sanctioned write path of the H1 write-back protocol
+ * (file header). The public API receives the caller's live array as
+ * const SC_Value * (the frozen signature) while the allocator's in
+ * place victim mutation must reach the caller's own storage; this
+ * helper rederives the writable address through the integer
+ * representation of the pointer, which no qualifier discarding
+ * cast performs, so the build stays -Wcast-qual clean (the same
+ * escape regalloc.c documents as resolution 2). The caller's array
+ * is engine owned mutable storage; the write is well defined C.
+ */
+static SC_Value *sel_writable(const SC_Value *descriptor)
+{
+    return (SC_Value *)(uintptr_t)(const void *)descriptor;
+}
+
+/*
  * One allocator request with the caller's held live values merged
  * in (design 5.5.3/5.5.4: the engine's descriptors are the
  * occupancy record; the selector's local a/b/guard entries are the
- * reduction's own operands). The merged arrays live in the
- * selector scratch for the duration of the request; nothing is
- * ever truncated or dropped.
+ * reduction's own operands). The H1 write-back protocol (file
+ * header) has three cases: caller_n == 0 passes the local array
+ * directly; local_n == 0 (the common engine case) passes the
+ * CALLER's array directly so in-place victim mutations land in the
+ * engine's own descriptors; both nonzero build the merged copy in
+ * scratch and write both slices back BEFORE the rewind, also on a
+ * failed request, so no in-place mutation is ever discarded.
+ * local is deliberately writable: the local slice's mutations are
+ * handed back through it and adopted into the working operand
+ * copies by sel_adopt_local at the call sites. The merged arrays
+ * live in the selector scratch for the duration of the request;
+ * nothing is ever truncated or dropped.
  */
 static SC_Status sel_request(SC_Selector *sel, uint8_t width,
                              SC_ResourceId want,
-                             const SC_Value *local, size_t local_n,
+                             SC_Value *local, size_t local_n,
                              const uint8_t *local_keep,
                              SC_ResourceId *out)
 {
@@ -262,6 +320,11 @@ static SC_Status sel_request(SC_Selector *sel, uint8_t width,
     if (caller_n == 0u) {
         return sc_regalloc_request(sel->alloc, width, want, local,
                                    local_n, local_keep, out);
+    }
+    if (local_n == 0u) {
+        return sc_regalloc_request(sel->alloc, width, want,
+                                   sel->caller_live, caller_n,
+                                   sel->caller_keep, out);
     }
     mark = sc_arena_mark(sel->scratch);
     merged = (SC_Value *)sc_arena_alloc(
@@ -288,8 +351,36 @@ static SC_Status sel_request(SC_Selector *sel, uint8_t width,
     }
     status = sc_regalloc_request(sel->alloc, width, want, merged,
                                  total, merged_keep, out);
+    /* H1 write-back (file header): both slices, before the rewind;
+     * also on failure, so a spill that succeeded before the failure
+     * stays recorded in the caller's descriptors. */
+    for (i = 0u; i < caller_n; ++i) {
+        sel_writable(sel->caller_live)[i] = merged[i];
+    }
+    for (i = 0u; i < local_n; ++i) {
+        local[i] = merged[caller_n + i];
+    }
     (void)sc_arena_rewind(sel->scratch, mark);
     return status;
+}
+
+/*
+ * Adopts any allocator mutation of a local live entry back into
+ * the working operand copy (the H1 write-back protocol, file
+ * header). sel_request has already written the request's local
+ * slice back into the live_values array; this closes the last gap
+ * by refreshing the working copy whose snapshot was placed at
+ * slot, with SEL_LIVE_MAX as the "not participating" sentinel.
+ * Every local entry is passed KEPT in the M5 keep protocol, so a
+ * local entry is never a spill victim today and the adoption is a
+ * defensive no-op; the protocol must not depend on that invariant.
+ */
+static void sel_adopt_local(SC_Value *work, size_t slot,
+                            const SC_Value *live_values)
+{
+    if (slot < SEL_LIVE_MAX) {
+        *work = live_values[slot];
+    }
 }
 
 /* ---------------------------------------------------------------- */
@@ -772,11 +863,19 @@ static bool sel_conflicts_with_fixed(const SC_SelectorRule *rule,
  * rule's fixed set (file header: the live array is the allocator's
  * only occupancy record). Only distinct ids are added, up to the
  * fixed local bound; the initial description's sets have at most
- * three members. Returns the guard count.
+ * three members. Returns SC_OK with the guard count in
+ * *out_guard_count, or SC_ERROR when the distinct fixed/sibling
+ * set would exceed SEL_LIVE_MAX (M2: a silently dropped guard
+ * would let the allocator grant a resource the recipe clobbers
+ * before reading a kept operand — a miscompile — so the window
+ * overflow is a controlled emission failure the engine latches;
+ * unreachable with the current description, defensive against
+ * future description growth).
  */
-static size_t sel_fixed_guards(const SC_SelectorRule *rule,
-                               const SC_TargetDesc *target,
-                               SC_Value *guards)
+static SC_Status sel_fixed_guards(const SC_SelectorRule *rule,
+                                  const SC_TargetDesc *target,
+                                  SC_Value *guards,
+                                  size_t *out_guard_count)
 {
     uint16_t count = sc_target_rule_count(target);
     uint16_t id;
@@ -803,8 +902,11 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
                     break;
                 }
             }
-            if (i < guard_count || guard_count >= SEL_LIVE_MAX) {
+            if (i < guard_count) {
                 continue;
+            }
+            if (guard_count >= SEL_LIVE_MAX) {
+                return SC_ERROR; /* M2: never drop a guard */
             }
             guards[guard_count].type_id = 0u;
             guards[guard_count].location = (int32_t)member;
@@ -818,7 +920,7 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
             ++guard_count;
         }
     }
-    if (rule->result_resource != 0u && guard_count < SEL_LIVE_MAX) {
+    if (rule->result_resource != 0u) {
         SC_ResourceId member = (SC_ResourceId)rule->result_resource;
 
         for (i = 0u; i < guard_count; ++i) {
@@ -828,6 +930,9 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
             }
         }
         if (i == guard_count) {
+            if (guard_count >= SEL_LIVE_MAX) {
+                return SC_ERROR; /* M2: never drop a guard */
+            }
             guards[guard_count].type_id = 0u;
             guards[guard_count].location = (int32_t)member;
             guards[guard_count].escape_value_node
@@ -840,7 +945,7 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
             ++guard_count;
         }
     }
-    for (id = 0u; id < count && guard_count < SEL_LIVE_MAX; ++id) {
+    for (id = 0u; id < count; ++id) {
         const SC_SelectorRule *other = sc_target_rule(target, id);
         SC_ResourceId member;
 
@@ -859,6 +964,9 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
         if (i < guard_count) {
             continue;
         }
+        if (guard_count >= SEL_LIVE_MAX) {
+            return SC_ERROR; /* M2: never drop a guard */
+        }
         guards[guard_count].type_id = 0u;
         guards[guard_count].location = (int32_t)member;
         guards[guard_count].escape_value_node = SC_ESCAPE_NODE_NONE;
@@ -869,7 +977,8 @@ static size_t sel_fixed_guards(const SC_SelectorRule *rule,
         guards[guard_count].u.scalar = (uint64_t)member;
         ++guard_count;
     }
-    return guard_count;
+    *out_guard_count = guard_count;
+    return SC_OK;
 }
 
 /* ---------------------------------------------------------------- */
@@ -1038,11 +1147,16 @@ static bool sel_rule_legal(const SC_TargetDesc *target,
  * under the design 5.6.4 lexicographic order as settled for M5:
  * legality, then fewer emitted records (the recipe steps plus the
  * legalization records the operand forms need; design 5.6.4
- * criteria 3 to 5), then lower rule cost, then lower rule id. No
- * candidate array exists: one fixed retention record (design
- * 5.5.7). cond_filter, when set, restricts the choice to rules
- * whose condition carrying step has the given condition (the
- * branch rule selection).
+ * criteria 3 to 5), then lower rule cost, then lower rule id. The
+ * cost policy deliberately stops here for M5: criterion 6 (the
+ * encoded size of the emitted records) is future data — the
+ * description carries no per record encoding size yet, so the
+ * file header's "smaller encodings" term has no input and the
+ * order falls through to rule identity (L5, recorded for the
+ * review board). No candidate array exists: one fixed retention
+ * record (design 5.5.7). cond_filter, when set, restricts the
+ * choice to rules whose condition carrying step has the given
+ * condition (the branch rule selection).
  */
 static void sel_select_best(SC_Selector *sel, SC_SemanticOp op,
                             uint8_t width, bool op_unsigned,
@@ -1494,13 +1608,16 @@ static SC_Status sel_emit_forced(SC_Selector *sel,
  * accepts any value; the range classes gate the rest), requests
  * the destination (forced_want, or a free choice guarded by the
  * caller's live array), and instantiates the recipe with the
- * immediate bound. The materialized descriptor keeps the
- * operation's operand flags.
+ * immediate bound. The materialized descriptor preserves the
+ * operand's flags (SC_VALUE_UNSIGNED) and type_id like the load
+ * and widen helpers do (L2: zeroing them lost the engine's
+ * signedness handshake on later uses of the working copy).
  */
-static SC_Status sel_materialize_imm(SC_Selector *sel, uint64_t bits,
+static SC_Status sel_materialize_imm(SC_Selector *sel,
+                                     const SC_Value *desc,
                                      uint8_t width,
                                      SC_ResourceId forced_want,
-                                     const SC_Value *live,
+                                     SC_Value *live,
                                      const uint8_t *keep,
                                      size_t live_count,
                                      SC_Value *out_desc)
@@ -1509,8 +1626,13 @@ static SC_Status sel_materialize_imm(SC_Selector *sel, uint64_t bits,
     sel_best_rule best;
     const SC_SelectorRule *rule;
     SC_ResourceId granted = forced_want;
+    uint64_t bits;
     SC_Status status;
 
+    if (desc == NULL || desc->kind != SC_LOC_IMMEDIATE) {
+        return SC_ERROR;
+    }
+    bits = desc->u.scalar;
     sel_value_init(&imm_desc);
     imm_desc.kind = SC_LOC_IMMEDIATE;
     imm_desc.u.scalar = bits;
@@ -1539,6 +1661,8 @@ static SC_Status sel_materialize_imm(SC_Selector *sel, uint64_t bits,
     sel->legalizations = sel->legalizations + 1u;
     sel_value_init(out_desc);
     out_desc->kind = SC_LOC_REGISTER;
+    out_desc->flags = desc->flags;
+    out_desc->type_id = desc->type_id;
     out_desc->location = (int32_t)granted;
     out_desc->u.scalar = (uint64_t)granted;
     return SC_OK;
@@ -1557,7 +1681,7 @@ static SC_Status sel_materialize_load(SC_Selector *sel,
                                       const SC_Value *desc,
                                       uint8_t dest_width,
                                       SC_ResourceId forced_want,
-                                      const SC_Value *live,
+                                      SC_Value *live,
                                       const uint8_t *keep,
                                       size_t live_count,
                                       SC_Value *out_desc)
@@ -1632,7 +1756,7 @@ static SC_Status sel_materialize_load(SC_Selector *sel,
 static SC_Status sel_widen_register(SC_Selector *sel,
                                     const SC_Value *desc,
                                     uint8_t dest_width,
-                                    const SC_Value *live,
+                                    SC_Value *live,
                                     const uint8_t *keep,
                                     size_t live_count,
                                     SC_Value *out_desc)
@@ -1934,9 +2058,11 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
     size_t live_count;
     SC_Value guards[SEL_LIVE_MAX];
     size_t guard_count;
+    size_t i;
     uint8_t a_last_read;
     uint8_t b_last_read;
     uint8_t first_write;
+    bool a_imm_direct;
     SC_Status status;
 
     if (sel == NULL) {
@@ -2019,6 +2145,20 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
     a_last_read = sel_last_read_step(rule, SC_RECIPE_OPERAND_A);
     b_last_read = sel_last_read_step(rule, SC_RECIPE_OPERAND_B);
 
+    /* A DIRECT immediate needs no register: when the selected
+     * rule consumes A through its immediate slot (the IMM_B form
+     * with the value in range), the recipe binds the ORIGINAL
+     * immediate itself (the description convention), so the
+     * tied destination preparation below must NOT materialize
+     * it into the result first. Materializing anyway appended
+     * TWO records for one MOVE of an immediate: the
+     * materialization MOVE plus the recipe's own immediate MOVE
+     * (the wave 5 short circuit and conditional probes). */
+    a_imm_direct = a_work.kind == SC_LOC_IMMEDIATE
+        && (rule->operand_a_locs & SC_RULE_LOC_IMMED) != 0u
+        && (rule->flags & SC_RULE_FLAG_IMM_B) != 0u
+        && sel_imm_fits(target, rule, width, a_work.u.scalar);
+
     /* Divisor relocation (file header): B must leave any resource
      * the recipe fixes before its last read. */
     if (b_work.kind == SC_LOC_REGISTER
@@ -2027,28 +2167,35 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
                                         b_work.location,
                                     target)) {
         SC_ResourceId fresh;
-        size_t guard_count_local;
+        size_t needed;
+        size_t a_slot = SEL_LIVE_MAX;
 
-        guard_count_local = sel_fixed_guards(rule, target, guards);
+        status = sel_fixed_guards(rule, target, guards,
+                                  &guard_count);
+        if (status != SC_OK) {
+            return status;
+        }
+        needed = (a_work.kind == SC_LOC_REGISTER ? 1u : 0u) + 1u
+            + guard_count;
+        if (needed > SEL_LIVE_MAX) {
+            /* M2: the window would overflow; never drop an entry
+             * silently (a dropped guard is a miscompile). */
+            return SC_ERROR;
+        }
         live_count = 0u;
-        if (a_work.kind == SC_LOC_REGISTER
-            && live_count < SEL_LIVE_MAX) {
+        if (a_work.kind == SC_LOC_REGISTER) {
+            a_slot = live_count;
             live_values[live_count] = a_work;
             keep_mask[live_count] = 1u;
             ++live_count;
         }
-        if (live_count < SEL_LIVE_MAX) {
-            live_values[live_count] = b_work;
+        live_values[live_count] = b_work;
+        keep_mask[live_count] = 1u;
+        ++live_count;
+        for (i = 0u; i < guard_count; ++i) {
+            live_values[live_count] = guards[i];
             keep_mask[live_count] = 1u;
             ++live_count;
-        }
-        while (guard_count_local > 0u
-               && live_count < SEL_LIVE_MAX) {
-            live_values[live_count]
-                = guards[guard_count_local - 1u];
-            keep_mask[live_count] = 1u;
-            ++live_count;
-            --guard_count_local;
         }
         status = sel_request(
             sel, sel_register_width(target, &b_work), 0u,
@@ -2056,6 +2203,10 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
         if (status != SC_OK) {
             return status;
         }
+        /* H1: adopt any local-slice mutation into the surviving
+         * working copy (b_work is unconditionally relocated below,
+         * so only a_work needs the adoption). */
+        sel_adopt_local(&a_work, a_slot, live_values);
         status = sel_move_register(sel, &b_work,
                                    sel_register_width(target,
                                                       &b_work),
@@ -2073,23 +2224,36 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
      * for, memory forms the rule lacks, spill slots). The request
      * keeps A and the recipe's fixed set. */
     if (best.b_mat && b_work.kind != SC_LOC_REGISTER) {
-        guard_count = sel_fixed_guards(rule, target, guards);
+        size_t needed;
+        size_t a_slot = SEL_LIVE_MAX;
+
+        status = sel_fixed_guards(rule, target, guards,
+                                  &guard_count);
+        if (status != SC_OK) {
+            return status;
+        }
+        needed = (a_work.kind == SC_LOC_REGISTER ? 1u : 0u)
+            + guard_count;
+        if (needed > SEL_LIVE_MAX) {
+            /* M2: the window would overflow; never drop an entry
+             * silently (a dropped guard is a miscompile). */
+            return SC_ERROR;
+        }
         live_count = 0u;
-        if (a_work.kind == SC_LOC_REGISTER
-            && live_count < SEL_LIVE_MAX) {
+        if (a_work.kind == SC_LOC_REGISTER) {
+            a_slot = live_count;
             live_values[live_count] = a_work;
             keep_mask[live_count] = 1u;
             ++live_count;
         }
-        while (guard_count > 0u && live_count < SEL_LIVE_MAX) {
-            live_values[live_count] = guards[guard_count - 1u];
+        for (i = 0u; i < guard_count; ++i) {
+            live_values[live_count] = guards[i];
             keep_mask[live_count] = 1u;
             ++live_count;
-            --guard_count;
         }
         if (b_work.kind == SC_LOC_IMMEDIATE) {
-            status = sel_materialize_imm(sel, b_work.u.scalar,
-                                         width, SC_RESOURCE_INVALID,
+            status = sel_materialize_imm(sel, &b_work, width,
+                                         SC_RESOURCE_INVALID,
                                          live_values, keep_mask,
                                          live_count, &b_work);
         } else {
@@ -2101,6 +2265,9 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
         if (status != SC_OK) {
             return status;
         }
+        /* H1: adopt any local-slice mutation into the surviving
+         * working copy. */
+        sel_adopt_local(&a_work, a_slot, live_values);
     }
 
     /* Step 5: acquire the result resource through the allocator.
@@ -2120,6 +2287,8 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
             ? (SC_ResourceId)rule->result_resource
             : SC_RESOURCE_INVALID;
         unsigned attempt;
+        size_t a_slot = SEL_LIVE_MAX;
+        size_t b_slot = SEL_LIVE_MAX;
 
         if (want == SC_RESOURCE_INVALID && tied
             && a_work.kind == SC_LOC_REGISTER) {
@@ -2137,27 +2306,33 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
         for (attempt = 0u; attempt < 2u; ++attempt) {
             bool free_choice = attempt != 0u || want == 0u;
             /* A tied rule writes its result BEFORE the recipe when
-             * it materializes A into the result (A not a register,
-             * or the rule cannot take A's form directly) or moves
-             * a preserved A there: every operand the recipe then
-             * reads must survive that early write, and the early
-             * write must miss the recipe's fixed resources. */
+             * it materializes A into the result (A not a register
+             * and not a direct immediate, or the rule cannot take
+             * A's form directly) or moves a preserved A there:
+             * every operand the recipe then reads must survive
+             * that early write, and the early write must miss the
+             * recipe's fixed resources. A direct immediate A
+             * writes nothing early: the recipe's own step is the
+             * first write. */
             bool pre_recipe_write = tied
                 && (result_forced || best.a_mat
-                    || a_work.kind != SC_LOC_REGISTER);
+                    || (a_work.kind != SC_LOC_REGISTER
+                        && !a_imm_direct));
 
             first_write = sel_first_result_write_step(rule, want);
             if (pre_recipe_write) {
                 first_write = 0u;
             }
             live_count = 0u;
+            a_slot = SEL_LIVE_MAX;
+            b_slot = SEL_LIVE_MAX;
             if (a_work.kind == SC_LOC_REGISTER
-                && live_count < SEL_LIVE_MAX
                 && (result_forced
                     || (a_last_read != 0u
                         && (a_last_read > first_write
                             || (a_last_read == first_write
                                 && free_choice))))) {
+                a_slot = live_count;
                 live_values[live_count] = a_work;
                 keep_mask[live_count] = 1u;
                 ++live_count;
@@ -2165,22 +2340,28 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
             if (b_work.kind == SC_LOC_REGISTER && b_last_read != 0u
                 && (b_last_read > first_write
                     || (b_last_read == first_write
-                        && free_choice))
-                && live_count < SEL_LIVE_MAX) {
+                        && free_choice))) {
+                b_slot = live_count;
                 live_values[live_count] = b_work;
                 keep_mask[live_count] = 1u;
                 ++live_count;
             }
             if (pre_recipe_write) {
-                guard_count = sel_fixed_guards(rule, target,
-                                               guards);
-                while (guard_count > 0u
-                       && live_count < SEL_LIVE_MAX) {
-                    live_values[live_count]
-                        = guards[guard_count - 1u];
+                status = sel_fixed_guards(rule, target,
+                                          guards, &guard_count);
+                if (status != SC_OK) {
+                    return status;
+                }
+                if (live_count + guard_count > SEL_LIVE_MAX) {
+                    /* M2: the window would overflow; never drop an
+                     * entry silently (a dropped guard is a
+                     * miscompile). */
+                    return SC_ERROR;
+                }
+                for (i = 0u; i < guard_count; ++i) {
+                    live_values[live_count] = guards[i];
                     keep_mask[live_count] = 1u;
                     ++live_count;
-                    --guard_count;
                 }
             }
             status = sel_request(
@@ -2201,16 +2382,23 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
         if (status != SC_OK) {
             return status;
         }
+        /* H1: adopt any local-slice mutation into the surviving
+         * working copies. */
+        sel_adopt_local(&a_work, a_slot, live_values);
+        sel_adopt_local(&b_work, b_slot, live_values);
     }
 
     /* Operand A preparation. The tied destination materializes A
      * into the granted result (or moves it there on the fallback);
      * a non tied rule materializes A into a fresh register guarded
-     * by the granted result. */
+     * by the granted result. A DIRECT immediate is exempt in both
+     * paths: the recipe binds it from the original descriptor, so
+     * any materialization would duplicate the emission. */
     if (op != SC_SEMOP_JUMP) {
         bool a_needs_material = best.a_mat
-            || (tied && a_work.kind != SC_LOC_REGISTER)
-            || (tied && result_forced);
+            || (tied && !a_imm_direct
+                && (a_work.kind != SC_LOC_REGISTER
+                    || result_forced));
         bool into_result = tied;
 
         if (a_needs_material) {
@@ -2226,7 +2414,7 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
                     a_work.u.scalar = (uint64_t)result_resource;
                 } else if (a_work.kind == SC_LOC_IMMEDIATE) {
                     status = sel_materialize_imm(
-                        sel, a_work.u.scalar, width, result_resource,
+                        sel, &a_work, width, result_resource,
                         NULL, NULL, 0u, &a_work);
                 } else {
                     status = sel_materialize_load(
@@ -2237,15 +2425,30 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
                     return status;
                 }
             } else {
+                size_t needed;
+                size_t b_slot = SEL_LIVE_MAX;
+
+                status = sel_fixed_guards(rule, target, guards,
+                                          &guard_count);
+                if (status != SC_OK) {
+                    return status;
+                }
+                needed = (b_work.kind == SC_LOC_REGISTER ? 1u : 0u)
+                    + (produces_result ? 1u : 0u) + guard_count;
+                if (needed > SEL_LIVE_MAX) {
+                    /* M2: the window would overflow; never drop an
+                     * entry silently (a dropped guard is a
+                     * miscompile). */
+                    return SC_ERROR;
+                }
                 live_count = 0u;
-                if (b_work.kind == SC_LOC_REGISTER
-                    && live_count < SEL_LIVE_MAX) {
+                if (b_work.kind == SC_LOC_REGISTER) {
+                    b_slot = live_count;
                     live_values[live_count] = b_work;
                     keep_mask[live_count] = 1u;
                     ++live_count;
                 }
-                if (produces_result
-                    && live_count < SEL_LIVE_MAX) {
+                if (produces_result) {
                     /* The granted result must not become the
                      * materialization source register. */
                     sel_value_init(&live_values[live_count]);
@@ -2258,9 +2461,20 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
                     keep_mask[live_count] = 1u;
                     ++live_count;
                 }
+                /* M3: the recipe's fixed set is kept too. A could
+                 * otherwise materialize onto a resource the recipe
+                 * writes BEFORE reading A (the variable shift
+                 * count preload); the B path above has always done
+                 * this, and the pre M3 safety relied only on the
+                 * description's step order. */
+                for (i = 0u; i < guard_count; ++i) {
+                    live_values[live_count] = guards[i];
+                    keep_mask[live_count] = 1u;
+                    ++live_count;
+                }
                 if (a_work.kind == SC_LOC_IMMEDIATE) {
                     status = sel_materialize_imm(
-                        sel, a_work.u.scalar, width,
+                        sel, &a_work, width,
                         SC_RESOURCE_INVALID, live_values, keep_mask,
                         live_count, &a_work);
                 } else {
@@ -2272,6 +2486,10 @@ static SC_Status sel_emit_core(SC_Selector *sel, SC_SemanticOp op,
                 if (status != SC_OK) {
                     return status;
                 }
+                /* H1: adopt any local-slice mutation into the
+                 * surviving working copy (a_work was just replaced
+                 * by the materialization output). */
+                sel_adopt_local(&b_work, b_slot, live_values);
             }
         }
     }
@@ -2327,6 +2545,9 @@ SC_Status sc_selector_emit(SC_Selector *sel, SC_SemanticOp op,
 
     /* Step 1: validation (design 5.6.3). NULL arguments and
      * unknown semantic operations are caller programming errors.
+     * The caller live fields are set only after the LAST validation
+     * return and cleared immediately after the core call, so no
+     * early return can leak them into the next emission (L3).
      */
     if (sel == NULL || !sel->live) {
         return SC_INVALID_ARGUMENT;
@@ -2334,9 +2555,6 @@ SC_Status sc_selector_emit(SC_Selector *sel, SC_SemanticOp op,
     if (live == NULL && live_count != 0u) {
         return SC_INVALID_ARGUMENT;
     }
-    sel->caller_live = live;
-    sel->caller_live_count = live_count;
-    sel->caller_keep = keep_mask;
     if ((int)op < 0 || op >= SC_SEMOP_COUNT) {
         return SC_INVALID_ARGUMENT;
     }
@@ -2428,6 +2646,9 @@ SC_Status sc_selector_emit(SC_Selector *sel, SC_SemanticOp op,
         op_unsigned = a_unsigned || b_unsigned;
     }
 
+    sel->caller_live = live;
+    sel->caller_live_count = live_count;
+    sel->caller_keep = keep_mask;
     status = sel_emit_core(sel, op, result_type, width_bytes, a,
                            b, label_id, false, 0u, op_unsigned,
                            out_value);
@@ -2508,8 +2729,13 @@ SC_Status sc_selector_emit_branch(SC_Selector *sel, SC_SemanticOp op,
  * Merge service for the expression engine's control flow glue
  * (design 2.4): moves or stores the value of a into the location
  * the engine already holds. dst is never re-allocated; live and
- * keep_mask are the engine's other held values and are merged into
- * every internal request (design 5.5.4).
+ * keep_mask are the engine's other held values and flow into every
+ * internal request ONLY through the caller_live merge (M4: the
+ * internal materializations pass no local entries — passing the
+ * same array as BOTH caller lives and locals would duplicate every
+ * entry and spill a victim twice — and sel_request hands the
+ * caller's array to the allocator directly, so in-place victim
+ * mutations reach the engine's descriptors; design 5.5.4).
  */
 SC_Status sc_selector_emit_merge(SC_Selector *sel,
                                  const SC_Value *dst,
@@ -2563,7 +2789,7 @@ SC_Status sc_selector_emit_merge(SC_Selector *sel,
         if (src_work.kind == SC_LOC_MEMORY) {
             status = sel_materialize_load(
                 sel, &src_work, width_bytes,
-                SC_RESOURCE_INVALID, live, keep_mask, live_count,
+                SC_RESOURCE_INVALID, NULL, NULL, 0u,
                 &src_work);
             if (status != SC_OK) {
                 sel->caller_live = NULL;
@@ -2577,7 +2803,7 @@ SC_Status sc_selector_emit_merge(SC_Selector *sel,
 
             status = sel_materialize_load(
                 sel, &src_work, width_bytes,
-                SC_RESOURCE_INVALID, live, keep_mask, live_count,
+                SC_RESOURCE_INVALID, NULL, NULL, 0u,
                 &reloaded);
             if (status != SC_OK) {
                 sel->caller_live = NULL;
@@ -2601,10 +2827,8 @@ SC_Status sc_selector_emit_merge(SC_Selector *sel,
             src_work.kind == SC_LOC_STACK) {
             status = sel_materialize_load(
                 sel, &src_work, width_bytes,
-                src_work.kind == SC_LOC_STACK
-                    ? SC_RESOURCE_INVALID
-                    : SC_RESOURCE_INVALID,
-                live, keep_mask, live_count, &src_work);
+                SC_RESOURCE_INVALID, NULL, NULL, 0u,
+                &src_work);
             if (status != SC_OK) {
                 sel->caller_live = NULL;
                 sel->caller_live_count = 0u;
@@ -2614,9 +2838,9 @@ SC_Status sc_selector_emit_merge(SC_Selector *sel,
         }
         if (src_work.kind == SC_LOC_IMMEDIATE) {
             status = sel_materialize_imm(
-                sel, src_work.u.scalar, width_bytes,
-                (SC_ResourceId)dst->location, live, keep_mask,
-                live_count, &src_work);
+                sel, &src_work, width_bytes,
+                (SC_ResourceId)dst->location, NULL, NULL, 0u,
+                &src_work);
         } else if (src_work.kind == SC_LOC_REGISTER &&
                    (SC_ResourceId)src_work.location
                        == (SC_ResourceId)dst->location) {

@@ -24,7 +24,11 @@
  * recognizable "scspool." prefix (design 4.9) before create, with
  * the spool live, and after destroy: the unlink guarantee is the
  * count returning to its baseline, with the live spool observed as
- * exactly one entry above it.
+ * exactly one entry above it. The header identity tamper test needs
+ * the name itself: it scans the same directory for "scspool."
+ * candidates and matches the on disk SC_SpoolHeader's
+ * function_identity (unique per test), which is the only channel
+ * that distinguishes the live spool's file from crash leftovers.
  *
  * Label ids, function identities, and opcode ids in the fixtures
  * are test data, not architecture facts. No GCC probes were needed:
@@ -964,8 +968,9 @@ static void label_failures(void)
  *    release 2, alloc 2: the reuse counter reads 2 and the peak
  *    live count 3. Reused slots keep their byte offsets (LIFO pop
  *    from the width class free list), releases of unknown or
- *    already dead ids are no operations, and a different width
- *    class does not reuse another class's slots.
+ *    already dead ids are no operations, a released and not yet
+ *    reused slot has no operand (rejected, W5-R3 MINOR-7), and a
+ *    different width class does not reuse another class's slots.
  */
 static void spill_slot_counters(void)
 {
@@ -1051,12 +1056,14 @@ static void spill_slot_counters(void)
 
     /* The reused slots kept their original byte offsets: with the
      * x86-64 spill geometry (8 byte slots, 8 byte alignment) the
-     * displacements are -8, -16, -24. */
+     * displacements are -16 and -24 for the two slots the free
+     * list served again. slot[0] is released and not reused: its
+     * operand is rejected while the slot is not live (W5-R3
+     * MINOR-7). */
     status = sc_spool_spill_slot_operand(spool, slot[0], 8u,
                                          &operand);
-    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
-    SC_TEST_ASSERT_EQ_U64((uint64_t)operand.value.memory.displacement,
-                          (uint64_t)(int64_t)-8);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
     status = sc_spool_spill_slot_operand(spool, slot[1], 8u,
                                          &operand);
     SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
@@ -1067,6 +1074,23 @@ static void spill_slot_counters(void)
     SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
     SC_TEST_ASSERT_EQ_U64((uint64_t)operand.value.memory.displacement,
                           (uint64_t)(int64_t)-24);
+
+    /* Re-allocating the width class pops slot[0] from the free
+     * list (LIFO): live again, its operand keeps the original -8
+     * offset. */
+    {
+        uint32_t again_zero = 0u;
+
+        status = sc_spool_spill_slot_alloc(spool, 8u, &again_zero);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+        SC_TEST_ASSERT_EQ_U64(again_zero, slot[0]);
+        status = sc_spool_spill_slot_operand(spool, again_zero, 8u,
+                                             &operand);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+        SC_TEST_ASSERT_EQ_U64(
+            (uint64_t)operand.value.memory.displacement,
+            (uint64_t)(int64_t)-8);
+    }
 
     it_destroy(spool, &arena);
 }
@@ -1446,6 +1470,426 @@ static void read_and_null_helpers(void)
     it_destroy(spool, &arena);
 }
 
+/*
+ * Locates one live spool's temporary file by its header identity:
+ * scans "build" for the recognizable "scspool." prefix, opens each
+ * candidate read only through the scstd file layer, and compares
+ * the on disk SC_SpoolHeader's function_identity. The calling test
+ * picks an identity no other fixture uses, so leftovers of other
+ * suites cannot match. The spool keeps its own descriptor open;
+ * opening the same file again is the POSIX sharing the tamper test
+ * needs (its pwrite is visible to the spool's pread). path_out
+ * receives the NUL terminated "build/<name>"; capacity must be at
+ * least 300 bytes. False when no candidate carries the identity.
+ */
+static bool it_find_spool_by_identity(char *path_out, size_t capacity,
+                                      uint64_t identity)
+{
+    static const char prefix[] = "scspool.";
+    static const char dir[] = "build/";
+    DIR *dir_stream;
+    struct dirent *entry;
+    size_t i;
+
+    if (path_out == NULL || capacity < 300u) {
+        return false;
+    }
+    dir_stream = opendir("build");
+    if (dir_stream == NULL) {
+        return false;
+    }
+    while ((entry = readdir(dir_stream)) != NULL) {
+        SC_File file;
+        SC_SpoolHeader header;
+        SC_String path;
+        size_t got = 0u;
+        size_t used = 0u;
+        bool matches = true;
+
+        for (i = 0u; i + 1u < sizeof(prefix); ++i) {
+            if (entry->d_name[i] != prefix[i]) {
+                matches = false;
+                break;
+            }
+        }
+        if (!matches) {
+            continue;
+        }
+        for (i = 0u; i + 1u < sizeof(dir); ++i) {
+            path_out[used] = dir[i];
+            ++used;
+        }
+        for (i = 0u; entry->d_name[i] != '\0' && used + 1u < capacity;
+             ++i) {
+            path_out[used] = entry->d_name[i];
+            ++used;
+        }
+        path_out[used] = '\0';
+        path.data = path_out;
+        path.length = used;
+        if (sc_file_open(&file, path, true, false, false, false) !=
+            SC_OK) {
+            continue;
+        }
+        if (sc_file_pread(&file, &header, sizeof header, 0u, &got) ==
+                SC_OK &&
+            got == sizeof header &&
+            header.function_identity == identity) {
+            sc_file_close(&file);
+            closedir(dir_stream);
+            return true;
+        }
+        sc_file_close(&file);
+    }
+    closedir(dir_stream);
+    return false;
+}
+
+/*
+ * 17. Memory operand format invariants (W5-R3 MOD-1, MOD-2): a
+ *     symbol relocation rides only the RIP relative form, an index
+ *     requires a base, and a scale requires an index. The accepted
+ *     contrasts (RIP plus symbol, base plus index plus scale, base
+ *     only, absolute displacement) still append.
+ */
+static void memory_operand_format_invariants(void)
+{
+    SC_Arena arena;
+    SC_Spool *spool;
+    SC_Instruction record;
+    SC_Operand operand;
+    SC_Status status;
+
+    SC_TEST_ASSERT(it_create(&arena, &spool, true, 1u));
+
+    /* MOD-1: a symbol with the RIP flag clear would silently drop
+     * the relocation at render time (the writer renders symbols
+     * only in the RIP form). Both with a base ... */
+    record = it_rec(SC_OP_MOV);
+    record.operand_count = 1u;
+    operand = (SC_Operand){0};
+    operand.kind = SC_OPERAND_MEMORY;
+    operand.width = 8u;
+    operand.base = (uint8_t)SC_RES_RBP;
+    operand.value.memory.displacement = -8;
+    operand.value.memory.symbol_id = 5u;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
+
+    /* ... and in the absolute displacement form. */
+    operand.base = 0u;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
+
+    /* MOD-2: an index without a base ("[+rax*8]" has no
+     * rendering). */
+    operand = (SC_Operand){0};
+    operand.kind = SC_OPERAND_MEMORY;
+    operand.width = 8u;
+    operand.index = (uint8_t)SC_RES_RAX;
+    operand.scale = 8u;
+    operand.value.memory.displacement = 16;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
+
+    /* MOD-2: a scale without an index (the writer would drop
+     * it). */
+    operand.index = 0u;
+    operand.base = (uint8_t)SC_RES_RBP;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
+
+    /* Nothing above may have been buffered. */
+    SC_TEST_ASSERT_EQ_U64(sc_spool_count(spool), 0u);
+
+    /* The accepted contrasts, in the same slot shape. */
+    operand = (SC_Operand){0};
+    operand.kind = SC_OPERAND_MEMORY;
+    operand.width = 8u;
+    operand.flags = SC_OPERAND_MEM_RIP;
+    operand.value.memory.symbol_id = 5u;
+    operand.value.memory.displacement = 16;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    operand = (SC_Operand){0};
+    operand.kind = SC_OPERAND_MEMORY;
+    operand.width = 8u;
+    operand.base = (uint8_t)SC_RES_RBP;
+    operand.index = (uint8_t)SC_RES_RAX;
+    operand.scale = 8u;
+    operand.value.memory.displacement = 16;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    operand.index = 0u;
+    operand.scale = 0u;
+    operand.value.memory.displacement = -8;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    operand.base = 0u;
+    operand.value.memory.displacement = 42;
+    record.operands[0] = operand;
+    status = sc_spool_append(spool, &record);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    SC_TEST_ASSERT_EQ_U64(sc_spool_count(spool), 4u);
+
+    it_destroy(spool, &arena);
+}
+
+/*
+ * 18. Immediate range validation (W5-R3 MOD-6): the stored 64 bit
+ *     value must be representable at the operand width, either
+ *     zero extended (how unsigned folded constants are stored) or
+ *     sign extended (signed constants; the two's complement
+ *     truncation preserves the value). Every other pattern would
+ *     be silently truncated by the writer and is rejected with the
+ *     exact offending value.
+ */
+static void immediate_range_validation(void)
+{
+    SC_Arena arena;
+    SC_Spool *spool;
+    SC_Instruction record;
+    SC_Status status;
+    uint64_t accepted = 0u;
+    uint64_t rejected = 0u;
+    size_t i;
+
+    static const struct {
+        uint64_t value;
+        uint8_t width;
+        bool accepted;
+    } cases[] = {
+        /* Zero extended patterns, sign bit clear or set. */
+        { UINT64_C(0x7F), 1u, true },
+        { UINT64_C(0xFF), 1u, true },
+        { UINT64_C(0xFFFF), 2u, true },
+        { UINT64_C(0xEE6B2800), 4u, true }, /* unsigned 4000000000 */
+        { UINT64_C(0xFFFFFFFF), 4u, true },
+        { UINT64_C(0xDEADBEEFCAFEBABE), 8u, true },
+        /* Sign extended negatives: the truncation is lossless. */
+        { UINT64_C(0xFFFFFFFFFFFFFFFF), 1u, true }, /* -1 */
+        { UINT64_C(0xFFFFFFFFFFFFFF80), 1u, true }, /* -128 */
+        { UINT64_C(0xFFFFFFFFFFFFFFFF), 4u, true },
+        /* Bits above the width that neither extension reproduces:
+         * the writer would print the truncation, not the value. */
+        { UINT64_C(0x100), 1u, false },
+        { UINT64_C(0x1FF), 1u, false },
+        { UINT64_C(0x10000), 2u, false },
+        { UINT64_C(0x100000000), 4u, false },
+        { UINT64_C(0x123456789), 4u, false },
+        /* High bits all ones but the width's sign bit clear: the
+         * ones are lost in the truncation, so the pattern is not a
+         * sign extended value at this width. */
+        { UINT64_C(0xFFFFFFFFFFFFFF00), 1u, false },
+        { UINT64_C(0xFFFFFFFF00000100), 4u, false },
+    };
+
+    SC_TEST_ASSERT(it_create(&arena, &spool, true, 1u));
+
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        record = it_rec(SC_OP_MOV);
+        record.operand_count = 2u;
+        record.operands[0] = it_reg_operand((uint8_t)SC_RES_RAX, 8u);
+        record.operands[1] = it_imm_operand(cases[i].value,
+                                            cases[i].width);
+        status = sc_spool_append(spool, &record);
+        if (cases[i].accepted) {
+            SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+            ++accepted;
+        } else {
+            SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                                  (uint64_t)SC_INVALID_ARGUMENT);
+            ++rejected;
+        }
+    }
+
+    SC_TEST_ASSERT_EQ_U64(sc_spool_count(spool), accepted);
+    SC_TEST_ASSERT_EQ_U64(rejected, 7u);
+
+    it_destroy(spool, &arena);
+}
+
+/*
+ * 19. Header identity validation (W5-R3 MINOR-4): the on disk
+ *     header must carry the spool's own function identity. Two
+ *     live spools with different identities and the same
+ *     fingerprint read back their own streams, and a tampered
+ *     identity byte (a direct pwrite on the located temporary
+ *     file, the only name channel the tests have) fails every
+ *     later read with SC_CORRUPT_DATA.
+ */
+static void header_identity_validated(void)
+{
+    SC_Arena arena_one;
+    SC_Arena arena_two;
+    SC_Spool *first;
+    SC_Spool *second;
+    SC_Spool *victim;
+    SC_Instruction record;
+    SC_Instruction back;
+    SC_Status status;
+    const SC_TargetDesc *target;
+    char path[512];
+    SC_File handle;
+    const char tamper = 0x11;
+    const uint64_t unique = UINT64_C(0x1234567890ABCDEF);
+
+    target = it_target();
+    SC_TEST_ASSERT(target != NULL);
+
+    /* Two simultaneously live spools, one fingerprint, different
+     * identities: each read validates its own header. */
+    SC_TEST_ASSERT(it_create(&arena_one, &first, true,
+                             UINT64_C(0xA1A1A1A1A1A1A1A1)));
+    SC_TEST_ASSERT(it_create(&arena_two, &second, true,
+                             UINT64_C(0xB2B2B2B2B2B2B2B2)));
+    record = it_rec(SC_OP_FUNCTION_BEGIN);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(first, &record),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(second, &record),
+                          (uint64_t)SC_OK);
+    status = sc_spool_read(first, 0u, &back);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64(back.aux, 0xA1A1A1A1u);
+    status = sc_spool_read(second, 0u, &back);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+    SC_TEST_ASSERT_EQ_U64(back.aux, 0xB2B2B2B2u);
+    it_destroy(first, &arena_one);
+    it_destroy(second, &arena_two);
+
+    /* The tamper: locate the victim's file by its identity (no
+     * path accessor exists; the directory scan is the channel),
+     * then rewrite one identity byte under the spool. */
+    SC_TEST_ASSERT(it_create(&arena_one, &victim, true, unique));
+    record = it_rec(SC_OP_FUNCTION_BEGIN);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(victim, &record),
+                          (uint64_t)SC_OK);
+    status = sc_spool_read(victim, 0u, &back);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    SC_TEST_ASSERT(it_find_spool_by_identity(path, sizeof path,
+                                             unique));
+    {
+        SC_String path_str;
+
+        path_str.data = path;
+        path_str.length = 0u;
+        while (path[path_str.length] != '\0') {
+            ++path_str.length;
+        }
+        SC_TEST_ASSERT_EQ_U64(
+            (uint64_t)sc_file_open(&handle, path_str, true, true,
+                                   false, false),
+            (uint64_t)SC_OK);
+        SC_TEST_ASSERT_EQ_U64(
+            (uint64_t)sc_file_pwrite(
+                &handle, &tamper, 1u,
+                (uint64_t)offsetof(SC_SpoolHeader, function_identity),
+                NULL),
+            (uint64_t)SC_OK);
+        sc_file_close(&handle);
+    }
+
+    status = sc_spool_read(victim, 0u, &back);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_CORRUPT_DATA);
+    /* The failed validation poisoned the spool: a retry fails the
+     * same way through the latched state. */
+    status = sc_spool_read(victim, 0u, &back);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_IO_ERROR);
+
+    it_destroy(victim, &arena_one);
+}
+
+/*
+ * 20. The finalized accessor (W5-R3 MINOR-5): false for NULL and
+ *     any spool before finalize, true after a successful finalize,
+ *     and unchanged by the idempotent second finalize. The writer
+ *     rejection itself is covered in tests/backend/assembly_test.c.
+ */
+static void finalized_accessor(void)
+{
+    SC_Arena arena;
+    SC_Spool *spool;
+    SC_Instruction record;
+
+    SC_TEST_ASSERT(!sc_spool_finalized(NULL));
+
+    SC_TEST_ASSERT(it_create(&arena, &spool, true, 1u));
+    SC_TEST_ASSERT(!sc_spool_finalized(spool));
+
+    record = it_rec(SC_OP_FUNCTION_BEGIN);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_append(spool, &record),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT(!sc_spool_finalized(spool));
+
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_finalize(spool),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT(sc_spool_finalized(spool));
+
+    SC_TEST_ASSERT_EQ_U64((uint64_t)sc_spool_finalize(spool),
+                          (uint64_t)SC_OK);
+    SC_TEST_ASSERT(sc_spool_finalized(spool));
+
+    it_destroy(spool, &arena);
+}
+
+/*
+ * 21. Spill slot operands require a live slot (W5-R3 MINOR-7): a
+ *     released slot is rejected (its bytes may already serve
+ *     another value), and the reused id builds an operand again.
+ */
+static void spill_slot_operand_requires_live(void)
+{
+    SC_Arena arena;
+    SC_Spool *spool;
+    SC_Operand operand;
+    SC_Status status;
+    uint32_t slot;
+
+    SC_TEST_ASSERT(it_create(&arena, &spool, true, 1u));
+
+    status = sc_spool_spill_slot_alloc(spool, 8u, &slot);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+    status = sc_spool_spill_slot_operand(spool, slot, 8u, &operand);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+
+    sc_spool_spill_slot_release(spool, slot);
+    status = sc_spool_spill_slot_operand(spool, slot, 8u, &operand);
+    SC_TEST_ASSERT_EQ_U64((uint64_t)status,
+                          (uint64_t)SC_INVALID_ARGUMENT);
+
+    /* The free list reuses the id; live again, the operand
+     * builds. */
+    {
+        uint32_t again = 0u;
+
+        status = sc_spool_spill_slot_alloc(spool, 8u, &again);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+        SC_TEST_ASSERT_EQ_U64(again, slot);
+        status = sc_spool_spill_slot_operand(spool, again, 8u,
+                                             &operand);
+        SC_TEST_ASSERT_EQ_U64((uint64_t)status, (uint64_t)SC_OK);
+    }
+
+    it_destroy(spool, &arena);
+}
+
 /* ---- table ------------------------------------------------------------- */
 
 const SC_Test sc_instruction_test_table[] = {
@@ -1471,6 +1915,15 @@ const SC_Test sc_instruction_test_table[] = {
     { "instruction/set_target_rules", set_target_rules },
     { "instruction/multiple_live_spools", multiple_live_spools },
     { "instruction/read_and_null_helpers", read_and_null_helpers },
+    { "instruction/memory_operand_format_invariants",
+      memory_operand_format_invariants },
+    { "instruction/immediate_range_validation",
+      immediate_range_validation },
+    { "instruction/header_identity_validated",
+      header_identity_validated },
+    { "instruction/finalized_accessor", finalized_accessor },
+    { "instruction/spill_slot_operand_requires_live",
+      spill_slot_operand_requires_live },
 };
 
 const size_t sc_instruction_test_table_count =

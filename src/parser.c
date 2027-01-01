@@ -1664,10 +1664,11 @@ static bool sc_parser_object_type_ok(ScParserState *p,
  * collector operates on p->cur and cannot run mid expression).
  */
 static SC_Status sc_parser_typename(void *context,
+                                    const SC_Token *first,
                                     uint32_t *out_type_id)
 {
     ScParserState *p = (ScParserState *)context;
-    SC_Token tok;
+    SC_Token tok = *first;
     bool saw_void = false;
     bool saw_char = false;
     bool saw_short = false;
@@ -1679,11 +1680,15 @@ static SC_Status sc_parser_typename(void *context,
     bool saw_float = false;
     bool saw_double = false;
     uint32_t type_id = SC_TYPE_ID_NONE;
-    SC_Status status = sc_pp_next(p->pp, &tok);
+    SC_Status status;
 
-    if (status != SC_OK) {
-        return SC_ERROR;
-    }
+    /*
+     * The FIRST specifier token arrives from the engine's
+     * lookahead (the review board found the callback pulling a
+     * fresh token and silently losing it: every sizeof(char)
+     * folded as sizeof(int)); the rest are pulled from the
+     * preprocessor.
+     */
     for (;;) {
         switch (tok.kind) {
         case SC_TOKEN_KW_VOID:

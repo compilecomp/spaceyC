@@ -89,6 +89,16 @@ void sc_regalloc_destroy(SC_RegAlloc *alloc);
  * the value being placed (the expression engine's remaining operand
  * set). Values whose kind is SC_LOC_REGISTER occupy their
  * resource; values in other locations do not constrain the choice.
+ * PASS WRITABLE STORAGE: the allocator updates a spilled victim's
+ * descriptor IN PLACE on this array (kind becomes SC_LOC_STACK;
+ * location and u.slot carry the spill slot id; type_id, flags, and
+ * the node fields are preserved; no other entry is ever written)
+ * — the descriptor IS the occupancy record (design 5.5.4), so the
+ * mutation must survive in the caller's own storage. The declared
+ * const SC_Value * is the frozen signature; the one sanctioned
+ * write path is documented in regalloc.c (resolution 2). Dropping
+ * the const is a later revision.
+ *
  * keep_mask names operand positions (indices into live) that must
  * remain in their current resources: a victim is never a kept
  * position. Values not in keep_mask are spill candidates only when
