@@ -1,0 +1,17 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-93.c:5:16: error: stray ‘\317’ in program
+    5 | int *pipeline[8<cf>)(int);
+      |                ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-93.c:5:16: error: expected ‘]’ before ‘)’ token
+    5 | int *pipeline[8�)(int);
+      |                ^~
+      |                ]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-93.c:8:15: error: missing terminating " character
+    8 | long reduce(in"t count, int *values);
+      |               ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-93.c:8:15: error: missing terminating " character
+    8 | long reduce(in"t count, int *values);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-93.c:8:15: error: expected ‘)’ at end of input
+    8 | long reduce(in"t count, int *values);
+      |               ^
+      |               )

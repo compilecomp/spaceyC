@@ -1,0 +1,4 @@
+file:1 line:3 col:21 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: unterminated character constant
+file:1 line:4 col:17 error: a function cannot return a function type
+file:1 line:8 col:1 error: declaration requires at least one type specifier

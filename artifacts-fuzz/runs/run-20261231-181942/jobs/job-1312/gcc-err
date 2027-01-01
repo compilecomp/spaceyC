@@ -1,0 +1,33 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:2:9: error: stray ‘#’ in program
+    2 | typedef #endifint *int_ptr;
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:2:10: error: unknown type name ‘endifint’
+    2 | typedef #endifint *int_ptr;
+      |          ^~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:7:19: error: missing terminating " character
+    7 | int * restrict ou8"nly_path;
+      |                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:7:19: error: missing terminating " character
+    7 | int * restrict ou8"nly_path;
+      |                   ^~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:7:19: error: expected ‘;’ before ‘ulong_t’
+    7 | int * restrict ou8"nly_path;
+      |                   ^
+      |                   ;
+    8 | ulong_t #include "*const *const table_of_views;
+      | ~~~~~~~            
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:8:9: error: stray ‘#’ in program
+    8 | ulong_t #include "*const *const table_of_views;
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:8:18: error: missing terminating " character
+    8 | ulong_t #include "*const *const table_of_views;
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:8:18: error: missing terminating " character
+    8 | ulong_t #include "*const *const table_of_views;
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-187.c:8:17: error: expected ‘;’ before ‘char’
+    8 | ulong_t #include "*const *const table_of_views;
+      |                 ^
+      |                 ;
+    9 | char buffer[0x100];
+      | ~~~~             

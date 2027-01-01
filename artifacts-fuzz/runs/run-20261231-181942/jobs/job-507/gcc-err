@@ -1,0 +1,25 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:6:35: error: stray ‘#’ in program
+    6 | static long another, *pointer_to_l#include "ong;
+      |                                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:6:36: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘include’
+    6 | static long another, *pointer_to_l#include "ong;
+      |                                    ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:6:44: error: missing terminating " character
+    6 | static long another, *pointer_to_l#include "ong;
+      |                                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:6:44: error: missing terminating " character
+    6 | static long another, *pointer_to_l#include "ong;
+      |                                            ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:7:4: error: stray ‘#’ in program
+    7 | ext#ern char name_buffer[64];
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:8:32: error: missing terminating ' character
+    8 | int (nested), *also_nested, (*f'\'unction_style)(int);
+      |                                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:8:32: error: missing terminating ' character
+    8 | int (nested), *also_nested, (*f'\'unction_style)(int);
+      |                                ^~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-72.c:8:32: error: expected ‘)’ at end of input
+    8 | int (nested), *also_nested, (*f'\'unction_style)(int);
+      |                                ^
+      |                                )

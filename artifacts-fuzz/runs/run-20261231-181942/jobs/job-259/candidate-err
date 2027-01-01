@@ -1,0 +1,7 @@
+file:1 line:1 col:9 error: declaration requires at least one type specifier
+file:1 line:3 col:1 error: declaration requires at least one type specifier
+file:1 line:5 col:7 error: declaration requires at least one type specifier
+file:1 line:7 col:24 error: expected ',' or ';' in the declaration
+file:1 line:8 col:1 error: declaration requires at least one type specifier
+file:1 line:9 col:1 error: declaration requires at least one type specifier
+file:1 line:10 col:1 error: declaration requires at least one type specifier

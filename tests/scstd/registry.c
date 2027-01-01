@@ -27,6 +27,13 @@
 
 /* --- module tables exported by each module test file --------------- */
 
+extern const SC_Test sc_regalloc_test_table[];
+extern const size_t sc_regalloc_test_table_count;
+extern const SC_Test sc_instruction_test_table[];
+extern const size_t sc_instruction_test_table_count;
+extern const SC_Test sc_assembly_test_table[];
+extern const size_t sc_assembly_test_table_count;
+
 extern const SC_Test sc_arena_test_table[];
 extern const size_t sc_arena_test_table_count;
 extern const SC_Test sc_memory_test_table[];
@@ -113,6 +120,7 @@ size_t sc_registry_overflow_count(void)
 #define SC_TYPES_CAPACITY 256u
 #define SC_PARSER_CAPACITY 256u
 #define SC_CTEST_CAPACITY 256u
+#define SC_BACKEND_CAPACITY 256u
 
 static SC_Test sc_std_storage[SC_STD_CAPACITY];
 static SC_Test sc_lexer_storage[SC_LEXER_CAPACITY];
@@ -121,6 +129,7 @@ static SC_Test sc_preprocessor_storage[SC_PREPROCESSOR_CAPACITY];
 static SC_Test sc_types_storage[SC_TYPES_CAPACITY];
 static SC_Test sc_parser_storage[SC_PARSER_CAPACITY];
 static SC_Test sc_ctest_storage[SC_CTEST_CAPACITY];
+static SC_Test sc_backend_storage[SC_BACKEND_CAPACITY];
 
 /* const view for harness_main.c / test_registry.h */
 const SC_Test *const sc_std_tests = sc_std_storage;
@@ -130,6 +139,7 @@ const SC_Test *const sc_preprocessor_tests = sc_preprocessor_storage;
 const SC_Test *const sc_types_tests = sc_types_storage;
 const SC_Test *const sc_parser_tests = sc_parser_storage;
 const SC_Test *const sc_ctest_tests = sc_ctest_storage;
+const SC_Test *const sc_backend_tests = sc_backend_storage;
 
 size_t sc_std_tests_count;
 size_t sc_lexer_tests_count;
@@ -138,6 +148,7 @@ size_t sc_preprocessor_tests_count;
 size_t sc_types_tests_count;
 size_t sc_parser_tests_count;
 size_t sc_ctest_tests_count;
+size_t sc_backend_tests_count;
 
 /* --- fill (runs once before main via constructor) ------------------- */
 
@@ -273,6 +284,19 @@ __attribute__((constructor)) static void sc_registry_fill(void)
     sc_registry_append(sc_parser_storage, SC_PARSER_CAPACITY,
                        &sc_parser_tests_count, "parser",
                        sc_parser_test_table, sc_parser_test_table_count);
+
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "regalloc",
+                       sc_regalloc_test_table,
+                       sc_regalloc_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "instruction",
+                       sc_instruction_test_table,
+                       sc_instruction_test_table_count);
+    sc_registry_append(sc_backend_storage, SC_BACKEND_CAPACITY,
+                       &sc_backend_tests_count, "assembly",
+                       sc_assembly_test_table,
+                       sc_assembly_test_table_count);
 
     sc_registry_append(sc_ctest_storage, SC_CTEST_CAPACITY,
                        &sc_ctest_tests_count, "process",

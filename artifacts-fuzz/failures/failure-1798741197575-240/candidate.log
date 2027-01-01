@@ -1,0 +1,8 @@
+error: '##' must not appear at the start or end of a replacement list
+file:1 line:4 col:12 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:6 col:2 error: invalid preprocessing directive
+file:1 line:8 col:2 error: '#elif' without a matching '#if'
+file:1 line:10 col:2 error: '#else' without a matching '#if'
+file:1 line:12 col:2 error: '#endif' without a matching '#if'
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:15 col:8 error: unexpected token in the declarator

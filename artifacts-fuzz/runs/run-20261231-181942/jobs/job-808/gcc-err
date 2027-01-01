@@ -1,0 +1,25 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:2:10: error: missing terminating " character
+    2 | #include "static in#t module_local;
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:2:10: error: #include expects "FILENAME" or <FILENAME>
+    2 | #include "static in#t module_local;
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:4:11: error: stray ‘#’ in program
+    4 | static con#include "st int constants[4];
+      |           ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:4:8: error: unknown type name ‘con’; did you mean ‘const’?
+    4 | static con#include "st int constants[4];
+      |        ^~~
+      |        const
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:4:20: error: missing terminating " character
+    4 | static con#include "st int constants[4];
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:4:20: error: missing terminating " character
+    4 | static con#include "st int constants[4];
+      |                    ^~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-115.c:4:19: error: expected ‘;’ before ‘int’
+    4 | static con#include "st int constants[4];
+      |                   ^
+      |                   ;
+    5 | int first, second, *third, fourth[8];
+      | ~~~                

@@ -1,0 +1,54 @@
+# x86-64 target opcodes (design 5.1, 9.2).
+#
+# Opcode identity and writer metadata. Ids start at 256 (ids 0 to 255
+# are structural spool records) and the order is pinned by
+# src/target_x86_64.h. Effect facts live in effects.def; operand
+# constraints live in constraints.def.
+#
+# Fields:
+#   id           opcode id (256 and above)
+#   name         stable opcode name used by the other .def files
+#   mnemonic     GNU assembler Intel syntax mnemonic
+#   operands     maximum operand count of the described forms
+#   cond_suffix  yes when the mnemonic embeds the condition name from
+#                the condition table below (setcc and jcc compose as
+#                mnemonic + condition name)
+
+opcode id=256 name=MOV mnemonic=mov operands=2 cond_suffix=no
+opcode id=257 name=MOVSX mnemonic=movsx operands=2 cond_suffix=no
+opcode id=258 name=MOVZX mnemonic=movzx operands=2 cond_suffix=no
+opcode id=259 name=ADD mnemonic=add operands=2 cond_suffix=no
+opcode id=260 name=SUB mnemonic=sub operands=2 cond_suffix=no
+opcode id=261 name=IMUL mnemonic=imul operands=2 cond_suffix=no
+opcode id=262 name=IDIV mnemonic=idiv operands=1 cond_suffix=no
+opcode id=263 name=DIV mnemonic=div operands=1 cond_suffix=no
+opcode id=264 name=CQO mnemonic=cqo operands=0 cond_suffix=no
+opcode id=265 name=CDQ mnemonic=cdq operands=0 cond_suffix=no
+opcode id=266 name=AND mnemonic=and operands=2 cond_suffix=no
+opcode id=267 name=OR mnemonic=or operands=2 cond_suffix=no
+opcode id=268 name=XOR mnemonic=xor operands=2 cond_suffix=no
+opcode id=269 name=NOT mnemonic=not operands=1 cond_suffix=no
+opcode id=270 name=NEG mnemonic=neg operands=1 cond_suffix=no
+opcode id=271 name=SHL mnemonic=shl operands=2 cond_suffix=no
+opcode id=272 name=SAR mnemonic=sar operands=2 cond_suffix=no
+opcode id=273 name=SHR mnemonic=shr operands=2 cond_suffix=no
+opcode id=274 name=CMP mnemonic=cmp operands=2 cond_suffix=no
+opcode id=275 name=TEST mnemonic=test operands=2 cond_suffix=no
+opcode id=276 name=SETcc mnemonic=set operands=1 cond_suffix=yes
+opcode id=277 name=JCC mnemonic=j operands=1 cond_suffix=yes
+opcode id=278 name=JMP mnemonic=jmp operands=1 cond_suffix=no
+
+# Condition code indices (the aux payload of SETcc and JCC; the
+# indices are pinned by src/target_x86_64.h). The names are the GNU
+# assembler condition suffixes.
+
+condition id=0 name=e
+condition id=1 name=ne
+condition id=2 name=l
+condition id=3 name=le
+condition id=4 name=g
+condition id=5 name=ge
+condition id=6 name=b
+condition id=7 name=be
+condition id=8 name=a
+condition id=9 name=ae

@@ -1,0 +1,100 @@
+# x86-64 System V register resources (design 5.2, 5.5.2).
+#
+# One row per register VIEW. The 64 bit views are the family roots:
+# resource id == family id. Partial views record their family and
+# their bit range inside the family. Ids and order are pinned by
+# src/target_x86_64.h; the generator rejects any drift.
+#
+# Fields:
+#   id     stable resource id (never 0)
+#   name   printable view spelling used by the assembly writer
+#   family parent family id (self for the 64 bit roots)
+#   offset bit offset of the view inside the family
+#   bits   bit width of the view
+#   class  register class memberships, comma separated (up to four
+#          of INT8, INT16, INT32, INT64): the generated row carries
+#          them as an explicit class_count plus class_ids entries;
+#          class ids start at 0 (INT8), so the count is the
+#          authority, not a terminator
+#   abi    ABI role flags (every view of a family carries the same
+#          flags; the generator enforces the agreement):
+#          STACK_POINTER, FRAME_POINTER, RESERVED, CALLER_CLOBBER,
+#          CALLEE_PRESERVE, ARGUMENT, RETURN
+#
+# System V AMD64 roles: RSP is the stack pointer, RBP the frame
+# pointer, RBX and R12 to R15 are callee preserved, RAX RCX RDX RSI
+# RDI R8 to R11 are caller clobbered, RAX returns results, and
+# RDI RSI RDX RCX R8 R9 pass the first six INTEGER arguments.
+
+resource id=1 name=RAX family=1 offset=0 bits=64 class=INT64 abi=RETURN,CALLER_CLOBBER
+resource id=2 name=RCX family=2 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=3 name=RDX family=3 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=4 name=RBX family=4 offset=0 bits=64 class=INT64 abi=CALLEE_PRESERVE
+resource id=5 name=RSP family=5 offset=0 bits=64 class=INT64 abi=STACK_POINTER,RESERVED
+resource id=6 name=RBP family=6 offset=0 bits=64 class=INT64 abi=FRAME_POINTER,RESERVED,CALLEE_PRESERVE
+resource id=7 name=RSI family=7 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=8 name=RDI family=8 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=9 name=R8 family=9 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=10 name=R9 family=10 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER,ARGUMENT
+resource id=11 name=R10 family=11 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER
+resource id=12 name=R11 family=12 offset=0 bits=64 class=INT64 abi=CALLER_CLOBBER
+resource id=13 name=R12 family=13 offset=0 bits=64 class=INT64 abi=CALLEE_PRESERVE
+resource id=14 name=R13 family=14 offset=0 bits=64 class=INT64 abi=CALLEE_PRESERVE
+resource id=15 name=R14 family=15 offset=0 bits=64 class=INT64 abi=CALLEE_PRESERVE
+resource id=16 name=R15 family=16 offset=0 bits=64 class=INT64 abi=CALLEE_PRESERVE
+
+resource id=17 name=AL family=1 offset=0 bits=8 class=INT8 abi=RETURN,CALLER_CLOBBER
+resource id=18 name=CL family=2 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=19 name=DL family=3 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=20 name=BL family=4 offset=0 bits=8 class=INT8 abi=CALLEE_PRESERVE
+resource id=21 name=SIL family=7 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=22 name=DIL family=8 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=23 name=BPL family=6 offset=0 bits=8 class=INT8 abi=FRAME_POINTER,RESERVED,CALLEE_PRESERVE
+resource id=24 name=SPL family=5 offset=0 bits=8 class=INT8 abi=STACK_POINTER,RESERVED
+resource id=25 name=R8B family=9 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=26 name=R9B family=10 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=27 name=R10B family=11 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER
+resource id=28 name=R11B family=12 offset=0 bits=8 class=INT8 abi=CALLER_CLOBBER
+resource id=29 name=R12B family=13 offset=0 bits=8 class=INT8 abi=CALLEE_PRESERVE
+resource id=30 name=R13B family=14 offset=0 bits=8 class=INT8 abi=CALLEE_PRESERVE
+resource id=31 name=R14B family=15 offset=0 bits=8 class=INT8 abi=CALLEE_PRESERVE
+resource id=32 name=R15B family=16 offset=0 bits=8 class=INT8 abi=CALLEE_PRESERVE
+
+resource id=33 name=AH family=1 offset=8 bits=8 class=INT8 abi=RETURN,CALLER_CLOBBER
+resource id=34 name=CH family=2 offset=8 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=35 name=DH family=3 offset=8 bits=8 class=INT8 abi=CALLER_CLOBBER,ARGUMENT
+resource id=36 name=BH family=4 offset=8 bits=8 class=INT8 abi=CALLEE_PRESERVE
+
+resource id=37 name=AX family=1 offset=0 bits=16 class=INT16 abi=RETURN,CALLER_CLOBBER
+resource id=38 name=CX family=2 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=39 name=DX family=3 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=40 name=BX family=4 offset=0 bits=16 class=INT16 abi=CALLEE_PRESERVE
+resource id=41 name=SP family=5 offset=0 bits=16 class=INT16 abi=STACK_POINTER,RESERVED
+resource id=42 name=BP family=6 offset=0 bits=16 class=INT16 abi=FRAME_POINTER,RESERVED,CALLEE_PRESERVE
+resource id=43 name=SI family=7 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=44 name=DI family=8 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=45 name=R8W family=9 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=46 name=R9W family=10 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER,ARGUMENT
+resource id=47 name=R10W family=11 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER
+resource id=48 name=R11W family=12 offset=0 bits=16 class=INT16 abi=CALLER_CLOBBER
+resource id=49 name=R12W family=13 offset=0 bits=16 class=INT16 abi=CALLEE_PRESERVE
+resource id=50 name=R13W family=14 offset=0 bits=16 class=INT16 abi=CALLEE_PRESERVE
+resource id=51 name=R14W family=15 offset=0 bits=16 class=INT16 abi=CALLEE_PRESERVE
+resource id=52 name=R15W family=16 offset=0 bits=16 class=INT16 abi=CALLEE_PRESERVE
+
+resource id=53 name=EAX family=1 offset=0 bits=32 class=INT32 abi=RETURN,CALLER_CLOBBER
+resource id=54 name=ECX family=2 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=55 name=EDX family=3 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=56 name=EBX family=4 offset=0 bits=32 class=INT32 abi=CALLEE_PRESERVE
+resource id=57 name=ESP family=5 offset=0 bits=32 class=INT32 abi=STACK_POINTER,RESERVED
+resource id=58 name=EBP family=6 offset=0 bits=32 class=INT32 abi=FRAME_POINTER,RESERVED,CALLEE_PRESERVE
+resource id=59 name=ESI family=7 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=60 name=EDI family=8 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=61 name=R8D family=9 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=62 name=R9D family=10 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER,ARGUMENT
+resource id=63 name=R10D family=11 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER
+resource id=64 name=R11D family=12 offset=0 bits=32 class=INT32 abi=CALLER_CLOBBER
+resource id=65 name=R12D family=13 offset=0 bits=32 class=INT32 abi=CALLEE_PRESERVE
+resource id=66 name=R13D family=14 offset=0 bits=32 class=INT32 abi=CALLEE_PRESERVE
+resource id=67 name=R14D family=15 offset=0 bits=32 class=INT32 abi=CALLEE_PRESERVE
+resource id=68 name=R15D family=16 offset=0 bits=32 class=INT32 abi=CALLEE_PRESERVE

@@ -34,7 +34,11 @@ SCSTD_SRC := scstd/arena.c scstd/memory.c scstd/string.c scstd/buffer.c \
 SRC_SRC   := src/main.c src/compiler.c src/source.c src/lexer.c \
              src/lexer_kwtable.c src/interner.c src/macro.c \
              src/preprocessor.c src/pp_expr.c src/type.c src/symbol.c \
-             src/declarator.c src/parser.c
+             src/declarator.c src/parser.c \
+             src/target.c src/target_x86_64.c src/instruction.c \
+             src/instruction_effects.c src/instruction_select.c \
+             src/regalloc.c src/expression.c src/expression_const.c \
+             src/assembly.c
 
 SCSTD_OBJ := $(patsubst scstd/%.c,$(BUILD)/scstd/%.o,$(SCSTD_SRC))
 SRC_OBJ   := $(patsubst src/%.c,$(BUILD)/src/%.o,$(SRC_SRC))
@@ -54,6 +58,9 @@ TEST_SRC := tests/scstd/arena_test.c tests/scstd/memory_test.c \
             tests/types/semantic_test.c \
             tests/parser/declarator_test.c \
             tests/parser/parser_test.c \
+            tests/regalloc/regalloc_test.c \
+            tests/backend/instruction_test.c \
+            tests/backend/assembly_test.c \
             tests/unit/process_test.c \
             tests/unit/manifest_test.c \
             tests/unit/adapter_test.c \
@@ -169,7 +176,17 @@ ctest-check: $(BIN) $(CTEST_BIN)
 	$(CTEST_BIN) run --suite regression --root . --jobs 4
 	$(CTEST_BIN) fuzz --generator custom23 --iterations 20 --seed 1 --jobs 2
 
-.PHONY: ctest ctest-check
+# Regenerate the checked in target description outputs (design
+# 9.2: the generator is the single source; CI diffs). The
+# generator itself is build tooling (outside the audited compiler
+# core) and compiles with a relaxed host flag set.
+regen-targets: targets/gen_target_tables.c
+	@mkdir -p $(BUILD)
+	gcc -std=c2x -O2 -Wall -Wextra -Werror -Wpedantic -Isrc -Iscstd \
+		-o $(BUILD)/gen_target_tables targets/gen_target_tables.c
+	$(BUILD)/gen_target_tables .
+
+.PHONY: ctest ctest-check regen-targets
 
 check:
 	$(MAKE) clean-build

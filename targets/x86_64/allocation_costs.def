@@ -1,0 +1,15 @@
+# x86-64 allocation cost weights (design 5.5.6).
+#
+# Policy data for the generic register allocator. The values are
+# deterministic and correctness independent: they change generated
+# code but never program semantics, and they are part of the target
+# description fingerprint so cost changes invalidate cached artifacts.
+# The baseline policy keeps move cheap, spill and reload symmetric,
+# and call clobber expensive enough that a caller clobbered register
+# is avoided when a callee preserved candidate with the same move
+# cost is available.
+
+move = 1
+spill = 3
+reload = 3
+call_clobber = 5

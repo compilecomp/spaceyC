@@ -1,0 +1,56 @@
+# x86-64 opcode effect facts (design 5.2, 9.2).
+#
+# Static effect summary per opcode. The operand dependent decoder in
+# src/instruction_effects.c combines these facts with the concrete
+# record operands (register views from the operand slots, memory
+# behavior from memory operands, and the implicit resources below).
+#
+# Fields:
+#   opcode         opcode name from instructions.def
+#   read           arithmetic flags read: CF PF AF ZF SF OF
+#   defined        flags written with a defined value
+#   clobbered      flags left undefined by the instruction
+#   control        NONE, COND_BRANCH, BRANCH, RETURN
+#   trap           yes when the instruction may raise a divide error
+#   observable     yes when the instruction has observable effects
+#   barrier        yes when the instruction is opaque to the model
+#   deletable      DCE eligibility of the register forms; the decoder
+#                  clears it for forms with memory operands
+#   family_write   yes when 4 byte register writes resolve to the
+#                  whole family (x86-64 zero extension); SETcc writes
+#                  one byte and never zero extends, so it is no
+#   implicit_read   fixed resources read without an operand slot
+#   implicit_write  fixed resources written without an operand slot
+#
+# No M5 opcode is observable or a barrier. Flag truth: the arithmetic
+# group defines all six flags; IMUL defines CF and OF and leaves
+# PF AF ZF SF undefined; the divisions leave all six undefined; the
+# shifts define CF and leave the rest undefined (the count one case
+# of SHL and SHR also defines OF, but the conservative model records
+# OF as clobbered, which is exact for liveness, design 5.2). The
+# variable shift forms read CL; the decoder resolves that read from
+# the record's register source operand, so CL is not listed here.
+
+effect opcode=MOV read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=MOVSX read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=MOVZX read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=ADD read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=SUB read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=IMUL read=NONE defined=CF,OF clobbered=PF,AF,ZF,SF control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=IDIV read=NONE defined=NONE clobbered=CF,PF,AF,ZF,SF,OF control=NONE trap=yes observable=no deletable=no barrier=no family_write=yes implicit_read=RAX,RDX implicit_write=RAX,RDX
+effect opcode=DIV read=NONE defined=NONE clobbered=CF,PF,AF,ZF,SF,OF control=NONE trap=yes observable=no deletable=no barrier=no family_write=yes implicit_read=RAX,RDX implicit_write=RAX,RDX
+effect opcode=CQO read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=no barrier=no family_write=yes implicit_read=RAX implicit_write=RDX
+effect opcode=CDQ read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=no barrier=no family_write=yes implicit_read=EAX implicit_write=EDX
+effect opcode=AND read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=OR read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=XOR read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=NOT read=NONE defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=NEG read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=SHL read=NONE defined=CF clobbered=PF,AF,ZF,SF,OF control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=SAR read=NONE defined=CF clobbered=PF,AF,ZF,SF,OF control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=SHR read=NONE defined=CF clobbered=PF,AF,ZF,SF,OF control=NONE trap=no observable=no deletable=yes barrier=no family_write=yes implicit_read=NONE implicit_write=NONE
+effect opcode=CMP read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=no implicit_read=NONE implicit_write=NONE
+effect opcode=TEST read=NONE defined=CF,PF,AF,ZF,SF,OF clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=no implicit_read=NONE implicit_write=NONE
+effect opcode=SETcc read=CF,PF,AF,ZF,SF,OF defined=NONE clobbered=NONE control=NONE trap=no observable=no deletable=yes barrier=no family_write=no implicit_read=NONE implicit_write=NONE
+effect opcode=JCC read=CF,PF,AF,ZF,SF,OF defined=NONE clobbered=NONE control=COND_BRANCH trap=no observable=no deletable=no barrier=no family_write=no implicit_read=NONE implicit_write=NONE
+effect opcode=JMP read=NONE defined=NONE clobbered=NONE control=BRANCH trap=no observable=no deletable=no barrier=no family_write=no implicit_read=NONE implicit_write=NONE

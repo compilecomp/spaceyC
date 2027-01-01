@@ -1,0 +1,435 @@
+# x86-64 online selector rules (design 5.6.2, 9.2, 9.13).
+#
+# One rule record per selection rule. Rule ids are assigned by file
+# order starting at 0 and are stable identity: never reorder or
+# remove rows, append new rules at the end. Each rule binds one
+# SC_SemanticOp from src/target.h.
+#
+# Rule line fields:
+#   op          semantic operation (SC_SemanticOp name)
+#   a_type      operand A type class; b_type and result_type the same
+#   a_locs      accepted locations for A: REG, MEM, IMM, NONE
+#   b_locs      accepted locations for B
+#   flags       IMM_B (an immediate operand is legal, carried by B
+#               for binary operations and by A for MOVE and STORE),
+#               IMM64 (full 64 bit immediates are materialized by
+#               this rule), WRITES_FLAGS (some recipe step defines
+#               or clobbers arithmetic flags), COMMUTES (order note
+#               only, never a license to reorder), SIGNED and
+#               UNSIGNED (the operation signedness the rule serves;
+#               every rule carries at least one, sign agnostic rules
+#               carry both)
+#   width       result width in bytes, 0 = operand width
+#   res         fixed result resource name, none = allocator choice
+#   cost        deterministic base cost
+#
+# Step lines (up to 4, in emission order):
+#   op          opcode name from instructions.def
+#   cond        condition name from instructions.def, none otherwise
+#   slots       per slot source: A, B, RESULT, RESULT_W1, RESULT_W2,
+#               RESULT_W4, RESULT_W8, IMM, MEM_A, MEM_R, FIXED, LABEL,
+#               or NONE for an empty slot list
+#   widths      per slot access width in bytes, 0 = the width of the
+#               concrete operand bound to the slot at instantiation
+#   res         per slot fixed resource name for FIXED slots, none
+#               otherwise
+#
+# A step that writes RESULT while operand A has no other slot means
+# operand A is tied to the destination: the selector directs the
+# result allocation to the resource holding A when A is in a
+# register, and emits a materializing move of A into the result
+# resource first when A is not (selector legalization, design 5.6.6).
+# The division recipes for unsigned operands zero EDX with XOR
+# EDX,EDX; sign extension with CQO or CDQ would put garbage into the
+# high dividend half and the division would trap, so the unsigned
+# recipes do not use CQO or CDQ. Immediate divisors are not a rule:
+# the selector materializes them first. The MUL rules carry both
+# signedness flags: the two operand imul computes the low half of the
+# product, which is identical for signed and unsigned operands, so
+# the same recipe serves both (CF and OF then only report overflow of
+# the removed high half).
+
+rule op=MOVE a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,A widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,A widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT16 b_type=ANY_INT result_type=INT16 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,A widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT8 b_type=ANY_INT result_type=INT8 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,A widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT16 b_type=ANY_INT result_type=INT16 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT8 b_type=ANY_INT result_type=INT8 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=MOVE a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B,IMM64 width=0 res=none cost=2
+  step op=MOV cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+
+rule op=LOAD a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=MEM b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT16 b_type=ANY_INT result_type=INT16 a_locs=MEM b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT8 b_type=ANY_INT result_type=INT8 a_locs=MEM b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT8 b_type=ANY_INT result_type=INT32 a_locs=MEM b_locs=NONE flags=SIGNED width=4 res=none cost=1
+  step op=MOVSX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT16 b_type=ANY_INT result_type=INT32 a_locs=MEM b_locs=NONE flags=SIGNED width=4 res=none cost=1
+  step op=MOVSX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT8 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=SIGNED width=8 res=none cost=1
+  step op=MOVSX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT16 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=SIGNED width=8 res=none cost=1
+  step op=MOVSX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT32 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=SIGNED width=8 res=none cost=1
+  step op=MOVSX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT8 b_type=ANY_INT result_type=INT32 a_locs=MEM b_locs=NONE flags=UNSIGNED width=4 res=none cost=1
+  step op=MOVZX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT16 b_type=ANY_INT result_type=INT32 a_locs=MEM b_locs=NONE flags=UNSIGNED width=4 res=none cost=1
+  step op=MOVZX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT8 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=UNSIGNED width=8 res=none cost=1
+  step op=MOVZX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT16 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=UNSIGNED width=8 res=none cost=1
+  step op=MOVZX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+rule op=LOAD a_type=INT32 b_type=ANY_INT result_type=INT64 a_locs=MEM b_locs=NONE flags=UNSIGNED width=8 res=none cost=1
+  step op=MOVZX cond=none slots=RESULT,MEM_A widths=0,0 res=none,none
+end
+
+rule op=STORE a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=MEM_R,A widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=MEM_R,A widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT16 b_type=ANY_INT result_type=INT16 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=MEM_R,A widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT8 b_type=ANY_INT result_type=INT8 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=MOV cond=none slots=MEM_R,A widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=2
+  step op=MOV cond=none slots=MEM_R,IMM widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=2
+  step op=MOV cond=none slots=MEM_R,IMM widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT16 b_type=ANY_INT result_type=INT16 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=2
+  step op=MOV cond=none slots=MEM_R,IMM widths=0,0 res=none,none
+end
+rule op=STORE a_type=INT8 b_type=ANY_INT result_type=INT8 a_locs=IMM b_locs=NONE flags=SIGNED,UNSIGNED,IMM_B width=0 res=none cost=2
+  step op=MOV cond=none slots=MEM_R,IMM widths=0,0 res=none,none
+end
+
+rule op=ADD a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=ADD cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=ADD a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=ADD cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=SUB a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SUB cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=SUB a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SUB cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=AND a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=AND cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=AND a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=AND cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=OR a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=OR cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=OR a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=OR cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=XOR a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=XOR cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=XOR a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS,COMMUTES width=0 res=none cost=1
+  step op=XOR cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+
+rule op=MUL a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=IMUL cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+rule op=MUL a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=IMUL cond=none slots=RESULT,B widths=0,0 res=none,none
+end
+
+rule op=DIV a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=RAX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=8,0 res=RAX,none
+  step op=CQO cond=none slots=NONE widths=NONE res=NONE
+  step op=IDIV cond=none slots=B widths=0 res=none
+end
+rule op=DIV a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=EAX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=4,0 res=EAX,none
+  step op=CDQ cond=none slots=NONE widths=NONE res=NONE
+  step op=IDIV cond=none slots=B widths=0 res=none
+end
+rule op=DIV a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=RAX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=8,0 res=RAX,none
+  step op=XOR cond=none slots=FIXED,FIXED widths=4,4 res=EDX,EDX
+  step op=DIV cond=none slots=B widths=0 res=none
+end
+rule op=DIV a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=EAX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=4,0 res=EAX,none
+  step op=XOR cond=none slots=FIXED,FIXED widths=4,4 res=EDX,EDX
+  step op=DIV cond=none slots=B widths=0 res=none
+end
+rule op=MOD a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=RDX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=8,0 res=RAX,none
+  step op=CQO cond=none slots=NONE widths=NONE res=NONE
+  step op=IDIV cond=none slots=B widths=0 res=none
+end
+rule op=MOD a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=EDX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=4,0 res=EAX,none
+  step op=CDQ cond=none slots=NONE widths=NONE res=NONE
+  step op=IDIV cond=none slots=B widths=0 res=none
+end
+rule op=MOD a_type=INT64 b_type=INT64 result_type=INT64 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=RDX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=8,0 res=RAX,none
+  step op=XOR cond=none slots=FIXED,FIXED widths=4,4 res=EDX,EDX
+  step op=DIV cond=none slots=B widths=0 res=none
+end
+rule op=MOD a_type=INT32 b_type=INT32 result_type=INT32 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=EDX cost=8
+  step op=MOV cond=none slots=FIXED,A widths=4,0 res=EAX,none
+  step op=XOR cond=none slots=FIXED,FIXED widths=4,4 res=EDX,EDX
+  step op=DIV cond=none slots=B widths=0 res=none
+end
+
+rule op=SHL a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SHL cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SHL a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SHL cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SHR a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SHR cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SHR a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SHR cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SAR a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SAR cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SAR a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=1
+  step op=SAR cond=none slots=RESULT,IMM widths=0,0 res=none,none
+end
+rule op=SHL a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=REG,MEM flags=SIGNED,UNSIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SHL cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+rule op=SHL a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=REG,MEM flags=SIGNED,UNSIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SHL cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+rule op=SHR a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SHR cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+rule op=SHR a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=REG,MEM flags=UNSIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SHR cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+rule op=SAR a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SAR cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+rule op=SAR a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=REG,MEM flags=SIGNED,WRITES_FLAGS width=0 res=none cost=3
+  step op=MOV cond=none slots=FIXED,B widths=1,0 res=CL,none
+  step op=SAR cond=none slots=RESULT,FIXED widths=0,1 res=none,CL
+end
+
+rule op=NOT a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=NOT cond=none slots=RESULT widths=0 res=none
+end
+rule op=NOT a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=NOT cond=none slots=RESULT widths=0 res=none
+end
+rule op=NEG a_type=INT64 b_type=ANY_INT result_type=INT64 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED,WRITES_FLAGS width=0 res=none cost=1
+  step op=NEG cond=none slots=RESULT widths=0 res=none
+end
+rule op=NEG a_type=INT32 b_type=ANY_INT result_type=INT32 a_locs=REG b_locs=NONE flags=SIGNED,UNSIGNED,WRITES_FLAGS width=0 res=none cost=1
+  step op=NEG cond=none slots=RESULT widths=0 res=none
+end
+
+rule op=CMP_LT a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=l slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LT a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=l slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LT a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=b slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LT a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=b slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GT a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=g slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GT a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=g slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GT a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=a slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GT a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=a slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LE a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=le slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=le slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LE a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=be slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_LE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=be slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GE a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ge slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ge slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GE a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ae slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_GE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ae slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_EQ a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=e slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_EQ a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=e slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_NE a_type=INT64 b_type=INT64 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ne slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+rule op=CMP_NE a_type=INT32 b_type=INT32 result_type=BOOL a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,UNSIGNED,IMM_B,WRITES_FLAGS width=4 res=none cost=3
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=SETcc cond=ne slots=RESULT_W1 widths=1 res=none
+  step op=MOVZX cond=none slots=RESULT,RESULT_W1 widths=0,1 res=none,none
+end
+
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=l slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=b slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=g slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=a slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=le slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=be slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=ge slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=ae slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=e slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=e slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=SIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=ne slots=LABEL widths=0 res=none
+end
+rule op=BRANCH a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=REG b_locs=REG,MEM,IMM flags=UNSIGNED,IMM_B,WRITES_FLAGS width=0 res=none cost=2
+  step op=CMP cond=none slots=A,B widths=0,0 res=none,none
+  step op=JCC cond=ne slots=LABEL widths=0 res=none
+end
+
+rule op=JUMP a_type=ANY_INT b_type=ANY_INT result_type=ANY_INT a_locs=NONE b_locs=NONE flags=SIGNED,UNSIGNED width=0 res=none cost=1
+  step op=JMP cond=none slots=LABEL widths=0 res=none
+end

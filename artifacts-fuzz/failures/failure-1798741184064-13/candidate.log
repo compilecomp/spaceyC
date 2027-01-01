@@ -1,0 +1,4 @@
+file:1 line:0 col:0 error: unterminated string literal
+error: macro-generated include header names are not supported
+file:1 line:3 col:17 error: static_assert conditions beyond integer and character literals are unsupported until milestone M5 (constant expressions arrive with M5)
+file:1 line:9 col:1 error: enum specifiers are unsupported until milestone M8: forward references to enum types are forbidden and member lists are not implemented

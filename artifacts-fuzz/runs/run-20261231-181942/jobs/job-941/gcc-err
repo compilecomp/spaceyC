@@ -1,0 +1,9 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-134.c:1:17: error: missing terminating " character
+    1 | #define MESSAGE "hello \
+      |                 ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-134.c:8:10: error: implicit declaration of function ‘SPLICED’ [-Wimplicit-function-declaration]
+    8 | int sply[SPLICED(];
+      |          ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-134.c:8:18: error: expected expression before ‘]’ token
+    8 | int sply[SPLICED(];
+      |                  ^

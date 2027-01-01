@@ -1,0 +1,31 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:6:7: error: missing terminating " character
+    6 | union u8"value;
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:6:7: error: stray ‘u’ in program
+    6 | union u8"value;
+      |       ^~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:7:1: error: expected ‘{’ before ‘struct’
+    7 | struct node *head;
+      | ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:7:1: error: two or more data types in declaration specifiers
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:8:10: error: missing terminating " character
+    8 | union val"unterminatedue *current;
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:8:10: error: missing terminating " character
+    8 | union val"unterminatedue *current;
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:9:4: error: missing terminating ' character
+    9 | sta'\'tic_assert(7, "lucky");
+      |    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:9:4: error: missing terminating ' character
+    9 | sta'\'tic_assert(7, "lucky");
+      |    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:9:4: error: expected ‘;’ before ‘enum’
+    9 | sta'\'tic_assert(7, "lucky");
+      |    ^
+      |    ;
+   10 | enum status;
+      | ~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-70.c:10:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+   10 | enum status;
+      |      ^~~~~~

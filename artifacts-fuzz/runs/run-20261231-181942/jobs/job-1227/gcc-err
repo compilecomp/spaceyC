@@ -1,0 +1,19 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-175.c:3:9: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘)’ token
+    3 | const ch)ar *text;
+      |         ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-175.c:8:19: error: ‘SPLICED’ undeclared here (not in a function)
+    8 | int spliced_array[SPLICED];
+      |                   ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-175.c:9:7: error: stray ‘#’ in program
+    9 | rray[S#\
+   10 | 
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-175.c:9:6: error: ‘S’ undeclared here (not in a function)
+    9 | rray[S#\
+      |      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-175.c:9:7: error: expected ‘]’ before ‘int’
+    9 | rray[S#\
+      |       ^
+      |       ]
+   10 | 
+   11 | int after_null;
+      | ~~~    

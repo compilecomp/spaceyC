@@ -23,6 +23,8 @@ extern const SC_Test *const sc_parser_tests;
 extern size_t sc_parser_tests_count;
 extern const SC_Test *const sc_ctest_tests;
 extern size_t sc_ctest_tests_count;
+extern const SC_Test *const sc_backend_tests;
+extern size_t sc_backend_tests_count;
 
 #endif
 

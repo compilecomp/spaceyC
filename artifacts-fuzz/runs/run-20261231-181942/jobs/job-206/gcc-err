@@ -1,0 +1,14 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-29.c:1:8: error: macro names must be identifiers
+    1 | #define'c' MESSAGE "hello \
+      |        ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-29.c:6:2: error: invalid preprocessing directive #def; did you mean #ifdef?
+    6 | #def\#endif
+      |  ^~~
+      |  ifdef
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-29.c:7:1: error: unknown type name ‘ine’; did you mean ‘int’?
+    7 | ine SPLICED 5
+      | ^~~
+      | int
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-29.c:7:13: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before numeric constant
+    7 | ine SPLICED 5
+      |             ^

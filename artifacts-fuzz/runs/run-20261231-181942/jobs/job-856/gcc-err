@@ -1,0 +1,31 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:2:16: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘)’ token
+    2 | static int modu)le_local;
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:3:28: error: expected declaration specifiers or ‘...’ before ‘[’ token
+    3 | extern double shared_table([16];
+      |                            ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:3:28: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:4:18: error: storage class specified for parameter ‘constants’
+    4 | static const int constants[4];
+      |                  ^~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:5:12: error: unknown type name ‘ttttttttttttsecond’
+    5 | int first, ttttttttttttsecond� *third, fourth[8];
+      |            ^~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:5:30: error: stray ‘\266’ in program
+    5 | int first, ttttttttttttsecond<b6> *third, fourth[8];
+      |                              ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:5:40: error: unknown type name ‘fourth’
+    5 | int first, ttttttttttttsecond� *third, fourth[8];
+      |                                        ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:6:13: error: storage class specified for parameter ‘another’
+    6 | static long another, *pointer_to_long;
+      |             ^~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:6:22: error: expected declaration specifiers or ‘...’ before ‘*’ token
+    6 | static long another, *pointer_to_long;
+      |                      ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:7:13: error: storage class specified for parameter ‘name_buffer’
+    7 | extern char name_buffer[64];
+      |             ^~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-122.c:8:15: error: expected declaration specifiers or ‘...’ before ‘*’ token
+    8 | int (nested), *also_neion_styl
+      |               ^

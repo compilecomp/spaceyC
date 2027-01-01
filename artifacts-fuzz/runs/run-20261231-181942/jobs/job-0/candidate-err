@@ -1,0 +1,7 @@
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:0 col:0 error: unsupported source character
+error: '#' is not valid in an object like macro replacement list
+file:1 line:4 col:2 error: declaration requires at least one type specifier
+file:1 line:5 col:1 error: declaration requires at least one type specifier
+file:1 line:0 col:0 error: unsupported source character
+file:1 line:6 col:2 error: unterminated conditional group

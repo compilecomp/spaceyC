@@ -1,0 +1,48 @@
+# x86-64 operand constraints (design 5.5.2, 9.2).
+#
+# One row per opcode describing the machine operand forms the writer
+# and the selector may build. The M5 selector rules use the register
+# and immediate forms; the memory forms are recorded because they are
+# true of the architecture and the online selector exercises them for
+# comparison and division operands.
+#
+# Slot grammar (slot0, slot1, slot2; a slot is "none" when the opcode
+# never takes a machine operand there):
+#   reg:<bits>  accepts a register operand of the listed bit widths
+#               (8, 16, 32, 64); the union of widths, because the
+#               exact width pair is a rule fact, not an opcode fact
+#   mem         accepts a memory operand
+#   imm:<range> accepts an immediate; the range class is the exact
+#               encodable width (S8, S16, S32, U32, U64)
+#
+# The frozen SC_ImmRange enum of src/target.h has no S8 or S16
+# member, so the generated frozen enum table projects S8 and S16 to
+# SC_IMM_RANGE_S32 (a sound over approximation for M5: shift counts
+# are masked to at most six bits before selection, and sub 32 bit
+# immediate moves receive values already narrowed by the C
+# conversion rules). The generated detail table keeps the exact
+# class. JCC and JMP take label operands, not machine operands.
+
+constraint opcode=MOV slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=MOVSX slot0=reg:32,64 slot1=reg:8,16,32|mem|imm:none slot2=none
+constraint opcode=MOVZX slot0=reg:32,64 slot1=reg:8,16|mem|imm:none slot2=none
+constraint opcode=ADD slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=SUB slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=IMUL slot0=reg:8,16,32,64 slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=IDIV slot0=reg:8,16,32,64|mem slot1=none slot2=none
+constraint opcode=DIV slot0=reg:8,16,32,64|mem slot1=none slot2=none
+constraint opcode=CQO slot0=none slot1=none slot2=none
+constraint opcode=CDQ slot0=none slot1=none slot2=none
+constraint opcode=AND slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=OR slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=XOR slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=NOT slot0=reg:8,16,32,64|mem slot1=none slot2=none
+constraint opcode=NEG slot0=reg:8,16,32,64|mem slot1=none slot2=none
+constraint opcode=SHL slot0=reg:8,16,32,64|mem slot1=reg:8|imm:S8 slot2=none
+constraint opcode=SAR slot0=reg:8,16,32,64|mem slot1=reg:8|imm:S8 slot2=none
+constraint opcode=SHR slot0=reg:8,16,32,64|mem slot1=reg:8|imm:S8 slot2=none
+constraint opcode=CMP slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=TEST slot0=reg:8,16,32,64|mem slot1=reg:8,16,32,64|mem|imm:S32 slot2=none
+constraint opcode=SETcc slot0=reg:8|mem slot1=none slot2=none
+constraint opcode=JCC slot0=none slot1=none slot2=none
+constraint opcode=JMP slot0=none slot1=none slot2=none

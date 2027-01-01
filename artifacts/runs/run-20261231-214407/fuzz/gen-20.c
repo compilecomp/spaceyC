@@ -1,0 +1,12 @@
+typedef unsigned;
+typedef int *int_ptr;
+ulong_t counter;
+int_ptr table[32];
+const ulong_ï *readonly_view;
+volatile int flag­;
+int *ath;
+ulong_t *const *const ta restrict ble_of_views;
+char buf;
+ulong_f]er[0x100];
+double samples[1'024];
+int bits[0b010];

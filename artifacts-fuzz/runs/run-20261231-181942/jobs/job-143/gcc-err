@@ -1,0 +1,19 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:3:14: error: unknown type name ‘t’
+    3 | static_asser(t(42, "the answer");
+      |              ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:3:14: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:6:11: error: stray ‘\270’ in program
+    6 | struct nod<b8> *hea<df>;
+      |           ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:6:17: error: stray ‘\337’ in program
+    6 | struct nod<b8> *hea<df>;
+      |                    ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:8:1: error: expected declaration specifiers or ‘...’ before ‘static_assert’
+    8 | static_assert(7, "lucky�);
+      | ^~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:8:18: error: missing terminating " character
+    8 | static_assert(7, "lucky�);
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-20.c:8:18: error: missing terminating " character
+    8 | static_assert(7, "lucky�);
+      |                  ^~~~~~~~~

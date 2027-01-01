@@ -1,0 +1,5 @@
+file:1 line:0 col:0 error: unterminated string literal
+error: expected a tag name in a struct or union specifier
+file:1 line:0 col:0 error: unterminated string literal
+error: unexpected token in the declarator
+file:1 line:0 col:0 error: unterminated character constant

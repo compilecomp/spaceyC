@@ -1,0 +1,14 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-75.c:7:3: error: stray ‘#’ in program
+    7 | un#if 0ion value *current;
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-75.c:7:4: error: expected ‘=’, ‘,’, ‘;’, ‘asm’ or ‘__attribute__’ before ‘if’
+    7 | un#if 0ion value *current;
+      |    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-75.c:7:7: error: invalid suffix "ion" on integer constant
+    7 | un#if 0ion value *current;
+      |       ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-75.c:9:6: error: ISO C forbids forward references to ‘enum’ types [-Wpedantic]
+    9 | enum stat\
+      |      ^~~~~
+   10 | us;
+      | ~~    

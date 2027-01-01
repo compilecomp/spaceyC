@@ -1,0 +1,37 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:1:10: error: missing terminating ' character
+    1 | int apply'\'(int value, int (*op#)(int));
+      |          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:1:10: error: missing terminating ' character
+    1 | int apply'\'(int value, int (*op#)(int));
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:1:10: error: expected ‘;’ before ‘void’
+    1 | int apply'\'(int value, int (*op#)(int));
+      |          ^
+      |          ;
+    2 | void log_message(const ch#include "ar *text);
+      | ~~~~      
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:2:26: error: stray ‘#’ in program
+    2 | void log_message(const ch#include "ar *text);
+      |                          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:2:24: error: unknown type name ‘ch’; did you mean ‘char’?
+    2 | void log_message(const ch#include "ar *text);
+      |                        ^~
+      |                        char
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:2:35: error: missing terminating " character
+    2 | void log_message(const ch#include "ar *text);
+      |                                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:2:35: error: missing terminating " character
+    2 | void log_message(const ch#include "ar *text);
+      |                                   ^~~~~~~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:3:1: error: expected ‘;’, ‘,’ or ‘)’ before ‘double’
+    3 | double compute(int, double, long);
+      | ^~~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:5:16: error: invalid suffix "b" on integer constant
+    5 | int (*pipeline[80b])(int);
+      |                ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:7:3: error: missing terminating ' character
+    7 | in'\'t identity#if 0(int x);
+      |   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-34.c:7:3: error: missing terminating ' character
+    7 | in'\'t identity#if 0(int x);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~

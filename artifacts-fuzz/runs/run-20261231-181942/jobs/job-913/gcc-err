@@ -1,0 +1,8 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-130.c:8:11: error: ‘SnnnnPLICED’ undeclared here (not in a function); did you mean ‘SPLICED’?
+    8 | int splic[SnnnnPLICED];
+      |           ^~~~~~~~~~~
+      |           SPLICED
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-130.c:11:1: error: data definition has no type or storage class
+   11 | null;
+      | ^~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-130.c:11:1: error: type defaults to ‘int’ in declaration of ‘null’ [-Wimplicit-int]

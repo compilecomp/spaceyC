@@ -1,0 +1,18 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:5:17: error: ‘LIMIT2’ undeclared here (not in a function); did you mean ‘LIMIT’?
+    5 | int joined[JOIN(LIMIT, 2)];
+      |                 ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:3:20: note: in definition of macro ‘JOIN’
+    3 | #define JOIN(a, b) a ## b
+      |                    ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:1:16: error: missing binary operator before token "("
+    1 | #define LIMIT 6(4
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:7:5: note: in expansion of macro ‘LIMIT’
+    7 | #if LIMIT > 32
+      |     ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:1:16: error: missing binary operator before token "("
+    1 | #define LIMIT 6(4
+      |                ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-166.c:9:7: note: in expansion of macro ‘LIMIT’
+    9 | #elif LIMIT > 16
+      |       ^~~~~

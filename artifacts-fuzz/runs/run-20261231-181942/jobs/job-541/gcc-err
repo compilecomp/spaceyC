@@ -1,0 +1,24 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:1:2: error: invalid preprocessing directive #defGE
+    1 | #defGE "hello �
+      |  ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:1:8: error: missing terminating " character
+    1 | #defGE "hello �
+      |        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:2:7: error: missing terminating " character
+    2 |  world"
+      |       ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:2:7: error: missing terminating " character
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:2:7: error: expected ‘;’ before ‘const’
+    2 |  world"
+      |       ^
+      |       ;
+    3 | const char *text;
+      | ~~~~~  
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:4:24: error: expected declaration specifiers or ‘...’ before numeric constant
+    4 | static_asssssssssssert(1, "spliced \
+      |                        ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-77.c:4:27: error: expected declaration specifiers or ‘...’ before string constant
+    4 | static_asssssssssssert(1, "spliced \
+      |                           ^~~~~~~~~~
+    5 |  message");
+      |  ~~~~~~~~                  

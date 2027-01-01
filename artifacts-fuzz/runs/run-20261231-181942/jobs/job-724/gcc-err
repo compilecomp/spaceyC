@@ -1,0 +1,26 @@
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:2:35: error: stray ‘#’ in program
+    2 | void log_message(const char *text)#if 0;
+      |                                   ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c: In function ‘log_message’:
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:2:36: error: expected declaration specifiers before ‘if’
+    2 | void log_message(const char *text)#if 0;
+      |                                    ^~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:6:21: error: unknown type name ‘oop’
+    6 | void nstatic_assert(oop(void);
+      |                     ^~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:6:21: error: ISO C forbids forward parameter declarations [-Wpedantic]
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:7:18: error: stray ‘#’ in program
+    7 | int identity(int #define X(x'\');
+      |                  ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:7:26: error: expected ‘;’, ‘,’ or ‘)’ before ‘X’
+    7 | int identity(int #define X(x'\');
+      |                          ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:7:29: error: missing terminating ' character
+    7 | int identity(int #define X(x'\');
+      |                             ^
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:7:29: error: missing terminating ' character
+    7 | int identity(int #define X(x'\');
+      |                             ^~~~~
+artifacts-fuzz/runs/run-20261231-181942/fuzz/gen-103.c:2:6: error: old-style parameter declarations in prototyped function definition
+    2 | void log_message(const char *text)#if 0;
+      |      ^~~~~~~~~~~

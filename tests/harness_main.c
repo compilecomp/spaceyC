@@ -14,6 +14,7 @@ int main(void)
     failed += sc_test_run(sc_types_tests, sc_types_tests_count);
     failed += sc_test_run(sc_parser_tests, sc_parser_tests_count);
     failed += sc_test_run(sc_ctest_tests, sc_ctest_tests_count);
+    failed += sc_test_run(sc_backend_tests, sc_backend_tests_count);
 
     failed += sc_registry_overflow_count() != 0 ? 1 : 0;
     return failed != 0;

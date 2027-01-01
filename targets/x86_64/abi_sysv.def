@@ -1,0 +1,33 @@
+# x86-64 System V ABI profile (design 5.5.2).
+#
+# The INTEGER class argument sequence for the first six argument
+# positions, the return resources per result width, the frame base
+# and stack pointer resources, the spill slot geometry, the assembly
+# syntax profile for the writer, and the printable target name.
+# Resource names refer to registers.def rows; the generator resolves
+# them to ids and validates that each sequence entry has the width
+# of its position and is a member of the class that serves that
+# width.
+
+argseq width=8 regs=RDI,RSI,RDX,RCX,R8,R9
+argseq width=4 regs=EDI,ESI,EDX,ECX,R8D,R9D
+argseq width=2 regs=DI,SI,DX,CX,R8W,R9W
+argseq width=1 regs=DIL,SIL,DL,CL,R8B,R9B
+
+return width=8 reg=RAX
+return width=4 reg=EAX
+return width=2 reg=AX
+return width=1 reg=AL
+
+frame_base = RBP
+stack_pointer = RSP
+spill_size = 8
+spill_align = 8
+
+name = "x86_64-sysv-elf"
+syntax_intel = ".intel_syntax noprefix"
+syntax_text = ".text"
+syntax_globl = ".globl"
+syntax_local = ".local"
+syntax_align = ".align"
+syntax_comment = "#"
