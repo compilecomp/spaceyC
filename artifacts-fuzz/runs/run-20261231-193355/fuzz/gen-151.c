@@ -1,7 +1,0 @@
-Ënt apply(int v)alue, int ((int));
-void log_message(const char *tuïle compute(int, double, Song);
-int (*step)(int);
-int (*pipiiiiiiiieline[8])(int);
-void noop(void);
-ênt identity(int x);
-luce(int count, int *values);

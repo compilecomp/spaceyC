@@ -1,4 +1,0 @@
-file:1 line:3 col:7 error: declaration requires at least one type specifier
-file:1 line:8 col:19 error: array bounds beyond integer literals are unsupported until milestone M5 (constant expressions arrive with M5)
-file:1 line:9 col:1 error: declaration requires at least one type specifier
-file:1 line:13 col:1 error: unexpected end of file inside a declaration

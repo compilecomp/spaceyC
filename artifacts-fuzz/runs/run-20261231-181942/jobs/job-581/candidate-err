@@ -1,8 +1,0 @@
-file:1 line:1 col:28 error: unexpected token in the declarator
-file:1 line:0 col:0 error: unterminated string literal
-file:1 line:3 col:1 error: declaration requires at least one type specifier
-file:1 line:4 col:1 error: declaration requires at least one type specifier
-file:1 line:5 col:7 error: declaration requires at least one type specifier
-file:1 line:8 col:1 error: expected a declaration
-file:1 line:9 col:13 error: invalid array bound literal
-file:1 line:0 col:0 error: unterminated string literal

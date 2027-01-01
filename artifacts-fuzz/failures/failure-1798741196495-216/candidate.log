@@ -1,6 +1,0 @@
-file:1 line:2 col:1 error: declaration requires at least one type specifier
-file:1 line:4 col:1 error: declaration requires at least one type specifier
-file:1 line:5 col:25 error: unexpected token in the declarator
-file:1 line:8 col:30 error: unexpected token in the declarator
-file:1 line:9 col:13 error: array size must be greater than zero
-file:1 line:11 col:1 error: declaration requires at least one type specifier

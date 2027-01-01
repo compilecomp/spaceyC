@@ -4,6 +4,12 @@ build/
 *.s
 *.a
 coverage/
+# test and fuzz run artifacts: failure preservation stays local
+# (the testing architecture's artifacts/ note; the wave 4 record
+# untracked these; the wave 5 checkpoint 1 commit accidentally
+# re-added them through add -A and this entry pins the decision)
+artifacts/
+artifacts-fuzz/
 # core dumps at the repository root ONLY: the bare 'core' pattern
 # silently excluded testing/core/ from the wave 4 checkpoint 2 push
 # (git add -A skipped it, the Makefile referenced it, and CI failed

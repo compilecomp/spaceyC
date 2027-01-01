@@ -1,3 +1,0 @@
-file:1 line:1 col:1 error: expected a declaration
-file:1 line:0 col:0 error: unterminated string literal
-fatal: spaceyc: resource failure while parsing the translation unit
