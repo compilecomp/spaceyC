@@ -20,9 +20,19 @@ jobs:
     # gcc-13 lacks the C23 <stdckdint.h> header that scstd/arena.c
     # uses, so the pinned toolchain is gcc-14. The version is printed
     # for provenance (testing architecture document, section 14).
+    #
+    # CTEST_GCC pins the ADAPTER toolchain to the same gcc-14: the
+    # gcc adapter resolves plain "gcc" from PATH otherwise, and the
+    # runner image's gcc-13 rejects -std=c23 (the flag is spelled
+    # -std=c2x before GCC 14), which failed the real-compile adapter
+    # unit tests and every gcc leg of ctest-check (CI red since the
+    # W5C2 test-surface commit). The build (CC) and the reference
+    # adapters must not drift apart; both resolve to the pinned
+    # gcc-14.
     env:
       CC: gcc-14
       GCOV: gcov-14
+      CTEST_GCC: gcc-14
     steps:
       - name: Checkout
         uses: actions/checkout@v5
